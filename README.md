@@ -87,5 +87,8 @@ EPUB, moving handwriting with a lasso, handwriting in the margin, music, sync, e
 ### Not supported in the web reader
 Ink on EPUB (waits for spike S03), page curl, two PDF pages side by side, sound, dictionary, sync, encrypted backups, password-protected PDFs and any file with DRM. Real Apple Pencil, Safari and Firefox have not been tested.
 
+### Licence
+The code is under the [MIT License](LICENSE). Fonts and packages keep their own licences.
+
 ### Runtime dependency licences
 React, React DOM, Vite client code, fflate, perfect-freehand: MIT. idb: ISC. pdf.js: Apache-2.0. Vazirmatn, Crimson Pro, Raleway, Caveat, Amiri: OFL-1.1. The iPad app adds no packages; it uses the system's PDFKit and SQLite.
