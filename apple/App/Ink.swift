@@ -110,6 +110,8 @@ final class InkBook {
         didSet {
             if tool != .lasso { unpick() }
             isPencilOnly = false
+            // Who takes a tool wants the paper, not the keyboard over it.
+            if tool != nil, tool != oldValue { for paper in papers.allObjects { paper.endEditing(false) } }
         }
     }
     /// The Pencil took the pen by touching the margin. A finger then still turns pages, whatever the setting says.

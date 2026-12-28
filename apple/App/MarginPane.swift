@@ -32,9 +32,7 @@ final class MarginState {
             pages.insert(page)
             return mark
         }
-        guard !pages.isEmpty else { return }
-        for page in pages { reader.view?.annotationsChanged(on: page) }
-        reader.turner?.pagesChanged()
+        reader.repaint(pages)
     }
 }
 
@@ -269,12 +267,6 @@ struct MarginPane: View {
         .overlay(alignment: atRight == (direction == .leftToRight) ? .leading : .trailing) { Rectangle().fill(Palette.line).frame(width: 1).ignoresSafeArea() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("margin")
-        .confirmationDialog("Remove this sheet?", isPresented: $isRemoving, titleVisibility: .visible, presenting: sheet) { sheet in
-            Button("Remove the sheet", role: .destructive) {
-                reader.ink.forget(.sheet(sheet.id))
-                app.delete(sheet)
-            }
-        } message: { _ in Text("Everything written on it goes too. This cannot be undone.") }
     }
 
     @Environment(\.layoutDirection) private var direction
@@ -364,6 +356,12 @@ struct MarginPane: View {
             Spacer(minLength: 0)
             Button { app.change(sheet.id, of: book) { $0.folded = true } } label: { foot("Fold sheet", "arrow.down.right.and.arrow.up.left") }
             Button { isRemoving = true } label: { foot("Remove", "trash").foregroundStyle(Palette.danger) }
+                .confirmationDialog("Remove this sheet?", isPresented: $isRemoving, titleVisibility: .visible) {
+                    Button("Remove the sheet", role: .destructive) {
+                        reader.ink.forget(.sheet(sheet.id))
+                        app.delete(sheet)
+                    }
+                } message: { Text("Everything written on it goes too. This cannot be undone.") }
         }
         .buttonStyle(.plain).foregroundStyle(Palette.ink)
         .padding(.horizontal, 10).padding(.vertical, 6)

@@ -78,7 +78,7 @@ struct InkBar: View {
                 }
                 .accessibilityLabel(Text("\(widths[i], format: .number) mm")).accessibilityAddTraits(i == step ? .isSelected : [])
             }
-            Text("\(widths[step], format: .number) mm").font(.folio(12, .medium)).monospacedDigit().frame(width: 54).accessibilityHidden(true)
+            Text("\(widths[step], format: .number) mm").font(.folio(12, .medium)).monospacedDigit().fixedSize().frame(minWidth: 54).accessibilityHidden(true)
             divider
             Text("Opacity").font(.folio(12)).foregroundStyle(Palette.muted).padding(.horizontal, 6)
             Slider(value: Binding { strength } set: { ink.opacity[tool] = $0 }, in: 0.1 ... 1, step: 0.05) { Text("Opacity") }.tint(Palette.brass).frame(width: 100)

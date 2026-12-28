@@ -113,7 +113,10 @@ public enum MarginLayout {
     }
 
     /// Two pages need a wide place. Beside a margin the spread may stand a little lower on the desk, as in the design.
-    public static func showsTwoPages(width: Double, height: Double, besideMargin: Bool) -> Bool { width > height * (besideMargin ? 0.85 : 1.1) }
+    /// But pages narrower than this are too small to read, and one page is better.
+    public static func showsTwoPages(width: Double, height: Double, besideMargin: Bool) -> Bool {
+        besideMargin ? width > height * 0.85 && width >= 720 : width > height * 1.1
+    }
 }
 
 /// Points inside a loop drawn around them. x and y must share one unit.

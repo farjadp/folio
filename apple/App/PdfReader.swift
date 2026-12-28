@@ -172,7 +172,14 @@ final class PdfReader {
             pages.insert(page)
             return mark
         }
+        repaint(pages)
+    }
+
+    /// PDFKit keeps the drawn page after `annotationsChanged` and paints it again only when the whole view asks for it.
+    func repaint(_ pages: Set<PDFPage>) {
+        guard !pages.isEmpty else { return }
         for page in pages { view?.annotationsChanged(on: page) }
+        view?.setNeedsDisplay()
         turner?.pagesChanged()
     }
 

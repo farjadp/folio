@@ -29,7 +29,8 @@ struct ReaderView: View {
                         PdfPages(
                             reader: reader, theme: prefs.theme, tinted: prefs.tintsPages, singlePage: prefs.singlePage, tool: reader.ink.tool, fingerDraws: prefs.fingerDraws && !reader.ink.isPencilOnly
                         )
-                        .ignoresSafeArea(edges: .bottom)
+                        // Above the slider there is nothing to ignore, and a keyboard for the margin would make the book taller.
+                        .ignoresSafeArea(edges: app.isFocused || reader.count == 1 ? .bottom : [])
                         turnButtons(reader)
                     }
                     .overlay(alignment: .bottom) { tools(reader).padding(.bottom, 16) }
@@ -274,7 +275,7 @@ struct ReaderView: View {
             .environment(\.layoutDirection, reader.isRTL ? .rightToLeft : .leftToRight)
             .padding(.horizontal, 28)
             .frame(height: 52)
-            .background(Palette.ivory)
+            .background(Palette.ivory.ignoresSafeArea(edges: .bottom))
     }
 }
 

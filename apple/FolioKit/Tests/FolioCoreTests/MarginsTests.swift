@@ -50,6 +50,8 @@ final class MarginsTests: XCTestCase {
         let wide = try XCTUnwrap(MarginLayout.width(room: 1122, height: 834, share: MarginLayout.share))
         XCTAssertEqual(wide / 1210, 0.32, accuracy: 0.01)
         XCTAssertTrue(MarginLayout.showsTwoPages(width: 1122 - wide, height: 700, besideMargin: true))
+        XCTAssertTrue(MarginLayout.showsTwoPages(width: 850, height: 890, besideMargin: true), "iPad Pro 13")
+        XCTAssertFalse(MarginLayout.showsTwoPages(width: 631, height: 674, besideMargin: true), "a wide margin leaves room for one readable page")
         XCTAssertNil(MarginLayout.width(room: 746, height: 1210, share: MarginLayout.share), "portrait")
         XCTAssertNil(MarginLayout.width(room: 650, height: 600, share: MarginLayout.share), "too narrow")
         for share in [-1, 0, 0.2, 0.5, 1, 9.0] {

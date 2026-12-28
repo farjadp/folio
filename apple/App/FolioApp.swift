@@ -72,6 +72,8 @@ private struct Rail: View {
         .padding(.vertical, 18)
         .frame(width: 88)
         .frame(maxHeight: .infinity)
+        // With a keyboard the buttons need more height than is offered. An overlay does not push the window up for that.
+        .modifier(AnyHeight())
         // The clock and the battery sit half over the rail and half over the page, in one dark color. So navy stays below them.
         .background(Palette.navy.ignoresSafeArea(edges: [.horizontal, .bottom]))
         .ignoresSafeArea(.keyboard)
@@ -95,4 +97,8 @@ private struct Rail: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(active ? .isSelected : [])
     }
+}
+
+private struct AnyHeight: ViewModifier {
+    func body(content: Content) -> some View { GeometryReader { place in content.frame(height: place.size.height) }.frame(width: 88) }
 }

@@ -2,8 +2,8 @@ import XCTest
 
 /// F07a, T06: writing beside the book.
 final class MarginTests: FolioTestCase {
-    private func open(language: String = "en", _ name: String = "english", extra: [String: String] = [:]) throws -> XCUIApplication {
-        let app = try launch(language: language, adding: [name], extra: extra, margin: true)
+    private func open(language: String = "en", _ name: String = "english", theme: String? = nil) throws -> XCUIApplication {
+        let app = try launch(language: language, adding: [name], margin: true, theme: theme)
         let book = app.buttons["book"].firstMatch
         XCTAssertTrue(book.waitForExistence(timeout: 20))
         book.tap()
@@ -130,6 +130,7 @@ final class MarginTests: FolioTestCase {
         app.buttons["Pen"].tap()
         write(app, (0.3, 0.6), (0.7, 0.6))
         strokes(app, 1)
+        XCTAssertFalse(hasMark(app))
         insert(app, page: 3)
         expect(title(app), "Inserted sheet")
         pageStarts(app, "Page 3 · 1 of 1")
@@ -148,6 +149,7 @@ final class MarginTests: FolioTestCase {
         expect(title(app), "Margin notes")
         strokes(app, 1)
         XCTAssertEqual(app.buttons.matching(identifier: "folded-sheet").count, 2)
+        XCTAssertTrue(hasMark(app), "the page shows at once that it has a sheet")
         keep("m6-folded")
         app.terminate()
 
@@ -173,6 +175,47 @@ final class MarginTests: FolioTestCase {
         expect(title(app), "Margin notes")
         strokes(app, 1)
         XCTAssertEqual(app.buttons.matching(identifier: "folded-sheet").count, 1)
+    }
+
+    /// The light side of the turned corner. Nothing else on the screen has its color, and a picture of the screen may lie on its side.
+    private func hasMark(_ app: XCUIApplication) -> Bool {
+        guard let image = app.screenshot().image.cgImage else { return false }
+        let w = image.width, h = image.height
+        var data = [UInt8](repeating: 0, count: w * h * 4)
+        guard let context = CGContext(data: &data, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        func near(_ i: Int, _ value: Int) -> Bool { abs(Int(data[i]) - value) < 5 }
+        var found = 0
+        for i in stride(from: 0, to: data.count, by: 4) where near(i, 0xD8) && near(i + 1, 0xCB) && near(i + 2, 0xAA) { found += 1 }
+        return found > 400
+    }
+
+    /// Pictures for the comparison with the design.
+    func testLooksInBothLanguagesAndThemes() throws {
+        for (language, name, write, next) in [("en", "english", "A reader writes the other half of the book.", "Next page"), ("fa", "persian", "خواننده نیمهٔ دیگر کتاب را می‌نویسد.", "صفحهٔ بعد")] {
+            for theme in ["light", "dark"] {
+                XCUIDevice.shared.orientation = .landscapeLeft
+                let app = try launch(language: language, adding: [name], margin: true, theme: theme)
+                app.buttons["book"].firstMatch.tap()
+                XCTAssertTrue(app.buttons[next].waitForExistence(timeout: 10))
+                if app.staticTexts["page"].label.contains("1") || app.staticTexts["page"].label.contains("۱") { app.buttons[next].tap() }
+                let text = app.textViews["margin-text"]
+                XCTAssertTrue(text.waitForExistence(timeout: 5))
+                if (text.value as? String ?? "").isEmpty {
+                    text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+                    text.typeText(write)
+                }
+                app.buttons[language == "fa" ? "قلم" : "Pen"].firstMatch.tap()
+                for i in 0 ..< 3 { self.write(app, (0.15, 0.35 + 0.1 * Double(i)), (0.8, 0.38 + 0.1 * Double(i))) }
+                Thread.sleep(forTimeInterval: 1)
+                keep("look-\(language)-\(theme)-landscape")
+                XCUIDevice.shared.orientation = .portrait
+                app.buttons[language == "fa" ? "حاشیه" : "Margin"].firstMatch.tap()
+                Thread.sleep(forTimeInterval: 1.5)
+                keep("look-\(language)-\(theme)-portrait")
+                app.terminate()
+            }
+        }
     }
 
     func testStrokesAreSelectedMovedAndDeleted() throws {
