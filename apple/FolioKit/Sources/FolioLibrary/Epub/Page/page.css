@@ -18,7 +18,8 @@ body { margin: 0; position: fixed; inset: 0; overflow: clip; background: var(--p
 #folio-marks div { position: absolute; }
 #folio-pages { position: absolute; inset: 0; column-count: var(--cols); column-gap: calc(2 * var(--pad)); column-fill: auto; }
 
-/* :where keeps these defaults weaker than anything the book says. */
+/* A layer of its own: these defaults are weaker than anything the book says, and what is important here is stronger than anything important there. */
+@layer folio {
 :where(.book-doc) { font-family: var(--serif); line-height: 1.6; }
 :where(.book-doc:lang(fa), .book-doc:lang(ar)) { font-family: var(--persian); line-height: 1.9; }
 :where(.book-doc) :is(h1, h2, h3, h4) { line-height: 1.5; }
@@ -36,3 +37,4 @@ body { margin: 0; position: fixed; inset: 0; overflow: clip; background: var(--p
 .book-doc[data-font="amiri"], .book-doc[data-font="amiri"] * { font-family: "Folio Amiri", "Folio Crimson", serif !important; }
 .book-doc[data-font="serif"], .book-doc[data-font="serif"] * { font-family: var(--serif) !important; }
 :root[data-recolor] .book-doc * { color: inherit !important; background-color: transparent !important; border-color: currentColor; }
+}

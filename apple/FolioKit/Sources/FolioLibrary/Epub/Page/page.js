@@ -42,7 +42,8 @@
     if (lang) out.lang ||= lang;
     const style = src.getAttribute("style");
     if (style) {
-      out.style.cssText = style;
+      // Unlike on the web, a book may not overrule the reader's own settings from inside a tag.
+      out.style.cssText = style.replace(/!\s*important/gi, "");
       cleanDeclarations(out.style);
     }
     const href = src.getAttribute("href");
