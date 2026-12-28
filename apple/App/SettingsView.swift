@@ -11,6 +11,7 @@ struct SettingsView: View {
     @State private var isRestoring = false
     @State private var isErasing = false
     @State private var size = 0
+    @State private var sample: LocalizedStringKey?
 
     var body: some View {
         @Bindable var prefs = Preferences.shared
@@ -54,7 +55,9 @@ struct SettingsView: View {
                         if prefs.pageSound || prefs.ambience != .off {
                             Slider(value: $prefs.volume, in: 0.05 ... 1) { Text("Volume") } minimumValueLabel: { Image(systemName: "speaker.fill") } maximumValueLabel: { Image(systemName: "speaker.wave.3.fill") }
                         }
-                    } header: { head("Sound") } footer: { foot("The page sounds once, when it really turns. The silent switch of the device mutes everything. The background plays only while a book is open.") }
+                        Button("Play a page", systemImage: "play.circle", action: playSample).accessibilityIdentifier("sample")
+                        if let sample { Text(sample).font(.folio(14)).foregroundStyle(Palette.muted).accessibilityIdentifier("sample-result") }
+                    } header: { head("Sound") } footer: { foot("The page sounds once, when it really turns. Silent Mode mutes Folio; it is the bell in Control Center. The background plays only while a book is open.") }
 
                     AssistantSection()
 
@@ -117,6 +120,16 @@ struct SettingsView: View {
         .confirmationDialog("Erase all reading statistics?", isPresented: $isErasing, titleVisibility: .visible) {
             Button("Erase", role: .destructive) { model.deleteSessions() }
         } message: { Text("Books and notes stay. This cannot be undone.") }
+    }
+
+    private func playSample() {
+        if !Sound.shared.playSample() {
+            sample = "The device did not allow sound now. Another app may be using it, for example a call."
+        } else if Sound.shared.deviceVolume == 0 {
+            sample = "The volume of the device is at zero. Raise it with the volume buttons."
+        } else {
+            sample = "If you heard nothing, open Control Center and turn off Silent Mode (the bell), then check the volume and your headphones."
+        }
     }
 
     private func makeBackup() {

@@ -47,6 +47,7 @@ For every final ADR record context, alternatives, chosen option, consequences, e
 | ADR35 | Built | The sound of a page is calculated for each turn from its length and direction, so it lands with the paper and never repeats. No recording, nothing to license | `testTheSoundFollowsTheTurn`. Judged by spectrum, not yet by ear |
 | ADR36 | In progress | The iPad app reaches testers through TestFlight, internal testing only. The bundle carries a privacy manifest (UserDefaults, no tracking, nothing collected by us) and says it has no encryption of its own (SHA-256 and HTTPS only). The team is given on the command line, not in the project | Release archive for a real iPad signed; no test hooks or keys in it. Release build opened a book and turned a page on the simulator. The bundle identifier is `com.ashavid.folio`, because Apple says `app.folio.reader` is not available; it cannot change after the first upload. Store package signed for distribution and all tests passed with it. Version 0.1.0 (1) uploaded on 2026-12-28; the store name is "Folio: PDF Book Reader", because "Folio" and "Folio Reader" are taken. Not yet run on a real iPad. Before a public release, review the privacy answers for the optional AI requests |
 | ADR42 | Built | One app for iPad and iPhone. The layout follows the size classes, never the device: `wide` is the iPad as it was, `tall` a narrow window, `low` one with little height. On a small screen one page is open. **Zoom and page turn share one finger:** at rest it turns the page; on an enlarged page it moves the page, and turns it when no more words lie in that direction. The enlargement goes along to the next page. Two taps make the lines fill the width, a tap on the outer fifth turns, a tap in the middle hides the bars. On its side a phone shows the page as wide as the screen. **Drawing with a finger is a choice:** on a device without Pencil the pen asks once; then one finger draws, two move and enlarge, the arrows turn. No stored shape changed | What was wrong before: [iphone-audit](iphone-audit.md). `PhoneTests`, and the iPad suites that apply; results below |
+| ADR45 | Built, two owner choices open | Page sound comes back after the system stops the audio engine, and is louder. The file picker accepts every file and Folio explains what it refuses. A file sent from another app is always a copy (`LSSupportsOpeningDocumentsInPlace` is false), opens after it is saved, and the copy is deleted | See "ADR45" below |
 
 ### Result on iPhone, 2026-12-28
 
@@ -108,3 +109,44 @@ How the web app follows it, and where it differs on purpose:
 - The margin shows typed notes. Handwriting in the margin waits for spike S03.
 - Persian book text uses Vazirmatn by default; Amiri is a choice. Titles without a cover image use Crimson Pro and Amiri.
 - The logo stays the Brand Kit logo, not the "F" of the export.
+
+### ADR45, sound and adding books, 2026-12-28
+
+Xcode 27.3, iPad Pro 11-inch (M5) simulators with iPadOS 27.2. No real iPad.
+
+**Sound: what was wrong.** Tests now read the level at the output of the mixer, not the number of requests.
+
+| Moment | Before | Now |
+|---|---|---|
+| First and later turns (loudest 0.1 s) | -28 to -30 dBFS | -21 to -26 dBFS |
+| Turn after an interruption, a route change or a restart of the audio service | silent until the app was started again | same as the first turn |
+| Rain after the same three | silent until the next turn | comes back by itself |
+| Samples over full scale | 0 | 0, also for two quick pages at full volume |
+
+- The players of an `AVAudioEngine` that was cut off stayed silent when it ran again. Folio now makes a new engine. The three events are imitated in the tests: the engine is stopped and the system's notification is posted.
+- The page has the same peak as before, but its few loud crackles are rounded off, and the volume slider follows hearing. The ambience did not change.
+- Silent Mode mutes Folio, because the audio category is `ambient`. An app cannot read Silent Mode, so the settings have "Play a page" and say where to look. Whether the owner's iPad was silent for this reason is not known.
+
+**Adding: what was wrong.** Seen in a Release build with the system's own picker.
+
+- A PDF without the `.pdf` ending and every EPUB were gray in the picker, with no reason given. Now they can be chosen, and the bytes decide.
+- The picker allowed several files, so a tap only marked a file and "Open" had to follow. A screenshot from the owner's iPad shows this: nothing marked, "Open" gray, EPUB gray. That the owner missed "Open" or chose an EPUB is likely, not confirmed. Now "Add PDF" takes one file and one tap adds it, because one book at a time is the usual case. Several files at once are behind a long press on the same button. Dropping also takes several.
+- An EPUB can be chosen and the reader is told that Folio for iPad cannot open it yet. `BookFiles.swift` holds the accepted types and every reason in one place, so a new format changes that file, `CFBundleDocumentTypes` and the library.
+- Of three refused files only one was reported. Now one message names every file and its reason. An error of the picker, a dropped file that never came, and a library that could not be opened also have a message.
+- A file that waits for a download no longer holds up saving notes, and Cancel works while it waits.
+- Ordinary, scanned, Persian-named and 240 MB files, `.PDF`, several at once, and a PDF locked only against changes were accepted. A PDF with a password was refused with its reason.
+
+**From Telegram.** Checked with a small sender app that opens the same system share sheet; Telegram itself was not used.
+
+- With opening in place, Folio got the other app's own file. Now iPadOS makes a copy in `tmp/com.ashavid.folio-Inbox` (older documentation says `Documents/Inbox`; both are cleaned). Folio is in the share sheet either way.
+- The book opens with "Saved in your library". If another book or a form is open, a message offers "Read it" instead. The same file twice says so. The copy is deleted after every result.
+- Limit: when several files are shared at once, iPadOS gave Folio only one. A file without the `.pdf` ending does not offer Folio in the share sheet; use Files and "Add PDF".
+- Before this change every shared book opened one more window. Now the open window is used.
+- Paste is offered when a PDF was copied. Drag and drop goes through the same code as paste.
+
+**Not tested:** a real iPad and its speaker, Silent Mode, a real phone call or headphones, Telegram, iCloud Drive or another cloud provider with a file that is not downloaded, and a drag from another app.
+
+**Owner choices**
+
+1. Page sound in Silent Mode. Recommended: keep it muted, as for other quiet effects. The other way is the `playback` category.
+2. A share extension. It would take several files at once and files without an ending, and save them without leaving Telegram. It needs a new app identifier and an app group in the owner's Apple account, and one more target to maintain. Recommended: wait until one book at a time is a real nuisance.

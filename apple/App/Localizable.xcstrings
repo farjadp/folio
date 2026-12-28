@@ -3092,6 +3092,171 @@
           }
         }
       }
+    },
+    "The page sounds once, when it really turns. Silent Mode mutes Folio; it is the bell in Control Center. The background plays only while a book is open.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صفحه فقط وقتی واقعاً ورق می‌خورد یک بار صدا می‌دهد. حالت بی‌صدای دستگاه (نشان زنگ در مرکز کنترل) صدای Folio را قطع می‌کند. صدای پس‌زمینه فقط وقتی کتابی باز است پخش می‌شود."
+          }
+        }
+      }
+    },
+    "Play a page": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پخش نمونهٔ صدای ورق"
+          }
+        }
+      }
+    },
+    "The device did not allow sound now. Another app may be using it, for example a call.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دستگاه الان اجازهٔ پخش صدا نداد. شاید برنامهٔ دیگری از صدا استفاده می‌کند، مثلاً یک تماس."
+          }
+        }
+      }
+    },
+    "The volume of the device is at zero. Raise it with the volume buttons.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صدای دستگاه روی صفر است. با دکمه‌های صدا آن را زیاد کنید."
+          }
+        }
+      }
+    },
+    "If you heard nothing, open Control Center and turn off Silent Mode (the bell), then check the volume and your headphones.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اگر چیزی نشنیدید، مرکز کنترل را باز کنید و حالت بی‌صدا (نشان زنگ) را خاموش کنید. بعد بلندی صدا و هدفون را بررسی کنید."
+          }
+        }
+      }
+    },
+    "Choose a PDF from Files, drag it here, or share it to Folio from another app such as Telegram. Folio keeps its own copy on this device and never changes your file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "یک PDF از Files انتخاب کنید، آن را اینجا بکشید، یا از برنامه‌ای مثل تلگرام با Folio به اشتراک بگذارید. Folio نسخهٔ خودش را روی همین دستگاه نگه می‌دارد و فایل شما را هرگز تغییر نمی‌دهد."
+          }
+        }
+      }
+    },
+    "A book was not added": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "یک کتاب اضافه نشد"
+          }
+        }
+      }
+    },
+    "Folio was closed before the book was saved. Send it again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folio پیش از ذخیرهٔ کتاب بسته شد. آن را دوباره بفرستید."
+          }
+        }
+      }
+    },
+    "Saved in your library": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "در کتابخانهٔ شما ذخیره شد"
+          }
+        }
+      }
+    },
+    "Books added: %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کتاب‌های اضافه‌شده: %lld"
+          }
+        }
+      }
+    },
+    "Already in your library: %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "از قبل در کتابخانه: %lld"
+          }
+        }
+      }
+    },
+    "Other files not added: %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فایل‌های دیگر که اضافه نشد: %lld"
+          }
+        }
+      }
+    },
+    "Some files were not added": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بعضی فایل‌ها اضافه نشد"
+          }
+        }
+      }
+    },
+    "You already have some of these books": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بعضی از این کتاب‌ها را از قبل دارید"
+          }
+        }
+      }
+    },
+    "Add several files": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افزودن چند فایل"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

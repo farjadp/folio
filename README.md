@@ -77,7 +77,7 @@ npm run e2e        # needs a build; runs Chromium through Playwright
 Work is tracked on the Folio Build Board in Notion, a child of the master specification.
 
 ### On the iPad and iPhone
-PDF reading in both directions, search, bookmarks, highlights, underline, notes, a notebook with Markdown and JSON export, handwriting on the page, four paper colors, interface font and size, pages that turn like paper and follow the finger, page sound and background sound, focus mode, reading statistics, backup and restore.
+PDF reading in both directions, search, bookmarks, highlights, underline, notes, a notebook with Markdown and JSON export, handwriting on the page, four paper colors, interface font and size, pages that turn like paper and follow the finger, page sound and background sound, focus mode, adding books from Files, by paste, through the share sheet of another app, or by drag (a drag from another app is not tested yet), reading statistics, backup and restore.
 
 **AI is optional and off.** In Settings, add your own key for Anthropic Claude, OpenAI or Google Gemini. Then you can explain, translate, summarize or ask about selected text, the open pages, a chapter or your notes. The text goes straight to that provider, after you agree. It has not been tested with a real key yet.
 

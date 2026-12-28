@@ -46,7 +46,7 @@ public actor Library {
         let temporary = incoming.appendingPathComponent(UUID().uuidString + ".pdf")
         defer { try? FileManager.default.removeItem(at: temporary) }
 
-        let (hash, size) = try copy(source, to: temporary, progress: progress)
+        let (hash, size) = try await Self.copy(source, to: temporary, progress: progress)
         if let book = try books(sha256: hash).first { return .duplicate(book) }
         let meta = try readPdf(at: temporary)
         try Task.checkCancellation()
@@ -65,18 +65,39 @@ public actor Library {
         return .added(book)
     }
 
-    private func copy(_ source: URL, to target: URL, progress: (Double) -> Void) throws -> (hash: String, size: Int) {
-        var result: Result<(String, Int), Error> = .failure(LibraryError.unreadable)
-        var blocked: NSError?
-        // Files in iCloud Drive or another app may still be on their way; the coordinator waits for them.
-        NSFileCoordinator().coordinate(readingItemAt: source, options: .withoutChanges, error: &blocked) { url in
-            result = Result { try stream(url, to: target, progress: progress) }
+    /// Runs outside the actor: a file that still has to be downloaded may take minutes, and notes must be saved meanwhile.
+    private static func copy(_ source: URL, to target: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> (hash: String, size: Int) {
+        let stop = Stop()
+        // Apple allows cancel() from any thread.
+        nonisolated(unsafe) let coordinator = NSFileCoordinator()
+        return try await withTaskCancellationHandler {
+            try Task.checkCancellation()
+            return try await withCheckedThrowingContinuation { done in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    var result: Result<(hash: String, size: Int), Error> = .failure(LibraryError.unreadable)
+                    var blocked: NSError?
+                    // Files in iCloud Drive or another app may still be on their way; the coordinator waits for them.
+                    coordinator.coordinate(readingItemAt: source, options: .withoutChanges, error: &blocked) { url in
+                        result = Result { try stream(url, to: target, stop: stop, progress: progress) }
+                    }
+                    if stop.isSet { result = .failure(CancellationError()) } else if blocked != nil { result = .failure(LibraryError.unreadable) }
+                    done.resume(with: result)
+                }
+            }
+        } onCancel: {
+            stop.set()
+            coordinator.cancel()
         }
-        if blocked != nil { throw LibraryError.unreadable }
-        return try result.get()
     }
 
-    private func stream(_ source: URL, to target: URL, progress: (Double) -> Void) throws -> (String, Int) {
+    private final class Stop: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value = false
+        var isSet: Bool { lock.withLock { value } }
+        func set() { lock.withLock { value = true } }
+    }
+
+    private static func stream(_ source: URL, to target: URL, stop: Stop, progress: (Double) -> Void) throws -> (String, Int) {
         guard let input = try? FileHandle(forReadingFrom: source) else { throw LibraryError.unreadable }
         defer { try? input.close() }
         let expected = (try? source.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
@@ -86,9 +107,13 @@ public actor Library {
         var hash = SHA256()
         var size = 0
         do {
-            while let chunk = try input.read(upToCount: 1 << 20), !chunk.isEmpty {
-                try Task.checkCancellation()
-                if size == 0 { try Self.checkKind(chunk) }
+            while true {
+                let next: Data?
+                // The other app or its storage may go away half way.
+                do { next = try input.read(upToCount: 1 << 20) } catch { throw LibraryError.unreadable }
+                guard let chunk = next, !chunk.isEmpty else { break }
+                if stop.isSet { throw CancellationError() }
+                if size == 0 { try checkKind(chunk) }
                 hash.update(data: chunk)
                 try output.write(contentsOf: chunk)
                 size += chunk.count

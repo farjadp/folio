@@ -6,8 +6,10 @@ struct LibraryView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.room) private var room
     @State private var picking = false
+    @State private var severalFiles = false
     @State private var dropping = false
     @State private var query = ""
+    @State private var canPaste = false
 
     @State private var filter = Filter.all
     @State private var editing: Book?
@@ -77,7 +79,13 @@ struct LibraryView: View {
         .overlay {
             if dropping { RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.brass, lineWidth: 3).padding(12).allowsHitTesting(false) }
         }
-        .onDrop(of: [.pdf], isTargeted: $dropping, perform: drop)
+        .onDrop(of: BookFiles.selectable, isTargeted: $dropping) { providers in
+            model.receive(providers)
+            return !providers.isEmpty
+        }
+        .onAppear(perform: lookForCopy)
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in lookForCopy() }
+        .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in lookForCopy() }
         .sheet(item: $editing) { BookDetails(book: $0) }
         .confirmationDialog("Remove this book?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible, presenting: deleting) { book in
             Button("Remove", role: .destructive) { model.delete(book) }
@@ -85,10 +93,16 @@ struct LibraryView: View {
         } message: { book in
             Text("“\(book.title)” goes away with its \(model.notes(of: book).count) notes, its bookmarks and its handwriting. The file you added it from is not touched. This cannot be undone.")
         }
-        .fileImporter(isPresented: $picking, allowedContentTypes: [.pdf], allowsMultipleSelection: true) { result in
-            if case .success(let urls) = result { model.importFiles(urls) }
-        }
+        // With one file, a tap adds it. With several, a tap only marks a file and "Open" must follow, which is easy to miss.
+        .fileImporter(isPresented: $picking, allowedContentTypes: BookFiles.selectable, allowsMultipleSelection: severalFiles, onCompletion: model.picked)
     }
+
+    private func pick(several: Bool) {
+        severalFiles = several
+        picking = true
+    }
+
+    private func lookForCopy() { canPaste = UIPasteboard.general.contains(pasteboardTypes: BookFiles.accepted.map(\.identifier)) }
 
     private var shelves: some View {
         HStack(spacing: 6) {
@@ -142,7 +156,12 @@ struct LibraryView: View {
         if room == .tall {
             VStack(alignment: .leading, spacing: 12) {
                 ScreenHeader("Your library") { if !model.books.isEmpty { addButton } }
-                if !model.books.isEmpty { TextField("Search title or author", text: $query).fieldFrame() }
+                if !model.books.isEmpty {
+                    HStack(spacing: 12) {
+                        TextField("Search title or author", text: $query).fieldFrame()
+                        pasteButton
+                    }
+                }
             }
         } else {
             HStack(spacing: 16) {
@@ -151,6 +170,7 @@ struct LibraryView: View {
                 if !model.books.isEmpty {
                     TextField("Search title or author", text: $query)
                         .fieldFrame().frame(maxWidth: 280)
+                    pasteButton
                     addButton
                 }
             }
@@ -158,36 +178,28 @@ struct LibraryView: View {
     }
 
     private var addButton: some View {
-        Button("Add PDF", systemImage: "plus") { picking = true }
+        Button("Add PDF", systemImage: "plus") { pick(several: false) }
             .buttonStyle(MainButton())
+            .contextMenu { Button("Add several files", systemImage: "plus.square.on.square") { pick(several: true) } }
         .disabled(!model.isReady)
         .accessibilityIdentifier("add")
+    }
+
+    /// Only there when a PDF was copied in another app. Looking at the kind of content does not read it, so the system asks nothing.
+    @ViewBuilder private var pasteButton: some View {
+        if canPaste { PasteButton(supportedContentTypes: BookFiles.accepted, payloadAction: model.receive).tint(Palette.button).disabled(!model.isReady) }
     }
 
     private var empty: some View {
         VStack(spacing: 16) {
             Text("Bring your first book").font(.folio(24, .semibold)).foregroundStyle(Palette.ink)
-            Text("Choose a PDF from Files, or drag it here. Folio keeps its own copy on this device and never changes your file.")
+            Text("Choose a PDF from Files, drag it here, or share it to Folio from another app such as Telegram. Folio keeps its own copy on this device and never changes your file.")
                 .font(.folio(16)).foregroundStyle(Palette.muted).multilineTextAlignment(.center).frame(maxWidth: 440)
             addButton
+            pasteButton
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, room == .wide ? 110 : room == .tall ? 72 : 12)
-    }
-
-    private func drop(_ providers: [NSItemProvider]) -> Bool {
-        for provider in providers {
-            _ = provider.loadFileRepresentation(for: .pdf) { url, _, _ in
-                // The system deletes its file when this block ends, so take a copy now.
-                guard let url else { return }
-                let folder = URL.temporaryDirectory.appending(path: "dropped/\(UUID().uuidString)", directoryHint: .isDirectory)
-                let copy = folder.appending(path: url.lastPathComponent)
-                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                guard (try? FileManager.default.copyItem(at: url, to: copy)) != nil else { return }
-                Task { @MainActor in model.importFile(copy) }
-            }
-        }
-        return !providers.isEmpty
     }
 }
 
