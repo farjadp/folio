@@ -3,7 +3,7 @@ import FolioCore
 import Foundation
 
 public enum LibraryError: Error, Equatable, Sendable {
-    case unsupported, epubNotYet, corrupt, password, noSpace, unreadable
+    case unsupported, epubNotYet, corrupt, password, drm, tooLarge, noSpace, unreadable
     /// The data was written by a newer Folio. It is left alone.
     case newerData
 }

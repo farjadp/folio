@@ -46,6 +46,7 @@ For every final ADR record context, alternatives, chosen option, consequences, e
 | ADR34 | Built | The page turn is one sheet rolled over a cylinder, drawn with Metal over PDFView and only while turning. The shader is compiled on the device from source, so the separate Metal toolchain of Xcode is not needed. Place, statistics and sound are committed in one function, once. With Reduce Motion pages fade | S04 on the iPad Pro 11 simulator (iPadOS 27.2), 4-page book: 44 frames, median 16.7 ms, longest 16.8 ms. `TurnTests`: early release, flick, rapid turns, first page, pen, Reduce Motion. `PageCurlTests`: geometry. Open: real iPad, large and scanned books, memory |
 | ADR35 | Built | The sound of a page is calculated for each turn from its length and direction, so it lands with the paper and never repeats. No recording, nothing to license | `testTheSoundFollowsTheTurn`. Judged by spectrum, not yet by ear |
 | ADR36 | In progress | The iPad app reaches testers through TestFlight, internal testing only. The bundle carries a privacy manifest (UserDefaults, no tracking, nothing collected by us) and says it has no encryption of its own (SHA-256 and HTTPS only). The team is given on the command line, not in the project | Release archive for a real iPad signed; no test hooks or keys in it. Release build opened a book and turned a page on the simulator. The bundle identifier is `com.ashavid.folio`, because Apple says `app.folio.reader` is not available; it cannot change after the first upload. Store package signed for distribution and all tests passed with it. Version 0.1.0 (1) uploaded on 2026-12-28; the store name is "Folio: PDF Book Reader", because "Folio" and "Folio Reader" are taken. Not yet run on a real iPad. Before a public release, review the privacy answers for the optional AI requests |
+| ADR46 | Built from spike S03 | EPUB on the iPad is set by `WKWebView` with CSS columns, with book scripts off, no network and our own allowlist. TextKit and Readium were compared and not chosen. The paper page turn of ADR34 is kept, on pictures of the page. Freehand ink on EPUB is not built | [S03 result](#s03-result-epub-on-the-ipad-2026-12-28), `apple/Spikes/epub` |
 
 ### Known failure in the web tests on a Mac, 2026-12-28
 
@@ -67,6 +68,49 @@ Xcode 27.3, iPad Pro 13-inch (M5) simulator with iPadOS 27.2, and macOS 27.2. No
 - ZWNJ comes back as a space, and « » and ( ) come back mirrored. Search handles both since ADR26, tested on iPadOS too. Copied, quoted or exported text now has plain letters again (`plainArabic`), but the lost ZWNJ and mirrored marks remain.
 
 **Not tested, so S01 stays open:** EPUB on the iPad, real published Persian PDFs, PDFs that store lines last letter first (ADR20), dragging a selection by finger, and a real iPad.
+
+### S03 result, EPUB on the iPad, 2026-12-28
+
+Measured in the iPad Pro 11-inch simulator, iPadOS 27.2, on a Mac that was busy with other builds (load average over 400). Times are therefore upper values and no replacement for a real iPad. Repeat with `apple/Spikes/epub/make_books.py BOOKS` and `apple/Spikes/epub/run.sh SIMULATOR BOOKS OUT`. All test books are generated; none is copyrighted.
+
+| | `WKWebView` + CSS columns | TextKit, one container a page | Readium 3.11.1, on paper |
+|---|---|---|---|
+| Chapter on screen: usual, 32,000 units English / Persian | 9 ms / 30 ms | 20 ms / 49 ms | same engine as the first column |
+| One chapter of 1.2 million units English, 1.0 million Persian | 0.16 s, 462 pages / 0.8 s, 453 pages | 11.1 s, 383 pages | not measured |
+| First page with a cold web process | 0.4 to 4.9 s, almost all of it starting the process | no process to start | not measured |
+| Move to another page | median 1 to 4 ms, worst 11 ms | not needed | not measured |
+| Picture of a page for the paper turn | median 30 to 35 ms, worst 56 ms; works with the view off the screen | median 5 to 8 ms | not measured |
+| Memory | app 19 to 25 MB, page process 69 to 127 MB | app +1 to 2 MB, +145 MB for the long chapter | not measured |
+| Same settings, same pages | yes, all books | yes, all books | not measured |
+| Saved place after size, font, line, margin, night and rotation | found on its page every time, see below | found every time after size | not measured |
+| Search | 950,000 units in 19 ms, Persian 584,000 in 240 ms, plus 50 ms to read the text | same text needed | own service |
+| Selection given back as the same offsets | yes, Persian too | not built | yes |
+| Tables, MathML, notes, the book's own CSS | shown | not shown; each would be our own layout code | shown |
+| Offsets of the shared contract | the same sanitizer steps as the web, so the same numbers | line breaks of the source must be folded, so every offset needs a map | own locator format |
+| License and cost | system framework | system framework | BSD-3-Clause. Four more packages (Zip, Fuzi, ZIPFoundation, SwiftSoup), against ADR22 |
+
+Chosen: `WKWebView`. It is the only one of the two prototypes that shows tables, MathML and the book's CSS, it is about 70 times faster on the very long English chapter, and it keeps the offsets of the web reader. Readium also puts pages in a web view, so it would cost five packages and a second locator format without a new ability that this product needs now.
+
+What failed or needs care:
+- Places first got lost on zero-width joiners, which report a false box at a line end (1 of 27 in the Persian long chapter). They are skipped now; 27 of 27.
+- In a table that crosses a page, 2 of 34 offsets were on the right page but before that page's "first letter", because cells stand side by side. Notes there open on the right page.
+- Starting the web process costs more than setting the text. The app must start it before a book is opened.
+- The pages are pictures only while turning. A turn needs the next page's picture ready, so a second web view prepares it.
+- A very long Persian chapter takes 0.8 s to open and up to 2.7 s after a change of font.
+- Not tested: a real iPad, iPadOS 17 to 26, memory pressure on an older iPad.
+
+**Ink on EPUB.** Both modes of [04](04-READER-INK.md) were checked by asking how often words keep the shape a stroke was drawn around, after size 20 to 24 and after margin 48 to 96:
+
+| Stroke around | English, size / margin | Persian, size / margin |
+|---|---|---|
+| 1 word | 29/30, 30/30 | 30/30, 30/30 |
+| 4 words | 17/30, 19/30 | 21/30, 23/30 |
+| 12 words | 4/30, 1/30 | 5/30, 7/30 |
+| 60 words, a paragraph | 0/30, 0/30 | 0/30, 0/30 |
+
+- Ink tied to words can only move safely with a mark on one word. A circle around a sentence, an arrow or a margin note breaks with nearly every change.
+- A saved picture of the page as it was costs 70 to 440 KB a page and is always right, but then it is a picture and no longer the page being read.
+- So free ink that follows the text cannot be promised. The iPad shows no pen on EPUB. The owner chooses between: (a) no ink, highlights and typed notes only; (b) ink on a page that is frozen at its size and font, kept as a picture when settings change; (c) ink only on blank sheets beside the text.
 
 ### Conflicts between sources, owner decision needed
 

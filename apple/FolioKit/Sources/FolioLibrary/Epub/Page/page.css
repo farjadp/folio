@@ -1,0 +1,38 @@
+/* The paper around the book text, and the few rules that keep the book's own styles readable and inside the page. */
+@font-face { font-family: "Folio Vazirmatn"; src: url("folio-book://font/Vazirmatn.ttf"); font-weight: 100 900; }
+@font-face { font-family: "Folio Crimson"; src: url("folio-book://font/CrimsonPro.ttf"); font-weight: 200 900; }
+@font-face { font-family: "Folio Amiri"; src: url("folio-book://font/Amiri.ttf"); }
+:root { --serif: "Folio Crimson", "Folio Vazirmatn", serif; --persian: "Folio Vazirmatn", "Folio Crimson", sans-serif;
+  -webkit-text-size-adjust: none; overflow: clip; background: var(--paper); }
+body { margin: 0; position: fixed; inset: 0; overflow: clip; background: var(--paper); -webkit-touch-callout: none; }
+#folio-head, #folio-foot { position: absolute; left: 0; right: 0; height: 24px; display: flex; color: var(--muted); font: 13px/24px var(--serif); -webkit-user-select: none; user-select: none; pointer-events: none; }
+#folio-head { top: 16px; }
+#folio-foot { bottom: 12px; }
+#folio-head bdi, #folio-foot bdi { flex: 1; margin: 0 var(--pad); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* One page: the title at the outer edge and the chapter at the other. Two pages: one above each. */
+:root:not([data-two]) #folio-head bdi:first-child { text-align: start; }
+:root:not([data-two]) #folio-head bdi:last-child { text-align: end; }
+#folio-view { position: absolute; inset: 48px 0 44px; overflow: clip; }
+#folio-move { position: absolute; inset: 0 var(--pad); }
+#folio-marks { position: absolute; inset: 0; pointer-events: none; }
+#folio-marks div { position: absolute; }
+#folio-pages { position: absolute; inset: 0; column-count: var(--cols); column-gap: calc(2 * var(--pad)); column-fill: auto; }
+
+/* :where keeps these defaults weaker than anything the book says. */
+:where(.book-doc) { font-family: var(--serif); line-height: 1.6; }
+:where(.book-doc:lang(fa), .book-doc:lang(ar)) { font-family: var(--persian); line-height: 1.9; }
+:where(.book-doc) :is(h1, h2, h3, h4) { line-height: 1.5; }
+.book-doc { color: var(--text) !important; background: none !important; position: static !important; display: block !important; float: none !important; columns: auto !important; width: auto !important; height: auto !important; max-width: none !important;
+  max-height: none !important; margin: 0 !important; padding: 0 !important; transform: none !important; writing-mode: horizontal-tb !important; overflow-wrap: break-word; font-size: var(--size) !important; }
+.book-doc * { writing-mode: horizontal-tb !important; }
+.book-doc img { max-width: 100% !important; max-height: calc(var(--page) - 8px) !important; object-fit: contain; break-inside: avoid; }
+.book-doc :is(pre, table) { max-width: 100%; white-space: pre-wrap; }
+.book-doc :is(h1, h2, h3, h4) { break-after: avoid; }
+.book-doc :is(tr, figure) { break-inside: avoid; }
+.book-doc p { orphans: 2; widows: 2; }
+.book-doc :is([data-internal], [data-external]) { text-decoration: underline; text-underline-offset: 4px; }
+.book-doc.own-line, .book-doc.own-line :is(p, li, blockquote, div, dd, dt) { line-height: var(--line) !important; }
+.book-doc[data-font="vazirmatn"], .book-doc[data-font="vazirmatn"] * { font-family: var(--persian) !important; }
+.book-doc[data-font="amiri"], .book-doc[data-font="amiri"] * { font-family: "Folio Amiri", "Folio Crimson", serif !important; }
+.book-doc[data-font="serif"], .book-doc[data-font="serif"] * { font-family: var(--serif) !important; }
+:root[data-recolor] .book-doc * { color: inherit !important; background-color: transparent !important; border-color: currentColor; }
