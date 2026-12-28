@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import contract from "../fixtures/contract-v1.json";
 import {
   plainArabic, readingOrder,
-  BackupError, fromDisplay, guessDirection, makeTextAnchor, notesToMarkdown, parseLibraryData, parseManifest, rectFromDisplay,
+  BackupError, bookTitle, fromDisplay, guessDirection, makeTextAnchor, notesToMarkdown, parseLibraryData, parseManifest, rectFromDisplay,
   rectToDisplay, resolveTextAnchor, safeFileName, searchText, toDisplay, type Annotation, type Book, type NormPoint, type Rotation,
 } from "./index";
 
@@ -19,6 +19,12 @@ describe("shared contract cases", () => {
   });
   it.each(contract.anchor)("anchors in $text", (c) => {
     expect(resolveTextAnchor(c.text, c)).toMatchObject(c.expect);
+  });
+  it.each(contract.title)("names $file", (c) => {
+    expect(bookTitle(c.title, c.file)).toBe(c.expect);
+  });
+  it("exports the same Markdown everywhere", () => {
+    expect(notesToMarkdown(contract.markdown.book as Book, contract.markdown.notes as Annotation[])).toBe(contract.markdown.expect);
   });
 });
 

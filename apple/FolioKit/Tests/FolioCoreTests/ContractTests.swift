@@ -10,7 +10,9 @@ private struct Contract: Decodable {
         let text: String, start: Int, end: Int, quote: String, prefix: String, suffix: String, progression: Double
         let expect: Expected
     }
-    let rotation: [Rotated], search: [Search], anchor: [Anchor]
+    struct Title: Decodable { let title: String; let file: String; let expect: String }
+    struct Markdown: Decodable { let book: Book; let notes: [Annotation]; let expect: String }
+    let rotation: [Rotated], search: [Search], anchor: [Anchor], title: [Title], markdown: Markdown
 
     static func load() throws -> Contract {
         var root = URL(fileURLWithPath: #filePath)
@@ -51,6 +53,21 @@ final class ContractTests: XCTestCase {
             XCTAssertEqual(r.start, c.expect.start, c.text)
             XCTAssertEqual(r.status.rawValue, c.expect.status, c.text)
         }
+    }
+
+    func testBookTitles() throws {
+        for c in try Contract.load().title { XCTAssertEqual(bookTitle(c.title, fileName: c.file), c.expect) }
+    }
+
+    func testMarkdownIsTheSameAsOnTheWeb() throws {
+        let c = try Contract.load().markdown
+        XCTAssertEqual(notesToMarkdown(c.book, c.notes), c.expect)
+    }
+
+    func testFileNames() {
+        XCTAssertEqual(safeFileName("a/b: \u{202E}c?"), "a b c")
+        XCTAssertEqual(safeFileName("می\u{200C}خواهم"), "می\u{200C}خواهم")
+        XCTAssertEqual(safeFileName("..."), "folio")
     }
 
     func testLocatorJSONMatchesTheContract() throws {

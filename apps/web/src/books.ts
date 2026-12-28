@@ -1,5 +1,5 @@
 import {
-  BACKUP_FORMAT, BACKUP_VERSION, BackupError, guessDirection, parseLibraryData, parseManifest,
+  BACKUP_FORMAT, BACKUP_VERSION, BackupError, bookTitle, guessDirection, parseLibraryData, parseManifest,
   type Book, type LibraryData, type Manifest,
 } from "@folio/core";
 import { unzipSync, Zip, ZipPassThrough } from "fflate";
@@ -30,7 +30,7 @@ export async function importBook(file: File, keepSecondCopy = false): Promise<Im
   if (!isPdf && !isZip) throw new BookError("unsupported");
   const meta = isPdf ? await readPdfMeta(data.slice()) : await readEpubMeta(data);
   const at = now();
-  const title = meta.title || file.name.replace(/\.(pdf|epub)$/i, "");
+  const title = bookTitle(meta.title, file.name);
   const book: Book = {
     id: newId(), title: title + (same.length ? ` (نسخهٔ ${fa(same.length + 1)})` : ""), author: meta.author, direction: meta.direction,
     ...(meta.language && { language: meta.language }), ...(meta.cover && { cover: meta.cover }),

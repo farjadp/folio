@@ -155,3 +155,10 @@ export function readingOrder(items: PlacedText[]): number[] {
 
 /** Presentation forms (the shaped glyphs PDFs keep) back to plain letters. Other characters are untouched. */
 export const plainArabic = (s: string) => s.replace(/[\uFB50-\uFDFF\uFE70-\uFEFC]+/g, (m) => m.normalize("NFKC"));
+
+/** What to call a new book. Printing a web page to PDF leaves its address, or "about:blank", as the title; the file name says more. */
+export function bookTitle(title: string | undefined, fileName: string): string {
+  const own = title?.trim() ?? "";
+  const useless = /^(about:|https?:|file:|data:)/i.test(own) || /^untitled$/i.test(own);
+  return own && !useless ? own : fileName.replace(/\.(pdf|epub)$/i, "");
+}

@@ -1,0 +1,54 @@
+import CryptoKit
+import FolioCore
+import Foundation
+
+public enum BackupError: Error, Equatable, Sendable { case notFolio, newerVersion, damaged }
+
+/// manifest.json at the root of the .folio zip. Same shape as packages/core/src/backup.ts.
+struct BackupManifest: Codable {
+    struct File: Codable {
+        var sha256: String
+        var sizeBytes: Int
+    }
+    static let format = "folio-backup"
+    static let version = 1
+    var format: String
+    var version: Int
+    var exportedAt: String
+    var dataSha256: String
+    var files: [File]
+}
+
+struct LibraryData: Codable {
+    var books: [Book]
+    var positions: [ReadingPosition]
+    var bookmarks: [Bookmark]
+    var annotations: [Annotation]
+    var ink: [InkStroke]
+    /// Only the iPad app writes it.
+    var sessions: [ReadingSession]?
+
+    /// A restore must never leave notes that point at a missing book.
+    func isWhole(_ manifest: BackupManifest) -> Bool {
+        let files = Set(manifest.files.map(\.sha256)), editions = Set(books.map(\.edition.id))
+        return editions.count == books.count && Set(books.map(\.id)).count == books.count
+            && books.allSatisfy { files.contains($0.edition.sha256) }
+            && (positions.map(\.editionId) + bookmarks.map(\.editionId) + annotations.map(\.editionId) + ink.map(\.editionId) + (sessions ?? []).map(\.editionId))
+            .allSatisfy(editions.contains)
+    }
+}
+
+extension Locator {
+    func moved(to editionId: String) -> Locator {
+        switch self {
+        case .pdf(var l):
+            l.editionId = editionId
+            return .pdf(l)
+        case .epub(var l):
+            l.editionId = editionId
+            return .epub(l)
+        }
+    }
+}
+
+func sha256(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }

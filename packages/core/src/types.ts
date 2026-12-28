@@ -76,6 +76,21 @@ export interface Bookmark {
   createdAt: string;
 }
 
+/**
+ * One stretch of reading, kept only on the device that measured it. The reader can turn this off.
+ * Only the iPad app writes it. It travels in a backup as the optional table `sessions`, which older code ignores.
+ */
+export interface ReadingSession {
+  id: string;
+  editionId: string;
+  startAt: string;
+  endAt?: string;
+  /** Time with the book open and the reader present, in seconds. */
+  activeSeconds: number;
+  /** Pages turned to one opening after another. A jump through the slider or contents does not count. */
+  pagesTurned?: number;
+}
+
 /** Extra paper beside a page. Contract only: no client shows it yet (card F09). */
 export interface MarginSheet {
   id: string;

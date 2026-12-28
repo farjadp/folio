@@ -55,7 +55,7 @@ public actor Library {
         let name = source.lastPathComponent
         let edition = Edition(id: UUID().uuidString.lowercased(), format: .pdf, fileName: name, sha256: hash, sizeBytes: size, importedAt: at)
         let book = Book(
-            id: UUID().uuidString.lowercased(), title: meta.title.isEmpty ? (name as NSString).deletingPathExtension : meta.title,
+            id: UUID().uuidString.lowercased(), title: bookTitle(meta.title, fileName: name),
             author: meta.author, direction: meta.direction, cover: meta.cover, edition: edition, createdAt: at, updatedAt: at
         )
         // The file first, the record second: a stop in between leaves an unused file, never a book without its file.
@@ -126,14 +126,192 @@ public actor Library {
         """, [position.editionId, position.updatedAt, encode(position)])
     }
 
+    // MARK: Changes to a book
+
+    /// Title, author, direction, status, favorite. The file and its identity never change.
+    public func update(_ book: Book) throws -> Book {
+        guard let old = try books().first(where: { $0.id == book.id }) else { throw LibraryError.unreadable }
+        var new = book
+        new.edition = old.edition
+        new.createdAt = old.createdAt
+        new.updatedAt = stamp()
+        try database.rows("UPDATE books SET json = ? WHERE id = ?", [encode(new), new.id])
+        return new
+    }
+
+    /// Removes the book, everything written in it and, when no other copy uses it, its file.
+    public func delete(_ book: Book) throws {
+        try database.rows("DELETE FROM books WHERE id = ?", [book.id])
+        // The record first: a stop in between leaves an unused file, never a book without its file.
+        if try books(sha256: book.edition.sha256).isEmpty { try? FileManager.default.removeItem(at: file(of: book.edition)) }
+    }
+
+    // MARK: Notes, bookmarks, ink, sessions
+
+    public func bookmarks() throws -> [Bookmark] { try all("bookmarks") }
+    public func annotations() throws -> [Annotation] { try all("annotations") }
+    public func sessions() throws -> [ReadingSession] { try all("sessions") }
+    public func ink(of editionId: String) throws -> [InkStroke] {
+        let strokes: [InkStroke] = try decode(database.rows("SELECT json FROM ink WHERE editionId = ?", [editionId]))
+        return strokes.sorted { ($0.pageIndex, $0.order) < ($1.pageIndex, $1.order) }
+    }
+
+    public func save(_ bookmark: Bookmark) throws { try put("bookmarks", bookmark.id, bookmark.editionId, bookmark) }
+    public func save(_ annotation: Annotation) throws { try put("annotations", annotation.id, annotation.editionId, annotation) }
+    public func save(_ session: ReadingSession) throws { try put("sessions", session.id, session.editionId, session) }
+    public func deleteBookmark(_ id: String) throws { try database.rows("DELETE FROM bookmarks WHERE id = ?", [id]) }
+    public func deleteAnnotation(_ id: String) throws { try database.rows("DELETE FROM annotations WHERE id = ?", [id]) }
+    public func deleteSessions() throws { try database.execute("DELETE FROM sessions") }
+
+    /// One transaction, so a changed stroke is never lost between the old one and the new one.
+    public func changeInk(add: [InkStroke], remove: [String]) throws {
+        try database.transaction {
+            for id in remove { try database.rows("DELETE FROM ink WHERE id = ?", [id]) }
+            for stroke in add { try put("ink", stroke.id, stroke.editionId, stroke) }
+        }
+    }
+
+    private func all<T: Decodable>(_ table: String) throws -> [T] { try decode(database.rows("SELECT json FROM \(table) ORDER BY rowid", [])) }
+    private func put(_ table: String, _ id: String, _ editionId: String, _ value: some Encodable) throws {
+        try database.rows("""
+        INSERT INTO \(table) (id, editionId, json) VALUES (?, ?, ?)
+        ON CONFLICT (id) DO UPDATE SET editionId = excluded.editionId, json = excluded.json
+        """, [id, editionId, encode(value)])
+    }
+
+    // MARK: Backup
+
+    /// Writes one .folio file, the same format as the web app. Books are copied as they are, without compression.
+    public func backUp(to target: URL) throws {
+        let data = LibraryData(
+            books: try books(), positions: Array(try positions().values), bookmarks: try bookmarks(), annotations: try annotations(),
+            ink: try all("ink"), sessions: try sessions()
+        )
+        let json = try JSONEncoder().encode(data)
+        let editions = Dictionary(data.books.map { ($0.edition.sha256, $0.edition) }, uniquingKeysWith: { a, _ in a }).values.sorted { $0.sha256 < $1.sha256 }
+        let manifest = BackupManifest(
+            format: BackupManifest.format, version: BackupManifest.version, exportedAt: stamp(), dataSha256: sha256(json),
+            files: editions.map { .init(sha256: $0.sha256, sizeBytes: $0.sizeBytes) }
+        )
+        do {
+            let zip = try ZipWriter(url: target)
+            try zip.add("manifest.json", JSONEncoder().encode(manifest))
+            try zip.add("data.json", json)
+            for edition in editions { try zip.add("books/\(edition.sha256)", Data(contentsOf: file(of: edition), options: .alwaysMapped)) }
+            try zip.finish()
+        } catch {
+            try? FileManager.default.removeItem(at: target)
+            if (error as? CocoaError)?.code == .fileWriteOutOfSpace { throw LibraryError.noSpace }
+            throw error
+        }
+    }
+
+    /// Everything is checked before anything is written; a damaged backup changes nothing.
+    /// What is already here stays, unless the backup has a newer version of the same record.
+    public func restore(from source: URL) throws -> (books: Int, notes: Int) {
+        let scoped = source.startAccessingSecurityScopedResource()
+        defer { if scoped { source.stopAccessingSecurityScopedResource() } }
+        guard let zip = try? ZipReader(url: source), let head = try? zip.data("manifest.json", limit: 64 << 20),
+              let manifest = try? JSONDecoder().decode(BackupManifest.self, from: head), manifest.format == BackupManifest.format
+        else { throw BackupError.notFolio }
+        guard manifest.version <= BackupManifest.version else { throw BackupError.newerVersion }
+        guard let json = try? zip.data("data.json", limit: 1 << 30), sha256(json) == manifest.dataSha256,
+              let incoming = try? JSONDecoder().decode(LibraryData.self, from: json), incoming.isWhole(manifest)
+        else { throw BackupError.damaged }
+
+        var staged: [(from: URL, to: URL)] = []
+        defer { for file in staged { try? FileManager.default.removeItem(at: file.from) } }
+        let formats = Dictionary(incoming.books.map { ($0.edition.sha256, $0.edition) }, uniquingKeysWith: { a, _ in a })
+        for entry in manifest.files {
+            // The name becomes a path, so it must be nothing but a checksum.
+            guard entry.sha256.wholeMatch(of: #/[0-9a-f]{64}/#) != nil else { throw BackupError.damaged }
+            guard let edition = formats[entry.sha256] else { continue }
+            guard let bytes = try? zip.data("books/\(entry.sha256)", limit: Int.max), sha256(bytes) == entry.sha256 else { throw BackupError.damaged }
+            let target = file(of: edition)
+            guard !FileManager.default.fileExists(atPath: target.path) else { continue }
+            let temporary = temporaryFile(UUID().uuidString)
+            do { try bytes.write(to: temporary) } catch let error as CocoaError where error.code == .fileWriteOutOfSpace { throw LibraryError.noSpace }
+            staged.append((temporary, target))
+        }
+
+        let merged = try merge(incoming)
+        for file in staged { try FileManager.default.moveItem(at: file.from, to: file.to) }
+        staged = []
+        try database.transaction {
+            for book in merged.books {
+                try database.rows("INSERT INTO books (id, editionId, sha256, json) VALUES (?, ?, ?, ?)", [book.id, book.edition.id, book.edition.sha256, encode(book)])
+            }
+            for position in merged.positions { try savePosition(position) }
+            for r in merged.bookmarks { try save(r) }
+            for r in merged.annotations { try save(r) }
+            for r in merged.ink { try put("ink", r.id, r.editionId, r) }
+            for r in merged.sessions ?? [] { try save(r) }
+        }
+        return (merged.books.count, merged.annotations.count)
+    }
+
+    private func temporaryFile(_ name: String) -> URL { incoming.appendingPathComponent(name) }
+
+    /// Same rules as merge() in apps/web/src/books.ts.
+    private func merge(_ data: LibraryData) throws -> LibraryData {
+        let here = try books()
+        // The same file imported on two devices has two ids. Its notes move to the copy already here.
+        var editions: [String: String] = [:]
+        var taken = Set(data.books.map(\.edition.id))
+        let fresh = data.books.filter { book in
+            if here.contains(where: { $0.edition.id == book.edition.id || $0.id == book.id }) { return false }
+            guard let mine = here.first(where: { $0.edition.sha256 == book.edition.sha256 && !taken.contains($0.edition.id) }) else { return true }
+            taken.insert(mine.edition.id)
+            editions[book.edition.id] = mine.edition.id
+            return false
+        }
+        func home(_ id: String) -> String { editions[id] ?? id }
+        func newer<T: Identifiable>(_ rows: [T], than mine: [T], _ stamp: (T) -> String) -> [T] where T.ID == String {
+            let known = Dictionary(mine.map { ($0.id, stamp($0)) }, uniquingKeysWith: { a, _ in a })
+            return rows.filter { row in known[row.id].map { stamp(row) > $0 } ?? true }
+        }
+        var out = data
+        out.books = fresh
+        out.positions = data.positions.map { p in
+            var p = p
+            p.editionId = home(p.editionId)
+            p.locator = p.locator.moved(to: p.editionId)
+            return p
+        }
+        out.bookmarks = newer(data.bookmarks, than: try bookmarks()) { $0.createdAt }.map { r in
+            var r = r
+            r.editionId = home(r.editionId)
+            r.locator = r.locator.moved(to: r.editionId)
+            return r
+        }
+        out.annotations = newer(data.annotations, than: try annotations()) { $0.updatedAt }.map { r in
+            var r = r
+            r.editionId = home(r.editionId)
+            r.locator = r.locator.moved(to: r.editionId)
+            return r
+        }
+        out.ink = newer(data.ink, than: try all("ink")) { $0.updatedAt ?? "" }.map { r in
+            var r = r
+            r.editionId = home(r.editionId)
+            return r
+        }
+        out.sessions = newer(data.sessions ?? [], than: try sessions()) { $0.endAt ?? "" }.map { r in
+            var r = r
+            r.editionId = home(r.editionId)
+            return r
+        }
+        return out
+    }
+
+    /// Size of the library on this device, in bytes.
+    public func size() -> Int {
+        let all = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.fileSizeKey])
+        return (all?.allObjects as? [URL] ?? []).reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+    }
+
     private func stamp() -> String { isoStamp(now()) }
     private func encode(_ value: some Encodable) throws -> String { String(decoding: try JSONEncoder().encode(value), as: UTF8.self) }
     private func decode<T: Decodable>(_ rows: [[String]]) throws -> [T] {
         try rows.map { try JSONDecoder().decode(T.self, from: Data($0[0].utf8)) }
     }
-}
-
-/// UTC with milliseconds, the same text as JavaScript's toISOString().
-public func isoStamp(_ date: Date) -> String {
-    date.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true, timeZone: .gmt))
 }

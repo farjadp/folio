@@ -154,3 +154,10 @@ public func guessDirection(_ sample: String) -> Direction {
     }
     return letters > 0 && Double(rtl) / Double(letters) > 0.4 ? .rtl : .ltr
 }
+
+/// What to call a new book. Printing a web page to PDF leaves its address, or "about:blank", as the title; the file name says more.
+public func bookTitle(_ title: String, fileName: String) -> String {
+    let own = title.trimmingCharacters(in: .whitespacesAndNewlines)
+    let useless = own.firstMatch(of: #/^(about:|https?:|file:|data:)/#.ignoresCase()) != nil || own.lowercased() == "untitled"
+    return own.isEmpty || useless ? fileName.replacing(#/\.(pdf|epub)$/#.ignoresCase(), with: "") : own
+}

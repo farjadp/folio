@@ -144,3 +144,123 @@ public struct ReadingPosition: Codable, Hashable, Sendable {
         self.updatedAt = updatedAt
     }
 }
+
+public struct Bookmark: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var editionId: String
+    public var locator: Locator
+    public var label: String
+    public var createdAt: String
+
+    public init(id: String, editionId: String, locator: Locator, label: String, createdAt: String) {
+        self.id = id
+        self.editionId = editionId
+        self.locator = locator
+        self.label = label
+        self.createdAt = createdAt
+    }
+}
+
+public enum AnnotationColor: String, Codable, CaseIterable, Sendable { case sun, sage, clay, sky }
+public enum AnnotationType: String, Codable, Sendable { case highlight, underline, note }
+
+public struct Annotation: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var editionId: String
+    public var type: AnnotationType
+    public var locator: Locator
+    /// The author's words. Never mixed with personalText.
+    public var quote: String
+    /// The reader's words.
+    public var personalText: String
+    public var color: AnnotationColor
+    /// Chapter or page name for display.
+    public var place: String
+    public var forReview: Bool
+    public var revision: Int
+    public var createdAt: String
+    public var updatedAt: String
+
+    public init(
+        id: String, editionId: String, type: AnnotationType, locator: Locator, quote: String, personalText: String = "", color: AnnotationColor,
+        place: String, forReview: Bool = false, revision: Int = 1, createdAt: String, updatedAt: String
+    ) {
+        self.id = id
+        self.editionId = editionId
+        self.type = type
+        self.locator = locator
+        self.quote = quote
+        self.personalText = personalText
+        self.color = color
+        self.place = place
+        self.forReview = forReview
+        self.revision = revision
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+
+    /// Reading order inside a book.
+    public static func byPlace(_ a: Annotation, _ b: Annotation) -> Bool {
+        if case .pdf(let p) = a.locator, case .pdf(let q) = b.locator {
+            let (m, n) = (p.rects?.first?.dropFirst().first ?? 0, q.rects?.first?.dropFirst().first ?? 0)
+            return (p.pageIndex, m, a.createdAt) < (q.pageIndex, n, b.createdAt)
+        }
+        if case .epub(let p) = a.locator, case .epub(let q) = b.locator, p.href == q.href { return p.start < q.start }
+        return a.createdAt < b.createdAt
+    }
+}
+
+public enum InkTool: String, Codable, Sendable { case pen, marker }
+
+public struct InkStroke: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var editionId: String
+    public var pageIndex: Int
+    public var tool: InkTool
+    public var color: String
+    /// Fraction of the unrotated page width.
+    public var width: Double
+    /// x, y normalized like NormPoint; pressure 0...1.
+    public var points: [[Double]]
+    /// Draw order inside the page.
+    public var order: Int
+    public var createdAt: String
+    /// Set when the stroke was moved after it was drawn.
+    public var updatedAt: String?
+
+    public init(
+        id: String, editionId: String, pageIndex: Int, tool: InkTool, color: String, width: Double, points: [[Double]], order: Int,
+        createdAt: String, updatedAt: String? = nil
+    ) {
+        self.id = id
+        self.editionId = editionId
+        self.pageIndex = pageIndex
+        self.tool = tool
+        self.color = color
+        self.width = width
+        self.points = points
+        self.order = order
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+}
+
+/// One stretch of reading. Stays on this device; the reader can turn it off.
+public struct ReadingSession: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var editionId: String
+    public var startAt: String
+    public var endAt: String?
+    public var activeSeconds: Double
+    /// Pages turned to one opening after another. A jump does not count.
+    public var pagesTurned: Int?
+
+    public init(id: String, editionId: String, startAt: String, endAt: String? = nil, activeSeconds: Double = 0, pagesTurned: Int? = nil) {
+        self.id = id
+        self.editionId = editionId
+        self.startAt = startAt
+        self.endAt = endAt
+        self.activeSeconds = activeSeconds
+        self.pagesTurned = pagesTurned
+    }
+}
