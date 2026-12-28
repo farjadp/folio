@@ -38,11 +38,12 @@ final class NotesTests: FolioTestCase {
         var gold = 0, dark = 0
         for y in 0 ..< h {
             let row = (0 ..< w).filter { isMark((y * w + $0) * 4) }
-            guard let first = row.first, let last = row.last, row.count > 20 else { continue }
+            guard let first = row.first, let last = row.last, row.count > 8 else { continue }
             gold += row.count
             dark += (first ... last).count { x in (0 ..< 3).allSatisfy { data[(y * w + x) * 4 + $0] < 90 } }
         }
-        return gold > 1000 && dark > 100
+        // The shortest word of the line, "of", on the smallest screen still has more than this.
+        return gold > 250 && dark > 25
     }
 
     private func selectWord(_ app: XCUIApplication) {

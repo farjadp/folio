@@ -21,11 +21,13 @@ final class TourTests: FolioTestCase {
         sleep(2)
         keep("\(mark)-reader")
         for (name, en, persian) in [("contents", "Contents", "فهرست"), ("search", "Search in the book", "جستجو در کتاب"), ("notes", "Notes", "یادداشت‌ها")] {
-            app.buttons[t(en, persian)].firstMatch.tap()
+            // On an iPad the rail has Notes too. The one of the book comes last.
+            let open = try XCTUnwrap(app.buttons.matching(identifier: t(en, persian)).allElementsBoundByIndex.last)
+            open.tap()
             sleep(1)
             keep("\(mark)-reader-\(name)")
             let close = app.buttons[t("Close", "بستن")]
-            if close.exists { close.tap() } else { app.buttons[t(en, persian)].firstMatch.tap() }
+            if close.exists { close.tap() } else { open.tap() }
             sleep(1)
         }
         app.buttons[t("Pen", "قلم")].firstMatch.tap()
