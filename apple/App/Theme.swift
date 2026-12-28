@@ -90,22 +90,23 @@ enum FolioWeight: CGFloat { case regular = 400, medium = 500, semibold = 600 }
 @MainActor
 extension Font {
     /// Interface text, in the font and size chosen in Settings.
-    static func folio(_ size: CGFloat, _ weight: FolioWeight = .regular) -> Font { sample(Preferences.shared.font, size * Preferences.shared.textSize.rawValue, weight) }
+    /// `max` is for bars, which cannot grow with the largest text sizes. They show a large label while held instead.
+    static func folio(_ size: CGFloat, _ weight: FolioWeight = .regular, max: CGFloat = .infinity) -> Font { sample(Preferences.shared.font, size * Preferences.shared.textSize.rawValue, weight, max: max) }
 
-    static func sample(_ font: InterfaceFont, _ size: CGFloat, _ weight: FolioWeight = .regular) -> Font {
+    static func sample(_ font: InterfaceFont, _ size: CGFloat, _ weight: FolioWeight = .regular, max: CGFloat = .infinity) -> Font {
         switch font {
-        case .vazirmatn: bundled("Vazirmatn", size, weight)
+        case .vazirmatn: bundled("Vazirmatn", size, weight, max: max)
         // Crimson Pro has no Persian letters. Amiri, a Naskh of the same spirit, draws those.
-        case .classic: bundled("Crimson Pro", size * 1.08, weight)
-        case .system: Font(UIFontMetrics.default.scaledFont(for: .systemFont(ofSize: size, weight: weight == .regular ? .regular : weight == .medium ? .medium : .semibold)))
+        case .classic: bundled("Crimson Pro", size * 1.08, weight, max: max)
+        case .system: scaled(.systemFont(ofSize: size, weight: weight == .regular ? .regular : weight == .medium ? .medium : .semibold), max: max)
         }
     }
 
     /// Book titles.
-    static func title(_ size: CGFloat, for text: String) -> Font {
+    static func title(_ size: CGFloat, for text: String, max: CGFloat = .infinity) -> Font {
         let size = size * Preferences.shared.textSize.rawValue
-        guard guessDirection(text) == .rtl else { return bundled("Crimson Pro", size, .semibold) }
-        return Preferences.shared.font == .classic ? bundled("Amiri", size, .regular) : bundled("Vazirmatn", size * 0.9, .semibold)
+        guard guessDirection(text) == .rtl else { return bundled("Crimson Pro", size, .semibold, max: max) }
+        return Preferences.shared.font == .classic ? bundled("Amiri", size, .regular, max: max) : bundled("Vazirmatn", size * 0.9, .semibold, max: max)
     }
 
     /// The author's words in a note.
@@ -115,15 +116,19 @@ extension Font {
         return bundled(Preferences.shared.font == .classic ? "Amiri" : "Vazirmatn", size * 0.95, .regular)
     }
 
-    /// Both are variable fonts: the weight is set on the axis, and the size follows the iPad's text size setting.
-    private static func bundled(_ family: String, _ size: CGFloat, _ weight: FolioWeight) -> Font {
+    /// Both are variable fonts: the weight is set on the axis, and the size follows the text size setting of the device.
+    private static func bundled(_ family: String, _ size: CGFloat, _ weight: FolioWeight, max: CGFloat = .infinity) -> Font {
         let axis = 0x7767_6874 // "wght"
         let descriptor = UIFontDescriptor(fontAttributes: [
             .family: family,
             UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [axis: weight.rawValue],
             .cascadeList: [UIFontDescriptor(fontAttributes: [.family: "Amiri"])],
         ])
-        return Font(UIFontMetrics.default.scaledFont(for: UIFont(descriptor: descriptor, size: size)))
+        return scaled(UIFont(descriptor: descriptor, size: size), max: max)
+    }
+
+    private static func scaled(_ font: UIFont, max: CGFloat) -> Font {
+        Font(max.isFinite ? UIFontMetrics.default.scaledFont(for: font, maximumPointSize: max) : UIFontMetrics.default.scaledFont(for: font))
     }
 }
 
@@ -168,6 +173,32 @@ extension View {
     }
 
     func screenTitle() -> some View { font(.folio(28, .semibold)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader) }
+}
+
+/// The title of a narrow screen with its one button beside it, or below it when the letters are large.
+struct ScreenHeader<Action: View>: View {
+    let title: LocalizedStringKey
+    let action: Action
+
+    init(_ title: LocalizedStringKey, @ViewBuilder action: () -> Action) {
+        self.title = title
+        self.action = action()
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                Text(title).screenTitle().lineLimit(1)
+                Spacer(minLength: 0)
+                action.lineLimit(1).fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 12) {
+                Text(title).screenTitle()
+                action
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
 }
 
 struct ColorDots: View {

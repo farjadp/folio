@@ -166,13 +166,13 @@
         }
       }
     },
-    "Folio for iPad opens PDF for now. EPUB works in the web version and comes here next.": {
+    "Folio opens PDF for now. EPUB works in the web version and comes here next.": {
       "extractionState": "manual",
       "localizations": {
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Folio آیپد فعلاً فقط PDF باز می‌کند. EPUB در نسخهٔ وب کار می‌کند و قدم بعدی اینجاست."
+            "value": "Folio فعلاً فقط PDF باز می‌کند. EPUB در نسخهٔ وب کار می‌کند و قدم بعدی اینجاست."
           }
         }
       }
@@ -298,13 +298,13 @@
         }
       }
     },
-    "Choose a PDF from Files, or drag it here. Folio keeps its own copy on this iPad and never changes your file.": {
+    "Choose a PDF from Files, or drag it here. Folio keeps its own copy on this device and never changes your file.": {
       "extractionState": "manual",
       "localizations": {
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "یک PDF از Files انتخاب کن یا آن را اینجا بکش. Folio نسخهٔ خودش را روی همین آیپد نگه می‌دارد و فایل تو را هرگز تغییر نمی‌دهد."
+            "value": "یک PDF از Files انتخاب کن یا آن را اینجا بکش. Folio نسخهٔ خودش را روی همین دستگاه نگه می‌دارد و فایل تو را هرگز تغییر نمی‌دهد."
           }
         }
       }
@@ -954,13 +954,13 @@
         }
       }
     },
-    "Counted and kept only on this iPad.": {
+    "Counted and kept only on this device.": {
       "extractionState": "manual",
       "localizations": {
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "فقط روی همین آیپد شمرده و نگه داشته می‌شود."
+            "value": "فقط روی همین دستگاه شمرده و نگه داشته می‌شود."
           }
         }
       }
@@ -1306,13 +1306,13 @@
         }
       }
     },
-    "Folio has no account, no server, no ads and no tracking. Books and notes stay on this iPad. The only thing that can leave it is text you send to an AI provider yourself, after you add a key and agree.": {
+    "Folio has no account, no server, no ads and no tracking. Books and notes stay on this device. The only thing that can leave it is text you send to an AI provider yourself, after you add a key and agree.": {
       "extractionState": "manual",
       "localizations": {
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "فولیو حساب کاربری، سرور، تبلیغ و ردیابی ندارد. کتاب‌ها و یادداشت‌ها روی همین آیپد می‌مانند. تنها چیزی که می‌تواند از آن بیرون برود متنی است که خودت، بعد از افزودن کلید و موافقت، برای سرویس هوش مصنوعی می‌فرستی."
+            "value": "فولیو حساب کاربری، سرور، تبلیغ و ردیابی ندارد. کتاب‌ها و یادداشت‌ها روی همین دستگاه می‌مانند. تنها چیزی که می‌تواند از آن بیرون برود متنی است که خودت، بعد از افزودن کلید و موافقت، برای سرویس هوش مصنوعی می‌فرستی."
           }
         }
       }
@@ -1482,13 +1482,13 @@
         }
       }
     },
-    "Kept in the Keychain of this iPad only. It is not in backups, not in iCloud and never shown again. Checking it sends no text and costs nothing.": {
+    "Kept in the Keychain of this device only. It is not in backups, not in iCloud and never shown again. Checking it sends no text and costs nothing.": {
       "extractionState": "manual",
       "localizations": {
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "فقط در Keychain همین آیپد می‌ماند. در پشتیبان و iCloud نیست و دیگر نشان داده نمی‌شود. بررسی کلید هیچ متنی نمی‌فرستد و هزینه ندارد."
+            "value": "فقط در Keychain همین دستگاه می‌ماند. در پشتیبان و iCloud نیست و دیگر نشان داده نمی‌شود. بررسی کلید هیچ متنی نمی‌فرستد و هزینه ندارد."
           }
         }
       }
@@ -1570,13 +1570,13 @@
         }
       }
     },
-    "Library on this iPad": {
+    "Library on this device": {
       "extractionState": "manual",
       "localizations": {
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "حجم کتابخانه روی این آیپد"
+            "value": "حجم کتابخانه روی این دستگاه"
           }
         }
       }
@@ -1955,13 +1955,13 @@
         }
       }
     },
-    "Read for a while and your time, pages and days appear here. They are counted on this iPad and never sent anywhere.": {
+    "Read for a while and your time, pages and days appear here. They are counted on this device and never sent anywhere.": {
       "extractionState": "manual",
       "localizations": {
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "کمی بخوان تا زمان، صفحه‌ها و روزهایت این‌جا بیاید. همه روی همین آیپد شمرده می‌شود و هیچ‌جا فرستاده نمی‌شود."
+            "value": "کمی بخوان تا زمان، صفحه‌ها و روزهایت این‌جا بیاید. همه روی همین دستگاه شمرده می‌شود و هیچ‌جا فرستاده نمی‌شود."
           }
         }
       }
@@ -2373,24 +2373,24 @@
         }
       }
     },
-    "The iPad could not open its Keychain. Unlock the iPad and try again.": {
+    "The device could not open its Keychain. Unlock it and try again.": {
       "extractionState": "manual",
       "localizations": {
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "آیپد نتوانست Keychain را باز کند. قفل آیپد را باز کن و دوباره امتحان کن."
+            "value": "دستگاه نتوانست Keychain را باز کند. قفلش را باز کن و دوباره امتحان کن."
           }
         }
       }
     },
-    "The key is deleted from this iPad. To stop it everywhere, delete it on the provider's site too.": {
+    "The key is deleted from this device. To stop it everywhere, delete it on the provider's site too.": {
       "extractionState": "manual",
       "localizations": {
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "کلید از این آیپد حذف شد. برای این‌که همه‌جا از کار بیفتد، در سایت سرویس هم حذفش کن."
+            "value": "کلید از این دستگاه حذف شد. برای این‌که همه‌جا از کار بیفتد، در سایت سرویس هم حذفش کن."
           }
         }
       }
@@ -2483,13 +2483,13 @@
         }
       }
     },
-    "The text above and the title of the book leave this iPad and go to %@ with your own key. Their terms and prices apply. Folio sends nothing by itself.": {
+    "The text above and the title of the book leave this device and go to %@ with your own key. Their terms and prices apply. Folio sends nothing by itself.": {
       "extractionState": "manual",
       "localizations": {
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "متن بالا و عنوان کتاب با کلید خودت از این آیپد به %@ فرستاده می‌شود و قوانین و هزینهٔ همان سرویس را دارد. فولیو خودش هیچ‌چیز نمی‌فرستد."
+            "value": "متن بالا و عنوان کتاب با کلید خودت از این دستگاه به %@ فرستاده می‌شود و قوانین و هزینهٔ همان سرویس را دارد. فولیو خودش هیچ‌چیز نمی‌فرستد."
           }
         }
       }
@@ -2934,13 +2934,13 @@
         }
       }
     },
-    "iPad font": {
+    "System font": {
       "extractionState": "manual",
       "localizations": {
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "فونت آیپد"
+            "value": "فونت سیستم"
           }
         }
       }
@@ -2983,24 +2983,24 @@
         }
       }
     },
-    "Paper follows your finger; let go early and it falls back. When Reduce Motion is on in the iPad's settings, pages fade instead. When finger drawing is off, only Apple Pencil draws and a finger still turns the page. The language of Folio is chosen in the iPad's own settings.": {
+    "Paper follows your finger; let go early and it falls back. When Reduce Motion is on in the device's settings, pages fade instead. When finger drawing is off, only Apple Pencil draws and a finger still turns the page. The language of Folio is chosen in the device's own settings.": {
       "extractionState": "manual",
       "localizations": {
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "ورق همراه انگشتت می‌آید؛ اگر زود رهایش کنی، سر جایش برمی‌گردد. وقتی «کاهش حرکت» در تنظیمات آیپد روشن باشد، صفحه‌ها آرام محو می‌شوند. وقتی نوشتن با انگشت خاموش است، فقط Apple Pencil می‌نویسد و انگشت همچنان ورق می‌زند. زبان فولیو در تنظیمات خود آیپد انتخاب می‌شود."
+            "value": "ورق همراه انگشتت می‌آید؛ اگر زود رهایش کنی، سر جایش برمی‌گردد. وقتی «کاهش حرکت» در تنظیمات دستگاه روشن باشد، صفحه‌ها آرام محو می‌شوند. وقتی نوشتن با انگشت خاموش است، فقط Apple Pencil می‌نویسد و انگشت همچنان ورق می‌زند. زبان فولیو در تنظیمات خود دستگاه انتخاب می‌شود."
           }
         }
       }
     },
-    "The page sounds once, when it really turns. The silent switch of the iPad mutes everything. The background plays only while a book is open.": {
+    "The page sounds once, when it really turns. The silent switch of the device mutes everything. The background plays only while a book is open.": {
       "extractionState": "manual",
       "localizations": {
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "صدای ورق فقط یک بار و وقتی صفحه واقعاً برمی‌گردد پخش می‌شود. حالت بی‌صدای آیپد همه را قطع می‌کند. صدای زمینه فقط وقتی کتابی باز است پخش می‌شود."
+            "value": "صدای ورق فقط یک بار و وقتی صفحه واقعاً برمی‌گردد پخش می‌شود. حالت بی‌صدای دستگاه همه را قطع می‌کند. صدای زمینه فقط وقتی کتابی باز است پخش می‌شود."
           }
         }
       }
@@ -3045,6 +3045,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "فوری"
+          }
+        }
+      }
+    },
+    "Back": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بازگشت"
+          }
+        }
+      }
+    },
+    "Draw with your finger?": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "با انگشت می‌نویسی؟"
+          }
+        }
+      }
+    },
+    "While the pen is out, one finger draws and two fingers move and enlarge the page. The arrows turn pages. Tap Done and your finger turns pages again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وقتی قلم بیرون است، یک انگشت می‌نویسد و دو انگشت صفحه را جابه‌جا و بزرگ می‌کند. با فلش‌ها ورق بزن. «تمام» را که بزنی، انگشت دوباره ورق می‌زند."
+          }
+        }
+      }
+    },
+    "Paper follows your finger; let go early and it falls back. When Reduce Motion is on in the device's settings, pages fade instead. When finger drawing is on, the pen button in a book lets your finger write; put the pen away and the finger turns pages again. The language of Folio is chosen in the device's own settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ورق همراه انگشتت می‌آید؛ اگر زود رهایش کنی، سر جایش برمی‌گردد. وقتی «کاهش حرکت» در تنظیمات دستگاه روشن باشد، صفحه‌ها آرام محو می‌شوند. وقتی نوشتن با انگشت روشن است، دکمهٔ قلم داخل کتاب اجازه می‌دهد با انگشت بنویسی؛ قلم را که کنار بگذاری، انگشت دوباره ورق می‌زند. زبان فولیو در تنظیمات خود دستگاه انتخاب می‌شود."
           }
         }
       }

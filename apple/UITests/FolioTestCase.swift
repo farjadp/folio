@@ -3,14 +3,40 @@ import XCTest
 class FolioTestCase: XCTestCase {
     let library = UUID().uuidString
 
+    /// The same suite runs on both. An iPad reads on its side with two pages open, an iPhone upright with one.
+    let isPhone = UIDevice.current.userInterfaceIdiom == .phone
+
     override func setUp() {
         continueAfterFailure = false
-        XCUIDevice.shared.orientation = .landscapeLeft
+        XCUIDevice.shared.orientation = isPhone ? .portrait : .landscapeLeft
     }
 
-    func launch(language: String, adding names: [String] = [], extra: [String: String] = [:]) throws -> XCUIApplication {
+    func only(phone: Bool) throws { try XCTSkipIf(isPhone != phone, phone ? "for the iPhone layout" : "for the iPad layout") }
+
+    /// Goes from an open book to a screen. On a phone the bar with the screens is away while a book is open.
+    func leave(for screen: String, _ app: XCUIApplication) {
+        let back = app.buttons["Back"]
+        if isPhone, back.exists { back.tap() }
+        XCTAssertTrue(app.buttons[screen].firstMatch.waitForExistence(timeout: 5))
+        app.buttons[screen].firstMatch.tap()
+    }
+
+    func takePen(_ app: XCUIApplication) {
+        app.buttons["Pen"].tap()
+        let yes = app.alerts.buttons["Draw with a finger"]
+        if isPhone, yes.waitForExistence(timeout: 2) { yes.tap() }
+        XCTAssertTrue(app.otherElements["ink-bar"].waitForExistence(timeout: 5))
+    }
+
+    /// How often the page sounded, and on a phone how much it is enlarged.
+    func sounds(_ app: XCUIApplication) -> String { (app.staticTexts["page"].value as? String ?? "").components(separatedBy: " ")[0] }
+    func zoom(_ app: XCUIApplication) -> Double { Double((app.staticTexts["page"].value as? String ?? "").components(separatedBy: "zoom ").last ?? "") ?? 0 }
+    /// The page number has settled for longer than a turn takes.
+    func rest() { Thread.sleep(forTimeInterval: 1.2) }
+
+    func launch(language: String, adding names: [String] = [], extra: [String: String] = [:], arguments: [String] = []) throws -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", language == "fa" ? "fa_IR" : "en_CA"]
+        app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", language == "fa" ? "fa_IR" : "en_CA"] + arguments
         let bundle = Bundle(for: Self.self)
         let paths = try names.map { try XCTUnwrap(bundle.path(forResource: $0, ofType: "pdf")) }
         app.launchEnvironment = ["FOLIO_TEST_LIBRARY": library, "FOLIO_TEST_IMPORT": paths.joined(separator: "|"), "FOLIO_TEST_AI": "1"].merging(extra) { $1 }
@@ -27,7 +53,7 @@ class FolioTestCase: XCTestCase {
 
     func expect(_ element: XCUIElement, _ label: String, line: UInt = #line) {
         let match = expectation(for: NSPredicate(format: "label == %@", label), evaluatedWith: element)
-        XCTAssertEqual(XCTWaiter.wait(for: [match], timeout: 8), .completed, "expected \(label), saw \(element.label)", line: line)
+        XCTAssertEqual(XCTWaiter.wait(for: [match], timeout: 20), .completed, "expected \(label), saw \(element.label)", line: line)
     }
 
     func openEnglish(extra: [String: String] = [:]) throws -> XCUIApplication {

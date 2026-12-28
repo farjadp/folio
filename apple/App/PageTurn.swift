@@ -418,6 +418,7 @@ final class TurnProbe {
     static let shared = TurnProbe()
     private(set) var frames = ""
     var sounds = 0
+    var zoom = 1.0
 
     func add(_ times: [Double]) {
         // The first gap includes making the pictures.

@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.room) private var room
     @State private var backup: URL?
     @State private var isWorking = false
     @State private var isRestoring = false
@@ -41,11 +42,11 @@ struct SettingsView: View {
 
                     Section {
                         Picker("Page turning", selection: $prefs.turnStyle) { ForEach(TurnStyle.allCases) { Text($0.name).tag($0) } }
-                        Toggle("One page at a time", isOn: $prefs.singlePage)
+                        if room == .wide { Toggle("One page at a time", isOn: $prefs.singlePage) }
                         Toggle("Keep the screen on while reading", isOn: $prefs.staysAwake)
                         Toggle("Draw with a finger", isOn: $prefs.fingerDraws)
                         Button("App language") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
-                    } header: { head("While you read") } footer: { foot("Paper follows your finger; let go early and it falls back. When Reduce Motion is on in the iPad's settings, pages fade instead. When finger drawing is off, only Apple Pencil draws and a finger still turns the page. The language of Folio is chosen in the iPad's own settings.") }
+                    } header: { head("While you read") } footer: { foot(Preferences.hasPencil ? "Paper follows your finger; let go early and it falls back. When Reduce Motion is on in the device's settings, pages fade instead. When finger drawing is off, only Apple Pencil draws and a finger still turns the page. The language of Folio is chosen in the device's own settings." : "Paper follows your finger; let go early and it falls back. When Reduce Motion is on in the device's settings, pages fade instead. When finger drawing is on, the pen button in a book lets your finger write; put the pen away and the finger turns pages again. The language of Folio is chosen in the device's own settings.") }
 
                     Section {
                         Toggle("Sound of turning pages", isOn: $prefs.pageSound)
@@ -53,7 +54,7 @@ struct SettingsView: View {
                         if prefs.pageSound || prefs.ambience != .off {
                             Slider(value: $prefs.volume, in: 0.05 ... 1) { Text("Volume") } minimumValueLabel: { Image(systemName: "speaker.fill") } maximumValueLabel: { Image(systemName: "speaker.wave.3.fill") }
                         }
-                    } header: { head("Sound") } footer: { foot("The page sounds once, when it really turns. The silent switch of the iPad mutes everything. The background plays only while a book is open.") }
+                    } header: { head("Sound") } footer: { foot("The page sounds once, when it really turns. The silent switch of the device mutes everything. The background plays only while a book is open.") }
 
                     AssistantSection()
 
@@ -65,7 +66,7 @@ struct SettingsView: View {
                         }
                         Button("See statistics") { model.show(.statistics) }
                         Button("Erase statistics", role: .destructive) { isErasing = true }.disabled(model.sessions.isEmpty)
-                    } header: { head("Statistics") } footer: { foot("Counted and kept only on this iPad.") }
+                    } header: { head("Statistics") } footer: { foot("Counted and kept only on this device.") }
 
                     Section {
                         Button { makeBackup() } label: {
@@ -76,13 +77,13 @@ struct SettingsView: View {
                         }
                         .disabled(isWorking || model.books.isEmpty)
                         Button("Restore from a backup") { isRestoring = true }.disabled(isWorking)
-                        LabeledContent("Library on this iPad") { Text(Int64(size), format: .byteCount(style: .file)) }
+                        LabeledContent("Library on this device") { Text(Int64(size), format: .byteCount(style: .file)) }
                     } header: { head("Backup") } footer: { foot("One file with your books, notes, handwriting and statistics. It also opens in the web version. It is not encrypted, and API keys are never in it.") }
 
                     Section {
                         LabeledContent("Version") { Text(verbatim: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") }
                     } header: { head("Privacy") } footer: {
-                        foot("Folio has no account, no server, no ads and no tracking. Books and notes stay on this iPad. The only thing that can leave it is text you send to an AI provider yourself, after you add a key and agree.")
+                        foot("Folio has no account, no server, no ads and no tracking. Books and notes stay on this device. The only thing that can leave it is text you send to an AI provider yourself, after you add a key and agree.")
                     }
                 }
                 .listRowBackground(Palette.sheet)
@@ -92,9 +93,11 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(Palette.ivory)
             .safeAreaInset(edge: .top, spacing: 0) {
-                Text("Settings").screenTitle().padding(.horizontal, 32).padding(.vertical, 16).frame(maxWidth: 820, alignment: .leading).frame(maxWidth: .infinity).background(Palette.ivory)
+                Text("Settings").screenTitle().padding(.horizontal, room.margin).padding(.vertical, room == .wide ? 16 : 10).frame(maxWidth: 820, alignment: .leading).frame(maxWidth: .infinity).background(Palette.ivory)
             }
-            .contentMargins(.horizontal, 32, for: .scrollContent)
+            .contentMargins(.horizontal, room.margin, for: .scrollContent)
+            // A list that touches the side of the screen slides under the camera cutout, and its cards lose their corners.
+            .padding(.horizontal, room == .low ? 1 : 0)
             .frame(maxWidth: 820)
             .frame(maxWidth: .infinity)
             .background(Palette.ivory)
@@ -132,26 +135,32 @@ private struct ThemePicker: View {
     @Binding var theme: Theme
 
     var body: some View {
-        HStack(spacing: 14) {
-            ForEach(Theme.allCases) { t in
-                let paper = Paper.of(t)
-                Button { theme = t } label: {
-                    VStack(spacing: 8) {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(verbatim: "Aa  آ").font(.system(size: 18, weight: .semibold, design: .serif)).foregroundStyle(paper.ink)
-                            ForEach([1, 0.85, 0.6], id: \.self) { w in Rectangle().fill(paper.muted.opacity(0.55)).frame(width: 74 * w, height: 2) }
-                        }
-                        .padding(12).frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
-                        .background(paper.sheet, in: .rect(cornerRadius: 6))
-                        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(theme == t ? Palette.brass : Palette.line, lineWidth: theme == t ? 3 : 1))
-                        Text(t.name).font(.folio(14, theme == t ? .semibold : .regular)).foregroundStyle(Palette.text)
-                    }
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain).accessibilityElement(children: .ignore).accessibilityLabel(t.name).accessibilityAddTraits(theme == t ? [.isButton, .isSelected] : .isButton)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) { ForEach(Theme.allCases, content: choice) }
+            Grid(horizontalSpacing: 14, verticalSpacing: 14) {
+                GridRow { ForEach(Theme.allCases.prefix(2), content: choice) }
+                GridRow { ForEach(Theme.allCases.suffix(2), content: choice) }
             }
         }
         .padding(.vertical, 8)
+    }
+
+    private func choice(_ t: Theme) -> some View {
+        let paper = Paper.of(t)
+        return Button { theme = t } label: {
+            VStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(verbatim: "Aa  آ").font(.system(size: 18, weight: .semibold, design: .serif)).foregroundStyle(paper.ink)
+                    ForEach([1, 0.85, 0.6], id: \.self) { w in Rectangle().fill(paper.muted.opacity(0.55)).frame(width: 74 * w, height: 2) }
+                }
+                .padding(12).frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
+                .background(paper.sheet, in: .rect(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(theme == t ? Palette.brass : Palette.line, lineWidth: theme == t ? 3 : 1))
+                Text(t.name).font(.folio(14, theme == t ? .semibold : .regular)).foregroundStyle(Palette.text)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain).accessibilityElement(children: .ignore).accessibilityLabel(t.name).accessibilityAddTraits(theme == t ? [.isButton, .isSelected] : .isButton)
     }
 }
 
@@ -190,6 +199,7 @@ private struct KeyView: View {
     @State private var isBusy = false
     @State private var message: (text: LocalizedStringKey, isError: Bool)?
     @State private var isDeleting = false
+    @Environment(\.room) private var room
     private var assistant: Assistant { .shared }
     private var hasKey: Bool { assistant.withKey.contains(provider) }
 
@@ -213,10 +223,11 @@ private struct KeyView: View {
                     }
                     if let message {
                         Label(message.text, systemImage: message.isError ? "exclamationmark.triangle" : "checkmark.circle")
-                            .foregroundStyle(message.isError ? Palette.danger : Palette.text).accessibilityIdentifier("key-message")
+                            .foregroundStyle(message.isError ? Palette.danger : Palette.text)
+                            .accessibilityElement(children: .ignore).accessibilityLabel(message.text).accessibilityIdentifier("key-message")
                     }
                 } header: { head("Key") } footer: {
-                    foot("Kept in the Keychain of this iPad only. It is not in backups, not in iCloud and never shown again. Checking it sends no text and costs nothing.")
+                    foot("Kept in the Keychain of this device only. It is not in backups, not in iCloud and never shown again. Checking it sends no text and costs nothing.")
                 }
                 Section {
                     Picker("Model", selection: Binding { assistant.model(of: provider) } set: { assistant.setModel($0, of: provider) }) {
@@ -229,7 +240,9 @@ private struct KeyView: View {
         }
         .font(.folio(16))
         .scrollContentBackground(.hidden)
-        .contentMargins(.horizontal, 32, for: .scrollContent)
+        .contentMargins(.horizontal, room.margin, for: .scrollContent)
+        // A list that touches the side of the screen slides under the camera cutout, and its cards lose their corners.
+        .padding(.horizontal, room == .low ? 1 : 0)
         .frame(maxWidth: 820)
         .frame(maxWidth: .infinity)
         .background { Palette.ivory.ignoresSafeArea() }
@@ -239,7 +252,7 @@ private struct KeyView: View {
             Button("Delete", role: .destructive) {
                 do {
                     try assistant.deleteKey(of: provider)
-                    message = ("The key is deleted from this iPad. To stop it everywhere, delete it on the provider's site too.", false)
+                    message = ("The key is deleted from this device. To stop it everywhere, delete it on the provider's site too.", false)
                 } catch { message = (Assistant.explain(error), true) }
             }
         }

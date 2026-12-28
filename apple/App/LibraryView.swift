@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct LibraryView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.room) private var room
     @State private var picking = false
     @State private var dropping = false
     @State private var query = ""
@@ -54,7 +55,7 @@ struct LibraryView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: room == .wide ? 24 : 16) {
                 header
                 if let done = model.importProgress { ImportBar(done: done) }
                 if model.books.count > 1 { shelves }
@@ -63,14 +64,14 @@ struct LibraryView: View {
                 } else if shown.isEmpty {
                     Text(query.isEmpty ? "There is no book here yet. Hold a book to change its place." : "No book has this title or author.").font(.folio(16)).foregroundStyle(Palette.muted)
                 } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 170, maximum: 230), spacing: 36, alignment: .top)], spacing: 36) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: room == .wide ? 170 : 130, maximum: 230), spacing: room == .wide ? 36 : 24, alignment: .top)], spacing: room == .wide ? 36 : 28) {
                         ForEach(shown) { book in
                             BookTile(book: book, position: model.positions[book.edition.id]).contextMenu { menu(book) }
                         }
                     }
                 }
             }
-            .padding(32)
+            .padding(room.margin)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .overlay {
@@ -108,7 +109,14 @@ struct LibraryView: View {
             Menu {
                 @Bindable var prefs = Preferences.shared
                 Picker("Order", selection: $prefs.sort) { ForEach(Sort.allCases) { Text($0.name).tag($0) } }
-            } label: { Label(Preferences.shared.sort.name, systemImage: "arrow.up.arrow.down").font(.folio(14)).foregroundStyle(Palette.ink).frame(minHeight: 44) }
+            } label: {
+                if room == .tall {
+                    Image(systemName: "arrow.up.arrow.down").font(.system(size: 16)).foregroundStyle(Palette.ink).frame(width: 44, height: 44).contentShape(.rect)
+                } else {
+                    Label(Preferences.shared.sort.name, systemImage: "arrow.up.arrow.down").font(.folio(14)).foregroundStyle(Palette.ink).frame(minHeight: 44)
+                }
+            }
+            .accessibilityLabel("Order").accessibilityValue(Text(Preferences.shared.sort.name))
         }
     }
 
@@ -130,14 +138,21 @@ struct LibraryView: View {
         Button("Remove", systemImage: "trash", role: .destructive) { deleting = book }
     }
 
-    private var header: some View {
-        HStack(spacing: 16) {
-            Text("Your library").screenTitle()
-            Spacer(minLength: 12)
-            if !model.books.isEmpty {
-                TextField("Search title or author", text: $query)
-                    .fieldFrame().frame(maxWidth: 280)
-                addButton
+    @ViewBuilder private var header: some View {
+        if room == .tall {
+            VStack(alignment: .leading, spacing: 12) {
+                ScreenHeader("Your library") { if !model.books.isEmpty { addButton } }
+                if !model.books.isEmpty { TextField("Search title or author", text: $query).fieldFrame() }
+            }
+        } else {
+            HStack(spacing: 16) {
+                Text("Your library").screenTitle()
+                Spacer(minLength: 12)
+                if !model.books.isEmpty {
+                    TextField("Search title or author", text: $query)
+                        .fieldFrame().frame(maxWidth: 280)
+                    addButton
+                }
             }
         }
     }
@@ -152,12 +167,12 @@ struct LibraryView: View {
     private var empty: some View {
         VStack(spacing: 16) {
             Text("Bring your first book").font(.folio(24, .semibold)).foregroundStyle(Palette.ink)
-            Text("Choose a PDF from Files, or drag it here. Folio keeps its own copy on this iPad and never changes your file.")
+            Text("Choose a PDF from Files, or drag it here. Folio keeps its own copy on this device and never changes your file.")
                 .font(.folio(16)).foregroundStyle(Palette.muted).multilineTextAlignment(.center).frame(maxWidth: 440)
             addButton
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 110)
+        .padding(.vertical, room == .wide ? 110 : room == .tall ? 72 : 12)
     }
 
     private func drop(_ providers: [NSItemProvider]) -> Bool {

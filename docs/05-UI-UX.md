@@ -43,5 +43,8 @@ Normal expanded landscape composition approximately 6% navy navigation, 62% open
 
 All relevant screens need empty/loading/active/disabled/offline/error states. Selection and mini-player cannot cover active text or ink. Advanced features remain progressively disclosed. No forced journaling or AI suggestions during focus.
 
+## Small screens
+Built on 2026-12-28 for the screens that exist (ADR42). The rail becomes a bar at the bottom and is away while a book is open. The reader has a bar above with the way back, bookmark, paper and focus, and one below with the arrows, the place in the book, contents, search, notes, pen and Ask. On its side everything is in the upper bar. Panels are sheets with a Close button. Every button is at least 44 points. The approved design has no phone screens, so the owner has not approved these yet.
+
 ## Motion
 Book open/close; interactive curl; folded bookmark; Pencil toolbar reveal; expandable margin and inserted sheet; selection to knowledge card; review flip; return to source; orientation/theme changes; LingOS confirmation. Prefer physically believable restrained motion. Provide crossfade or instant equivalent for reduced motion. Persist reading position after successful transition, not on animation start. Test interrupted and canceled gestures. Timing/easing values are design tuning decisions, not approved specifications.

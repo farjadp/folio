@@ -7,11 +7,9 @@ final class TurnTests: FolioTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: from, dy: 0.72))
             .press(forDuration: 0.03, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: to, dy: 0.66)), withVelocity: speed, thenHoldForDuration: hold)
     }
-    private func sounds(_ app: XCUIApplication) -> String { (app.staticTexts["page"].value as? String ?? "").components(separatedBy: " ")[0] }
-    /// The page number has settled for longer than a turn takes.
-    private func rest() { Thread.sleep(forTimeInterval: 1.2) }
 
     func testPaperFallsBackOrGoesOverOnce() throws {
+        try only(phone: false)
         let app = try openEnglish()
         let page = app.staticTexts["page"]
         rest()
@@ -66,25 +64,24 @@ final class TurnTests: FolioTestCase {
 
     func testAPenWritesAndDoesNotTurn() throws {
         let app = try openEnglish()
-        app.buttons["Pen"].tap()
-        XCTAssertTrue(app.otherElements["ink-bar"].waitForExistence(timeout: 5))
+        takePen(app)
         drag(app, from: 0.66, to: 0.42)
         rest()
         XCTAssertEqual(app.staticTexts["page"].label, "Page 1 of 4")
         XCTAssertEqual(sounds(app), "0")
         // The ink goes over with its page.
         app.buttons["Next page"].tap()
-        expect(app.staticTexts["page"], "Pages 2–3 of 4")
+        expect(app.staticTexts["page"], isPhone ? "Page 2 of 4" : "Pages 2–3 of 4")
         XCTAssertEqual(sounds(app), "1")
     }
 
     func testReduceMotionTurnsWithoutTheSheet() throws {
         let app = try openEnglish(extra: ["FOLIO_TEST_REDUCE_MOTION": "1"])
         app.swipeLeft()
-        expect(app.staticTexts["page"], "Pages 2–3 of 4")
+        expect(app.staticTexts["page"], isPhone ? "Page 2 of 4" : "Pages 2–3 of 4")
         app.buttons["Next page"].tap()
-        expect(app.staticTexts["page"], "Page 4 of 4")
+        expect(app.staticTexts["page"], isPhone ? "Page 3 of 4" : "Page 4 of 4")
         rest()
-        XCTAssertEqual(app.staticTexts["page"].value as? String, "2 | ", "sounded twice, and no sheet was drawn")
+        XCTAssertEqual((app.staticTexts["page"].value as? String)?.components(separatedBy: " zoom")[0], "2 | ", "sounded twice, and no sheet was drawn")
     }
 }

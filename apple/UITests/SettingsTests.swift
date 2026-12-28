@@ -4,7 +4,7 @@ final class SettingsTests: FolioTestCase {
     func testAKeyIsCheckedKeptAndUsedOnlyAfterConsent() throws {
         var app = try openEnglish()
         XCTAssertFalse(app.buttons["Ask"].exists, "no AI button before the reader turns it on")
-        app.buttons["Settings"].tap()
+        leave(for: "Settings", app)
         let toggle = app.switches["ai"]
         find(toggle, in: app)
         toggle.switches.firstMatch.tap()
@@ -48,7 +48,7 @@ final class SettingsTests: FolioTestCase {
         var app = try openEnglish()
         sleep(7)
         app.buttons["Next page"].tap()
-        app.buttons["Statistics"].tap()
+        leave(for: "Statistics", app)
         XCTAssertTrue(app.staticTexts["today"].waitForExistence(timeout: 10))
         keep("30-statistics-en")
         app.buttons["Settings"].tap()
@@ -57,7 +57,7 @@ final class SettingsTests: FolioTestCase {
         app.buttons["Night"].tap()
         app.switches["Color the pages of a PDF too"].switches.firstMatch.tap()
         app.buttons["Reading"].tap()
-        expect(app.staticTexts["page"], "Pages 2–3 of 4")
+        expect(app.staticTexts["page"], isPhone ? "Page 2 of 4" : "Pages 2–3 of 4")
         sleep(1)
         keep("32-night-pages")
         app.terminate()
@@ -67,7 +67,9 @@ final class SettingsTests: FolioTestCase {
         XCTAssertTrue(app.buttons["شب"].isSelected, "the theme is remembered")
         keep("33-settings-night-fa")
         app.buttons["سپیا"].tap()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "کلاسیک")).firstMatch.tap()
+        let classic = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "کلاسیک")).firstMatch
+        find(classic, in: app)
+        classic.tap()
         keep("34-settings-sepia-classic-fa")
         app.buttons["آمار"].tap()
         keep("35-statistics-fa")

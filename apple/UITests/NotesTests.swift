@@ -38,11 +38,12 @@ final class NotesTests: FolioTestCase {
         var gold = 0, dark = 0
         for y in 0 ..< h {
             let row = (0 ..< w).filter { isMark((y * w + $0) * 4) }
-            guard let first = row.first, let last = row.last, row.count > 20 else { continue }
+            guard let first = row.first, let last = row.last, row.count > 8 else { continue }
             gold += row.count
             dark += (first ... last).count { x in (0 ..< 3).allSatisfy { data[(y * w + x) * 4 + $0] < 90 } }
         }
-        return gold > 1000 && dark > 100
+        // The shortest word of the line, "of", on the smallest screen still has more than this.
+        return gold > 250 && dark > 25
     }
 
     private func selectWord(_ app: XCUIApplication) {
@@ -55,7 +56,7 @@ final class NotesTests: FolioTestCase {
 
     func testInkIsDrawnUndoneAndKept() throws {
         var app = try openEnglish()
-        app.buttons["Pen"].tap()
+        takePen(app)
         let undo = app.buttons["Undo"], redo = app.buttons["Redo"]
         XCTAssertTrue(undo.waitForExistence(timeout: 5))
         XCTAssertFalse(undo.isEnabled)
@@ -76,7 +77,7 @@ final class NotesTests: FolioTestCase {
         app = try launch(language: "en")
         app.buttons["book"].firstMatch.tap()
         expect(app.staticTexts["page"], "Page 1 of 4")
-        app.buttons["Pen"].tap()
+        takePen(app)
         app.buttons["Eraser"].tap()
         // Only a stroke that came back from storage can be erased, and only then is there something to undo.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.53, dy: 0.45)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.53, dy: 0.62)))

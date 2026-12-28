@@ -5,12 +5,12 @@ final class ShelfTests: FolioTestCase {
         let app = try openEnglish()
         app.buttons["Focus"].tap()
         XCTAssertTrue(app.buttons["Leave focus"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Library"].exists, "focus hides the rail")
+        XCTAssertFalse(app.buttons[isPhone ? "Back" : "Library"].exists, "focus hides the bars")
         keep("40-focus")
         app.buttons["Leave focus"].tap()
-        XCTAssertTrue(app.buttons["Library"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons[isPhone ? "Back" : "Library"].waitForExistence(timeout: 5))
 
-        app.buttons["Library"].tap()
+        leave(for: "Library", app)
         let book = app.buttons["book"].firstMatch
         XCTAssertTrue(book.waitForExistence(timeout: 5))
         book.press(forDuration: 1.2)
@@ -33,9 +33,13 @@ final class ShelfTests: FolioTestCase {
         let sheet = app.buttons.matching(NSPredicate(format: "label IN {'Move', 'Save', 'Export'}")).firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 15))
         keep("43-backup")
+        // Before iOS 27 a phone opens this sheet inside a folder, and Cancel is one step back.
+        if !app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 2) { app.buttons["BackButton"].tap() }
         app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 10))
 
         app.buttons["Library"].tap()
+        XCTAssertTrue(book.waitForExistence(timeout: 5))
         book.press(forDuration: 1.2)
         app.buttons["Remove"].firstMatch.tap()
         keep("44-remove")
