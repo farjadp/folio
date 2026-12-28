@@ -1,18 +1,33 @@
-import type { Session } from "./session";
-
 export type Problem =
   /** No connection. Wait and try again. */
   | "offline"
   /** The server is busy or broken. Wait and try again. */
   | "busy"
-  | "signedOut"
-  /** The cloud library was replaced or removed by another device. */
+  /** The free plan's work for today is used up. It goes on after midnight UTC, at `retryAt`. */
+  | "dayLimit"
+  /** This device was removed from the server, or the server was emptied. */
+  | "notConnected"
+  | "wrongCode"
+  /** The owner has not given the server its setup value. */
+  | "notSetUp"
+  /** The server holds a library under another code. Going on would erase it: ask first, then `replace`. */
+  | "inUse"
+  /** The library on the server was replaced or removed by another device. */
   | "libraryChanged"
+  /** No room for more notes. */
   | "full"
-  /** The book file is not in the cloud yet: the device that has it did not finish. */
+  /** No room for more book files. Notes still sync. */
+  | "filesFull"
+  /** This server keeps no book files. */
+  | "noFiles"
+  /** The book file is not on the server yet: the device that has it did not finish. */
   | "notUploaded"
+  | "notAllowed"
   | "damaged"
   | "failed";
+const FROM_SERVER: readonly string[] = [
+  "busy", "dayLimit", "notConnected", "wrongCode", "notSetUp", "inUse", "libraryChanged", "full", "filesFull", "noFiles", "notUploaded", "notAllowed", "failed",
+] satisfies Problem[];
 
 /** The message holds a status code at most. Never a body, a name or a token. */
 export class RemoteError extends Error {
@@ -26,8 +41,9 @@ export interface LibraryInfo {
   keyId: string;
   wrappedKey: string;
   version: number;
-  records: number;
-  bytes: number;
+  fileBytes: number;
+  /** False on a server without a place for book files. */
+  files: boolean;
 }
 export interface Change {
   key: string;
@@ -44,34 +60,43 @@ export interface Page {
   version: number;
   more: boolean;
 }
-
+/** All that the engine needs. */
 export interface RecordRemote {
-  open(): Promise<LibraryInfo | null>;
-  create(keyId: string, wrappedKey: string): Promise<LibraryInfo>;
-  rewrap(library: string, wrappedKey: string): Promise<void>;
   push(library: string, changes: Change[]): Promise<PushResult[]>;
   pull(library: string, after: number): Promise<Page>;
-  reset(library: string): Promise<void>;
-  deleteAccount(): Promise<void>;
-}
-export interface StoredFile {
-  name: string;
-  createdAt: string;
 }
 export interface FileRemote {
-  /** Every file name, or the parts of one file. */
-  list(name?: string): Promise<StoredFile[]>;
+  names(): Promise<string[]>;
+  parts(name: string): Promise<{ name: string; at: number }[]>;
   put(name: string, part: number, bytes: Uint8Array<ArrayBuffer>): Promise<void>;
   get(name: string, part: number): Promise<Uint8Array<ArrayBuffer>>;
   remove(name: string): Promise<void>;
 }
-
-export interface ServerAddress {
-  url: string;
-  /** The publishable key. Not a secret: it only names the project. */
-  key: string;
+export interface DeviceRow {
+  id: string;
+  role: "full" | "add";
+  label: string | null;
+  created: number;
+  seen: number;
+  me: boolean;
 }
-export type Fetch = typeof fetch;
+export interface WaitingArrival {
+  sender: string;
+  key: string;
+  body: string;
+  label: string | null;
+}
+export interface ConnectRequest {
+  proof: string;
+  device: string;
+  tokenHash: string;
+  /** Used only when the server has no library yet. */
+  keyId: string;
+  wrappedKey: string;
+  replace?: boolean;
+}
+
+export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 /** One request. Turns every failure into a RemoteError. */
 export async function send(run: Fetch, url: string, init: RequestInit, timeoutMs = 60_000): Promise<Response> {
@@ -83,87 +108,57 @@ export async function send(run: Fetch, url: string, init: RequestInit, timeoutMs
   }
   if (res.ok) return res;
   const wait = Number(res.headers.get("retry-after"));
-  if (res.status === 429 || (res.status >= 500 && res.status !== 507)) throw new RemoteError("busy", String(res.status), wait > 0 ? wait * 1000 : undefined);
-  if (res.status === 409) throw new RemoteError("libraryChanged", "409");
-  if (res.status === 507) throw new RemoteError("full", "507");
-  throw new RemoteError(res.status === 401 ? "signedOut" : "failed", String(res.status));
+  const said = ((await res.json().catch(() => null)) as { error?: unknown } | null)?.error;
+  // Without Folio's own word it is Cloudflare or something in between that answered.
+  const problem = FROM_SERVER.includes(said as string) ? (said as Problem) : res.status === 429 || res.status >= 500 ? "busy" : "failed";
+  throw new RemoteError(problem, String(res.status), wait > 0 ? wait * 1000 : undefined);
 }
 
-const BUCKET = "library";
+export type Remote = ReturnType<typeof remote>;
+/** The owner's server over plain HTTP. The token goes into a header, never into an address. */
+export function remote(url: string, token: string | undefined, run: Fetch = (...a) => fetch(...a)) {
+  const call = (method: string, path: string, body?: BodyInit | object, timeout?: number) => {
+    const raw = body instanceof Uint8Array || typeof body === "string";
+    return send(run, `${url}/v1/${path}`, {
+      method,
+      headers: { ...(token && { authorization: `Bearer ${token}` }), ...(body !== undefined && { "content-type": raw && typeof body !== "string" ? "application/octet-stream" : "application/json" }) },
+      ...(body !== undefined && { body: raw ? (body as BodyInit) : JSON.stringify(body) }),
+    }, timeout);
+  };
+  const read = async <T>(method: string, path: string, body?: object | string): Promise<T> => (await call(method, path, body)).json() as Promise<T>;
+  const write = async (method: string, path: string, body?: object) => void (await call(method, path, body));
+  // Four megabytes over a slow connection take a while.
+  const SLOW = 300_000;
+  const bytes = async (path: string) => new Uint8Array(await (await call("GET", path, undefined, SLOW)).arrayBuffer());
 
-/** Folio's server functions and storage, over plain HTTP. */
-export function connect(server: ServerAddress, session: Session, run: Fetch = (...a) => fetch(...a)): RecordRemote & { files: FileRemote } {
-  const call = async (path: string, init: RequestInit = {}) => {
-    const attempt = async (token: string) =>
-      send(run, server.url + path, { ...init, headers: { ...init.headers, apikey: server.key, authorization: `Bearer ${token}` } },
-        // Four megabytes over a slow connection take a while.
-        path.startsWith("/storage/") ? 300_000 : undefined);
-    try {
-      return await attempt(await session.token());
-    } catch (e) {
-      if (!(e instanceof RemoteError) || e.problem !== "signedOut") throw e;
-      return attempt(await session.token(true));
-    }
+  const files: FileRemote = {
+    names: () => read("GET", "files"),
+    parts: (name) => read("GET", `files/${name}`),
+    put: async (name, part, b) => void (await call("PUT", `files/${name}/${part}`, b, SLOW)),
+    get: (name, part) => bytes(`files/${name}/${part}`),
+    remove: (name) => write("DELETE", `files/${name}`),
   };
-  const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  const rpc = async <T>(name: string, args: object = {}): Promise<T> => {
-    const text = await (await call(`/rest/v1/rpc/${name}`, json(args))).text();
-    return (text ? JSON.parse(text) : undefined) as T;
-  };
-  const me = async () => {
-    const id = await session.userId();
-    if (!id) throw new RemoteError("signedOut");
-    return id;
-  };
-  const list = async (prefix: string) => {
-    const out: { name: string; id: string | null; created_at: string | null }[] = [];
-    for (;;) {
-      const res = await call(`/storage/v1/object/list/${BUCKET}`, json({ prefix, limit: 1000, offset: out.length, sortBy: { column: "name", order: "asc" } }));
-      const page = (await res.json()) as typeof out;
-      out.push(...page);
-      if (page.length < 1000) return out;
-    }
-  };
-
   return {
-    open: () => rpc("sync_open"),
-    create: (keyId, wrappedKey) => rpc("sync_create", { p_key_id: keyId, p_wrapped_key: wrappedKey }),
-    rewrap: (library, wrappedKey) => rpc("sync_rewrap", { p_library: library, p_wrapped_key: wrappedKey }),
-    push: (library, changes) => rpc("sync_push", { p_library: library, p_changes: changes }),
-    pull: (library, after) => rpc("sync_pull", { p_library: library, p_after: after }),
-    reset: (library) => rpc("sync_reset", { p_library: library }),
-    deleteAccount: () => rpc("delete_account"),
-    files: {
-      async list(name) {
-        const found = await list(name ? `${await me()}/${name}` : await me());
-        // A folder has no time of its own.
-        return found.map((f) => ({ name: f.name, createdAt: f.created_at ?? "" }));
-      },
-      async put(name, part, bytes) {
-        const path = `/storage/v1/object/${BUCKET}/${await me()}/${name}/${part}`;
-        try {
-          await call(path, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: bytes });
-        } catch (e) {
-          // "Already there" is success: a part never changes. Some versions say it with status 400, so look.
-          if (!(e instanceof RemoteError) || !["libraryChanged", "failed"].includes(e.problem)) throw e;
-          if (!(await list(`${await me()}/${name}`)).some((f) => f.name === String(part))) throw new RemoteError("failed", "file refused");
-        }
-      },
-      async get(name, part) {
-        try {
-          const res = await call(`/storage/v1/object/authenticated/${BUCKET}/${await me()}/${name}/${part}`);
-          return new Uint8Array(await res.arrayBuffer());
-        } catch (e) {
-          if (e instanceof RemoteError && e.problem === "failed") throw new RemoteError("notUploaded");
-          throw e;
-        }
-      },
-      async remove(name) {
-        const folder = `${await me()}/${name}`;
-        const parts = await list(folder);
-        for (let i = 0; i < parts.length; i += 100)
-          await call(`/storage/v1/object/${BUCKET}`, { ...json({ prefixes: parts.slice(i, i + 100).map((p) => `${folder}/${p.name}`) }), method: "DELETE" });
-      },
+    connect: (asked: ConnectRequest) => read<{ server: string; info: LibraryInfo }>("POST", "connect", asked),
+    open: () => read<LibraryInfo | null>("GET", "library"),
+    push: (library: string, changes: Change[]) => read<PushResult[]>("POST", `push?library=${library}&count=${changes.length}`, JSON.stringify(changes)),
+    pull: (library: string, after: number) => read<Page>("GET", `pull?library=${library}&after=${after}`),
+    changeCode: (library: string, setup: string, wrappedKey: string) => write("POST", "code", { library, setup, wrappedKey }),
+    devices: () => read<DeviceRow[]>("GET", "devices"),
+    label: (id: string, label: string) => write("PUT", `devices/${id}`, { label }),
+    addSender: (sender: { id: string; tokenHash: string; label: string }) => write("POST", "devices", sender),
+    removeDevice: (id: string) => write("DELETE", `devices/${id}`),
+    /** False: call again. */
+    erase: async () => !(await read<{ more: boolean }>("DELETE", "everything")).more,
+    arrivals: () => read<WaitingArrival[]>("GET", "arrivals"),
+    arrivalPart: (sender: string, key: string, part: number) => bytes(`arrivals/${sender}/${key}/${part}`),
+    takeArrival: (sender: string, key: string) => write("DELETE", `arrivals/${sender}/${key}`),
+    files,
+    /** For an extension, which may do only this. */
+    sender: {
+      state: (key: string) => read<{ waiting: boolean; parts: string[] }>("GET", `arrivals/${key}`),
+      put: async (key: string, part: number, b: Uint8Array<ArrayBuffer>) => void (await call("PUT", `arrivals/${key}/${part}`, b, SLOW)),
+      finish: (key: string, body: string, parts: number) => write("POST", `arrivals/${key}`, { body, parts }),
     },
   };
 }

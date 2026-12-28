@@ -1,14 +1,14 @@
 import {
-  canonical, editionOf, editRecord, mergeRecords, moveToEdition, openRecord, parseSyncRecord, recordKey, sealRecord, SYNC_TYPES, SYNC_VERSION,
-  type Book, type LibraryKeys, type SyncRecord, type SyncType,
+  canonical, editionOf, editRecord, holdsOthers, joinMarginText, mergeRecords, moveToEdition, openRecord, parseSyncRecord, recordKey, sealRecord, sheetOf,
+  SYNC_TYPES, SYNC_VERSION, type Book, type LibraryKeys, type MarginSheet, type SyncRecord, type SyncType,
 } from "@folio/core";
 import { RemoteError, type LibraryInfo, type RecordRemote } from "./remote";
 import { localKey, type Batch, type Entry, type LibraryStore, type LocalKey, type RowChange, type RowData, type Snapshot, type SyncState } from "./store";
 
-const READER = `${SYNC_VERSION}:${SYNC_TYPES.join()}`;
 const MAX_BODY = 1_500_000;
 const PUSH_COUNT = 200;
-const PUSH_BYTES = 1_000_000;
+/** Small enough for the 10 ms of computing that a request may use on the free plan. */
+const PUSH_BYTES = 500_000;
 export const TRASH_DAYS = 30;
 export const DAY = 86_400_000;
 
@@ -48,9 +48,10 @@ class Work {
   private patch: Partial<SyncState> = {};
   private cleared: LocalKey[] = [];
   private byEdition = new Map<string, Set<LocalKey>>();
+  private bySheet = new Map<string, Set<LocalKey>>();
   private live = new Map<string, number>();
 
-  constructor(s: Snapshot & { state: SyncState }) {
+  constructor(s: Snapshot & { state: SyncState }, private kinds: readonly SyncType[]) {
     this.state = { ...s.state };
     this.entries = s.entries;
     this.deletions = new Set(s.deletions);
@@ -63,15 +64,25 @@ class Work {
     for (const [k, e] of this.entries) this.index(k, e);
   }
   private index(k: LocalKey, e: Entry) {
-    let set = this.byEdition.get(e.edition);
-    if (!set) this.byEdition.set(e.edition, (set = new Set()));
-    set.add(k);
+    const add = (map: Map<string, Set<LocalKey>>, name: string) => {
+      let set = map.get(name);
+      if (!set) map.set(name, (set = new Set()));
+      set.add(k);
+    };
+    add(this.byEdition, e.edition);
+    if (e.sheet !== undefined) add(this.bySheet, e.sheet);
   }
   private countLive(b: Book, by: number) {
     this.live.set(b.edition.id, (this.live.get(b.edition.id) ?? 0) + by);
   }
   isLive = (edition: string) => (this.live.get(edition) ?? 0) > 0;
   ofEdition = (edition: string) => [...(this.byEdition.get(edition) ?? [])];
+  ofSheet = (sheet: string) => [...(this.bySheet.get(sheet) ?? [])];
+  /** Whether a living row can be in the library: its book and its sheet are there, and this app knows such rows. */
+  hasPlace(type: SyncType, edition: string, sheet?: string): boolean {
+    if (!this.kinds.includes(type)) return false;
+    return type === "book" || (this.isLive(edition) && (sheet === undefined || this.rows.has(localKey("sheet", sheet))));
+  }
 
   setState(patch: Partial<SyncState>) {
     Object.assign(this.state, patch);
@@ -80,6 +91,7 @@ class Work {
   setEntry(k: LocalKey, e: Entry | null) {
     const old = this.entries.get(k);
     if (old) this.byEdition.get(old.edition)?.delete(k);
+    if (old?.sheet !== undefined) this.bySheet.get(old.sheet)?.delete(k);
     if (e) {
       this.entries.set(k, e);
       this.index(k, e);
@@ -150,6 +162,8 @@ export class SyncEngine {
     private remote: RecordRemote,
     private now: () => number = Date.now,
   ) {}
+  private kinds = () => this.store.kinds ?? SYNC_TYPES;
+  private reader = () => `${SYNC_VERSION}:${SYNC_TYPES.join()}:${this.kinds().join()}`;
   private time = () => new Date(this.now()).toISOString();
 
   async sync(info: LibraryInfo, keys: LibraryKeys): Promise<Report> {
@@ -158,7 +172,7 @@ export class SyncEngine {
     for (let round = 0; round < 10; round++) {
       const snapshot = await this.store.load();
       if (!snapshot.state) throw new RemoteError("failed", "sync is off");
-      const work = new Work({ ...snapshot, state: snapshot.state });
+      const work = new Work({ ...snapshot, state: snapshot.state }, this.kinds());
       const done = (await this.prepare(work, info, keys, round === 0)) && (await this.pull(work, info, keys, report)) && (await this.push(work, info, keys, report));
       report.pending = [...work.entries.values()].filter((e) => e.dirty).length;
       report.unread = Object.keys(work.state.unread).length;
@@ -180,12 +194,13 @@ export class SyncEngine {
         const { base: _, ...rest } = e;
         work.setEntry(k, { ...rest, name: await recordKey(keys, e.type, e.id), version: 0, dirty: true, sent: true });
       }
-      work.setState({ library: info.library, cursor: 0, unread: {}, reader: READER });
+      work.setState({ library: info.library, cursor: 0, unread: {}, reader: this.reader() });
     }
-    if (state.reader !== READER) {
+    if (state.reader !== this.reader()) {
       // An updated app may read what the old one could not.
       const first = Math.min(...Object.values(state.unread));
-      work.setState({ reader: READER, unread: {}, ...(Number.isFinite(first) && { cursor: Math.min(state.cursor, first - 1) }) });
+      work.setState({ reader: this.reader(), unread: {}, ...(Number.isFinite(first) && { cursor: Math.min(state.cursor, first - 1) }) });
+      this.settle(work, [...work.entries.keys()]);
     }
 
     for (const [k, data] of work.rows) {
@@ -198,19 +213,20 @@ export class SyncEngine {
       const at = editTime(data, this.time());
       // Edits nobody has seen yet are one revision, so a long offline session does not outrank a short one.
       if (e && !e.deleted && e.dirty && !e.sent) {
-        work.setEntry(k, { ...e, print, at, edition: editionOf(type, data) });
+        work.setEntry(k, { ...e, print, at, ...this.home(type, data) });
         continue;
       }
       const r = editRecord(e && this.record(e, undefined), type, id, data, { device: state.device, at });
       work.setEntry(k, {
-        ...this.entry(r, e?.name ?? (await recordKey(keys, type, id)), editionOf(type, data)),
+        ...this.entry(r, e?.name ?? (await recordKey(keys, type, id)), this.home(type, data)),
         version: e?.version ?? 0, dirty: true, sent: false, print, ...(e?.base && { base: e.base }),
       });
     }
     for (const [k, e] of [...work.entries]) {
-      if (e.deleted || e.data || work.rows.has(k)) continue;
-      if (work.deletions.has(k) || this.bookDeleted(work, e.edition)) this.remove(work, k, e);
-      else {
+      if (e.deleted || work.rows.has(k)) continue;
+      const within = this.bookDeleted(work, e.edition) || (e.sheet !== undefined && work.deletions.has(localKey("sheet", e.sheet)));
+      if (work.deletions.has(k) || within) this.remove(work, k, e);
+      else if (!e.data) {
         // Gone without the reader's wish. Forget it here, so that it comes back from the server.
         work.setEntry(k, null);
         work.setState({ cursor: 0 });
@@ -224,10 +240,10 @@ export class SyncEngine {
   }
   private remove(work: Work, k: LocalKey, e: Entry) {
     if (e.version === 0 && !e.sent) return work.setEntry(k, null); // Nobody else ever saw it.
-    const before = this.record(e, e.type === "book" ? e.base : undefined);
+    const before = this.record(e, e.base);
     const r = editRecord(before, e.type, e.id, null, { device: work.state.device, at: this.time() });
     work.setEntry(k, {
-      ...this.entry(r, e.name, e.edition), version: e.version, dirty: true, sent: false, print: "",
+      ...this.entry(r, e.name, e), version: e.version, dirty: true, sent: false, print: "",
       ...(r.data && { data: r.data }), ...(e.base && { base: e.base }),
     });
   }
@@ -236,9 +252,13 @@ export class SyncEngine {
     const { type, id, clock, rev, at, by } = e;
     return { v: SYNC_VERSION, type, id, clock, rev, at, by, ...(e.deleted && { deleted: true as const }), data: data ?? e.data ?? null };
   }
-  private entry(r: SyncRecord, name: string, edition: string) {
+  private home(type: SyncType, data: RowData): Pick<Entry, "edition" | "sheet"> {
+    const sheet = sheetOf(type, data);
+    return { edition: editionOf(type, data), ...(sheet !== undefined && { sheet }) };
+  }
+  private entry(r: SyncRecord, name: string, { edition, sheet }: Pick<Entry, "edition" | "sheet">) {
     const { type, id, clock, rev, at, by } = r;
-    return { type, id, name, edition, clock, rev, at, by, ...(r.deleted && { deleted: true as const }) };
+    return { type, id, name, edition, ...(sheet !== undefined && { sheet }), clock, rev, at, by, ...(r.deleted && { deleted: true as const }) };
   }
 
   private async pull(work: Work, info: LibraryInfo, keys: LibraryKeys, report: Report): Promise<boolean> {
@@ -264,7 +284,7 @@ export class SyncEngine {
       }
       const last = page.items.at(-1)?.version;
       if (last !== undefined) work.setState({ cursor: last, unread });
-      if (!page.more) this.reviveBooks(work);
+      if (!page.more) this.revive(work);
       if (!(await work.commit(this.store))) return false;
       if (!page.more) return true;
     }
@@ -274,24 +294,31 @@ export class SyncEngine {
     const k = localKey(r.type, r.id);
     const e = work.entries.get(k);
     if (e && e.version >= version) return false;
-    const base = r.type === "book" && !r.deleted ? { base: r.data as Book } : {};
+    const base = holdsOthers(r.type) && !r.deleted ? { base: r.data! } : {};
     if (!e) {
       const twin = r.type === "book" && !r.deleted ? this.twin(work, r.data as Book) : undefined;
       const moved = twin && this.takeApart(work, twin);
       this.place(work, k, r, { name, version, dirty: false, sent: true, ...base });
       for (const m of moved ?? []) {
-        const data = moveToEdition(m.data as never, (r.data as Book).edition.id) as RowData;
-        const id = m.type === "position" ? (r.data as Book).edition.id : m.id;
+        const { id, data } = moveToEdition(m.type, m.data as never, (r.data as Book).edition.id) as { id: string; data: RowData };
         const mk = localKey(m.type, id);
-        const mine = editRecord(undefined, m.type as SyncType, id, data, { device: work.state.device, at: m.at });
         const known = work.entries.get(mk);
+        const there = known && !known.deleted ? (work.rows.get(mk) ?? known.data) : undefined;
+        if (m.type === "sheet" && known && there) {
+          // Both copies of the book had a margin at this page: one margin, with the words of both.
+          const text = joinMarginText((there as MarginSheet).text, (data as MarginSheet).text);
+          const joined = editRecord(this.record(known, there), "sheet", id, { ...(there as MarginSheet), text }, { device: work.state.device, at: this.time() });
+          this.place(work, mk, joined, { name: known.name, version: known.version, dirty: true, sent: false, ...(known.base && { base: known.base }) });
+          continue;
+        }
+        const mine = editRecord(undefined, m.type as SyncType, id, data, { device: work.state.device, at: m.at });
         const merged = known ? mergeRecords(this.record(known, work.rows.get(mk)), mine).record : mine;
         this.place(work, mk, merged, { name: await recordKey(keys, m.type, id), version: known?.version ?? 0, dirty: true, sent: !!known });
       }
       return true;
     }
     const local = this.record(e, work.rows.get(k));
-    const { record, copies } = mergeRecords(local, r, e.base);
+    const { record, copies } = mergeRecords(local, r, e.base as Book | undefined);
     const clean = canonical(record) === canonical(r);
     this.place(work, k, record, { name, version, dirty: !clean, sent: record === local ? e.sent : true, ...base });
     for (const c of copies) {
@@ -318,70 +345,81 @@ export class SyncEngine {
     const rows: { type: Exclude<SyncType, "book">; id: string; at: string; data: RowData }[] = [];
     for (const k of work.ofEdition(book.edition.id)) {
       const e = work.entries.get(k)!;
-      const data = work.rows.get(k);
+      const data = work.rows.get(k) ?? (e.deleted ? undefined : e.data);
       if (data && e.type !== "book") rows.push({ type: e.type, id: e.id, at: e.at, data });
       work.setRow(k, null);
       work.setEntry(k, null);
     }
-    return rows;
+    // A sheet goes before the strokes on it.
+    return rows.sort((a, b) => Number(b.type === "sheet") - Number(a.type === "sheet"));
   }
 
-  /** Writes a record where it belongs: the library, or aside until its book is here. */
+  /** Writes a record where it belongs: the library, or aside until its book and sheet are here. */
   private place(work: Work, k: LocalKey, r: SyncRecord, meta: Pick<Entry, "name" | "version" | "dirty" | "sent" | "base">) {
-    const edition = r.data ? editionOf(r.type, r.data) : (work.entries.get(k)?.edition ?? "");
-    const entry: Entry = { ...this.entry(r, meta.name, edition), ...meta, print: "" };
-    const show = !r.deleted && (r.type === "book" || work.isLive(edition));
+    const old = work.entries.get(k);
+    const home = r.data ? this.home(r.type, r.data) : { edition: old?.edition ?? "", ...(old?.sheet !== undefined && { sheet: old.sheet }) };
+    const entry: Entry = { ...this.entry(r, meta.name, home), ...meta, print: "" };
+    const show = !r.deleted && work.hasPlace(r.type, home.edition, home.sheet);
     if (show) entry.print = fingerprint(r.data!);
     else if (r.data) entry.data = r.data;
-    // The server no longer has the details, but this device still does, in case a note here needs its book back.
-    else if (r.type === "book" && work.rows.has(k)) entry.data = work.rows.get(k)!;
+    // The server no longer has the details, but this device still does, in case something here needs them back.
+    else if (holdsOthers(r.type) && work.rows.has(k)) entry.data = work.rows.get(k)!;
     work.setRow(k, show ? r.data : null);
     work.setEntry(k, entry);
-    if (r.type !== "book") return;
-    for (const child of work.ofEdition(edition)) {
-      const c = work.entries.get(child)!;
-      const row = work.rows.get(child);
-      if (c.type === "book" || c.deleted) continue;
-      if (show && c.data) {
-        const { data, ...rest } = c;
-        work.setRow(child, data);
-        work.setEntry(child, { ...rest, print: fingerprint(data) });
-      } else if (!work.isLive(edition) && row) {
-        work.setRow(child, null);
-        work.setEntry(child, { ...c, data: row, print: "" });
+    if (r.type === "book") this.settle(work, work.ofEdition(home.edition));
+    if (r.type === "sheet") this.settle(work, work.ofSheet(r.id));
+  }
+  /** After a book or sheet came or went: what is inside follows. */
+  private settle(work: Work, inside: LocalKey[]) {
+    const level = (k: LocalKey) => (k.startsWith("book/") ? 0 : work.entries.get(k)!.sheet === undefined ? 1 : 2);
+    for (const k of inside.sort((a, b) => level(a) - level(b))) {
+      const e = work.entries.get(k)!;
+      const row = work.rows.get(k);
+      if (e.deleted) continue;
+      const show = work.hasPlace(e.type, e.edition, e.sheet);
+      if (show && e.data) {
+        const { data, ...rest } = e;
+        work.setRow(k, data);
+        work.setEntry(k, { ...rest, print: fingerprint(data) });
+      } else if (!show && row) {
+        work.setRow(k, null);
+        work.setEntry(k, { ...e, data: row, print: "" });
       }
     }
   }
 
-  /** Someone deleted the book without knowing of this note. The note must stay reachable, so the book returns. */
-  private reviveBooks(work: Work) {
-    for (const [k, e] of [...work.entries]) {
-      if (e.type !== "book" || !e.deleted || !e.data || work.isLive(e.edition)) continue;
-      const unseen = work.ofEdition(e.edition).some((c) => {
-        const child = work.entries.get(c)!;
-        return child.type !== "book" && child.type !== "position" && !child.deleted && child.data;
-      });
-      if (!unseen) continue;
-      const r = editRecord(this.record(e, undefined), "book", e.id, e.data as Book, { device: work.state.device, at: this.time() });
-      this.place(work, k, r, { name: e.name, version: e.version, dirty: true, sent: false, ...(e.base && { base: e.base }) });
-    }
+  /** Someone deleted a book or sheet without knowing of something in it. That must stay reachable, so the book or sheet returns. */
+  private revive(work: Work) {
+    for (const type of ["sheet", "book"] as const)
+      for (const [k, e] of [...work.entries]) {
+        if (e.type !== type || !e.deleted || !e.data || (type === "book" && work.isLive(e.edition))) continue;
+        const unseen = (type === "book" ? work.ofEdition(e.edition) : work.ofSheet(e.id)).some((c) => {
+          const child = work.entries.get(c)!;
+          return child.type !== "book" && child.type !== "position" && !child.deleted && child.data;
+        });
+        if (!unseen) continue;
+        const r = editRecord(this.record(e, undefined), type, e.id, e.data as never, { device: work.state.device, at: this.time() });
+        this.place(work, k, r, { name: e.name, version: e.version, dirty: true, sent: false, ...(e.base && { base: e.base }) });
+      }
   }
 
   private async push(work: Work, info: LibraryInfo, keys: LibraryKeys, report: Report): Promise<boolean> {
-    // After the trash time, a deleted book loses its details too.
+    // After the trash time, a deleted book or sheet loses its details too.
     for (const [k, e] of [...work.entries]) {
-      if (e.type !== "book" || !e.deleted || !e.data || this.now() - Date.parse(e.at) < TRASH_DAYS * DAY) continue;
-      const r = editRecord(this.record(e, undefined), "book", e.id, null, { device: work.state.device, at: this.time() });
-      work.setEntry(k, { ...this.entry(r, e.name, e.edition), version: e.version, dirty: true, sent: false, print: "" });
+      if (!holdsOthers(e.type) || !e.deleted || !e.data || this.now() - Date.parse(e.at) < TRASH_DAYS * DAY) continue;
+      const r = editRecord({ ...this.record(e, undefined), data: null }, e.type, e.id, null, { device: work.state.device, at: this.time() });
+      work.setEntry(k, { ...this.entry(r, e.name, e), version: e.version, dirty: true, sent: false, print: "" });
     }
-    // A book goes before its notes. When deleting, the notes go first: a missing book with living notes means a conflict.
-    const rank = (e: Entry) => (e.deleted ? (e.type === "book" ? 3 : 2) : e.type === "book" ? 0 : 1);
+    // A book goes before its sheets, and those before the rest. When deleting, the other way round: a missing book with
+    // living notes means a conflict.
+    const level = (e: Entry) => (e.type === "book" ? 0 : e.type === "sheet" ? 1 : 2);
+    const rank = (e: Entry) => (e.deleted ? 5 - level(e) : level(e));
     const queue = [...work.entries].filter(([, e]) => e.dirty && !(e.name in work.state.unread)).sort(([, a], [, b]) => rank(a) - rank(b));
     report.tooLarge = 0;
     let settled = true;
     for (let i = 0; i < queue.length; ) {
       const part: { k: LocalKey; data: RowData | null; name: string; base: number; body: string }[] = [];
-      for (let size = 0; i < queue.length && part.length < PUSH_COUNT && size < PUSH_BYTES; i++) {
+      for (let size = 0; i < queue.length && part.length < PUSH_COUNT; i++) {
         const [k, e] = queue[i]!;
         const r = this.record(e, work.rows.get(k));
         const body = await sealRecord(keys, e.name, JSON.stringify(r));
@@ -389,6 +427,7 @@ export class SyncEngine {
           report.tooLarge++;
           continue;
         }
+        if (part.length && size + body.length > PUSH_BYTES) break;
         size += body.length;
         part.push({ k, data: r.data, name: e.name, base: e.version, body });
         // Written down before it leaves: after a lost answer, the next edit must not reuse this revision.
@@ -404,7 +443,7 @@ export class SyncEngine {
         if (result?.ok) {
           report.pushed++;
           if (result.version === next + 1) next++;
-          work.setEntry(k, { ...e, version: result.version, dirty: false, ...(e.type === "book" && !e.deleted && { base: data as Book }) });
+          work.setEntry(k, { ...e, version: result.version, dirty: false, ...(holdsOthers(e.type) && !e.deleted && { base: data! }) });
         } else {
           settled = false;
           if (result?.version === 0) work.setEntry(k, { ...e, version: 0 });

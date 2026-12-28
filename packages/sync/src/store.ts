@@ -1,4 +1,4 @@
-import type { Book, Clock, Edition, SyncData, SyncType } from "@folio/core";
+import type { Clock, Edition, SyncData, SyncType } from "@folio/core";
 
 /** "annotation/<id>". Names a row on this device; the server sees Entry.name. */
 export type LocalKey = string;
@@ -18,6 +18,8 @@ export interface Entry {
   /** Name on the server. */
   name: string;
   edition: string;
+  /** The sheet it lies on. */
+  sheet?: string;
   clock: Clock;
   rev: number;
   at: string;
@@ -31,15 +33,16 @@ export interface Entry {
   sent: boolean;
   /** Fingerprint of the row when sync last looked. A different one now means the reader edited it. */
   print: string;
-  /** A row that waits for its book, or the details of a deleted book. */
+  /** A row that waits for its book or sheet or for an app that can show it, or the details of a deleted book or sheet. */
   data?: RowData;
-  /** Books only: the last version shared with the server, to merge field by field. */
-  base?: Book;
+  /** Books and sheets only: the last version shared with the server. */
+  base?: RowData;
 }
 
 export interface SyncState {
   on: boolean;
-  account: string;
+  /** Which server this library belongs to. It outlives erasing the server, but not a new owner. */
+  server: string;
   library: string;
   /** Random, made on this device, never copied to another. */
   device: string;
@@ -61,7 +64,7 @@ export interface RowChange {
 }
 
 export interface Batch {
-  /** Clears all entries and the uploaded list first: another account or a new cloud library. */
+  /** Clears all entries and the uploaded list first: another server. */
   startOver?: boolean;
   state?: Partial<SyncState>;
   entries?: [LocalKey, Entry | null][];
@@ -76,8 +79,8 @@ export interface Snapshot {
   entries: Map<LocalKey, Entry>;
   rows: Row[];
   /**
-   * Rows the reader deleted, written by the app in the same transaction as the delete. For a book, the book alone is
-   * enough. A row that is only missing counts as lost and is fetched again; it is never deleted elsewhere.
+   * Rows the reader deleted, written by the app in the same transaction as the delete. For a book or a sheet, that
+   * alone is enough. A row that is only missing counts as lost and is fetched again; it is never deleted elsewhere.
    */
   deletions: LocalKey[];
   uploaded: Set<string>;
@@ -85,6 +88,8 @@ export interface Snapshot {
 
 /** Each platform implements this on its own database. */
 export interface LibraryStore {
+  /** Kinds this app has a place for. Others are kept beside the library, complete, until it has one. Default: all. */
+  readonly kinds?: readonly SyncType[];
   /** Only the state, without reading the library. */
   state(): Promise<SyncState | undefined>;
   /** One consistent read. */
@@ -99,7 +104,7 @@ export interface FileStore {
   write(edition: Edition, file: Blob): Promise<void>;
 }
 
-/** Small values: session tokens and library keys. On Apple devices, the Keychain. */
+/** Small values: the connection and the library keys. On Apple devices, the Keychain. */
 export interface SecretStore {
   get<T>(name: string): Promise<T | undefined>;
   /** Undefined removes it. */

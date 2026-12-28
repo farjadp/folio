@@ -1,8 +1,8 @@
-import { fileKey, libraryKeys, recordKey, sealRecord, type Annotation, type Book, type LibraryKeys, type ReadingPosition } from "@folio/core";
+import { fileKey, libraryKeys, recordKey, sealRecord, type Annotation, type Book, type LibraryKeys, type MarginSheet, type ReadingPosition, type SheetStroke, type SyncType } from "@folio/core";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { SyncEngine } from "./engine";
 import { RemoteError } from "./remote";
-import { makeBook, makeNote, makePosition, makeStroke, MemoryLibrary, MemoryServer, minute } from "./testing";
+import { makeBook, makeNote, makePosition, makeSheet, makeSheetStroke, makeStroke, MemoryLibrary, MemoryServer, minute, WITHOUT_SHEETS } from "./testing";
 
 let keys: LibraryKeys;
 beforeAll(async () => void (keys = await libraryKeys("a".repeat(16), crypto.getRandomValues(new Uint8Array(32)))));
@@ -12,14 +12,13 @@ let clock = 0;
 beforeEach(async () => {
   clock = Date.parse(minute(100));
   server = new MemoryServer();
-  server.now = () => clock;
   await server.create(keys.keyId, "sealed");
 });
 
 /** One device: its library, and sync over it. */
-function device(name: string) {
-  const library = new MemoryLibrary();
-  library.current = { on: true, account: "me", library: server.info!.library, device: name, cursor: 0, unread: {}, reader: "" };
+function device(name: string, kinds?: readonly SyncType[]) {
+  const library = new MemoryLibrary(kinds);
+  library.current = { on: true, server: "s", library: server.info!.library, device: name, cursor: 0, unread: {}, reader: "" };
   const engine = new SyncEngine(library, server, () => clock);
   return { library, sync: async () => engine.sync((await server.open())!, keys), texts: () => library.all<Annotation>("annotation").map((a) => a.personalText).sort() };
 }
@@ -40,6 +39,14 @@ async function pair() {
   await settle(ipad, web);
   return { ipad, web };
 }
+/** Seeded, so a failure can be repeated. */
+const random = (seed: number) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+};
+
 const oops = () => {
   throw new RemoteError("offline");
 };
@@ -281,6 +288,140 @@ describe("a bad connection", () => {
   });
 });
 
+describe("margins and sheets", () => {
+  const MARGIN = "margin~e-b1~0";
+  const sheets = (d: Device) => d.library.all<MarginSheet>("sheet").map((s) => `${s.kind}: ${s.text}`).sort();
+  const strokes = (d: Device) => d.library.all<SheetStroke>("sheetInk").map((s) => s.id).sort();
+  async function withMargin() {
+    const { ipad, web } = await pair();
+    ipad.library.put("sheet", makeSheet(MARGIN, "e-b1", "first"));
+    ipad.library.put("sheetInk", makeSheetStroke("k1", "e-b1", MARGIN));
+    await settle(ipad, web);
+    return { ipad, web };
+  }
+
+  it("keep strokes from both devices, and both texts", async () => {
+    const { ipad, web } = await withMargin();
+    ipad.library.put("sheetInk", makeSheetStroke("k2", "e-b1", MARGIN));
+    web.library.put("sheetInk", makeSheetStroke("k3", "e-b1", MARGIN));
+    ipad.library.put("sheet", makeSheet(MARGIN, "e-b1", "on the iPad", 5));
+    web.library.put("sheet", makeSheet(MARGIN, "e-b1", "on the web", 6));
+    await settle(ipad, web);
+    expect(strokes(web)).toEqual(["k1", "k2", "k3"]);
+    expect(sheets(web)).toEqual(["margin: on the web", "sheet: on the iPad"]);
+  });
+  it("made on two devices for the same page become one margin", async () => {
+    const { ipad, web } = await pair();
+    for (const [d, id] of [[ipad, "a"], [web, "b"]] as const) {
+      d.library.put("sheet", makeSheet(MARGIN, "e-b1", ""));
+      d.library.put("sheetInk", makeSheetStroke(id, "e-b1", MARGIN));
+    }
+    await settle(ipad, web);
+    expect([sheets(ipad), strokes(ipad)]).toEqual([["margin: "], ["a", "b"]]);
+  });
+  it("go with their book, and a deleted sheet takes its strokes", async () => {
+    const { ipad, web } = await withMargin();
+    ipad.library.put("sheet", makeSheet("s1", "e-b1", "inserted"));
+    ipad.library.put("sheetInk", makeSheetStroke("k9", "e-b1", "s1"));
+    await settle(ipad, web);
+    web.library.remove("sheet", "s1");
+    await settle(web, ipad);
+    expect([sheets(ipad), strokes(ipad)]).toEqual([["margin: first"], ["k1"]]);
+    web.library.remove("book", "b1");
+    await settle(web, ipad);
+    expect(ipad.library.rows.size).toBe(0);
+  });
+  it("return when something was written on them unseen", async () => {
+    const { ipad, web } = await withMargin();
+    ipad.library.remove("sheet", MARGIN);
+    web.library.put("sheetInk", makeSheetStroke("k2", "e-b1", MARGIN));
+    await settle(ipad, web);
+    expect([sheets(ipad), strokes(ipad)]).toEqual([["margin: first"], ["k2"]]);
+    // The same through a deleted book.
+    ipad.library.remove("book", "b1");
+    web.library.put("sheetInk", makeSheetStroke("k3", "e-b1", MARGIN));
+    await settle(ipad, web);
+    expect([ipad.library.all("book").length, strokes(ipad)]).toEqual([1, ["k3"]]);
+  });
+  it("follow a book that both devices had imported, with the words of both margins", async () => {
+    const [ipad, web] = [device("ipad"), device("web")];
+    ipad.library.put("book", makeBook("b1"));
+    ipad.library.put("sheet", makeSheet(MARGIN, "e-b1", "iPad words"));
+    await ipad.sync();
+    web.library.put("book", makeBook("b2"));
+    web.library.put("sheet", makeSheet("margin~e-b2~0", "e-b2", "web words"));
+    web.library.put("sheetInk", makeSheetStroke("k1", "e-b2", "margin~e-b2~0"));
+    await web.sync();
+    await settle(ipad, web);
+    expect(ipad.library.all("book")).toHaveLength(1);
+    expect(strokes(ipad)).toEqual(["k1"]);
+    const text = ipad.library.all<MarginSheet>("sheet").map((s) => s.text).join();
+    for (const words of ["iPad words", "web words"]) expect(text).toContain(words);
+  });
+  it("wait beside a library that cannot show them, and appear after its update", async () => {
+    const { ipad, web } = await withMargin();
+    const old = device("old", WITHOUT_SHEETS);
+    await old.sync();
+    old.library.put("annotation", makeNote("n5", "e-b1", "from the old app"));
+    await settle(old);
+    await settle(ipad, web);
+    expect([sheets(old), strokes(old), sheets(ipad), strokes(ipad)]).toEqual([[], [], ["margin: first"], ["k1"]]);
+    const updated = device("old");
+    updated.library.rows = old.library.rows;
+    updated.library.entries = old.library.entries;
+    updated.library.current = old.library.current;
+    await settle(updated, ipad);
+    expect([sheets(updated), strokes(updated)]).toEqual([["margin: first"], ["k1"]]);
+    // And before that, deleting the book there deletes them everywhere.
+    const older = device("older", WITHOUT_SHEETS);
+    await older.sync();
+    older.library.remove("book", "b1");
+    await older.sync();
+    await settle(ipad, updated);
+    expect(ipad.library.rows.size).toBe(0);
+  });
+  it("lose nothing in random work on three devices, one of which cannot show them", async () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      server = new MemoryServer();
+      server.pageSize = 3;
+      await server.create(keys.keyId, "sealed");
+      const next = random(seed);
+      const pick = <T>(xs: T[]) => xs[Math.floor(next() * xs.length)];
+      const [a, b, old] = [device("A"), device("B"), device("C", WITHOUT_SHEETS)];
+      a.library.put("book", makeBook("b1"));
+      const alive = new Set<string>();
+      for (let step = 0; step < 40; step++) {
+        clock += 1000;
+        const d = pick([a, b, old])!;
+        const here = d.library.all<MarginSheet>("sheet");
+        const action = next();
+        if (action < 0.45 && d !== old) {
+          if (!d.library.get("book", "b1")) continue;
+          const id = pick([MARGIN, "s1", "s2"])!;
+          if (!here.some((s) => s.id === id)) d.library.put("sheet", makeSheet(id, "e-b1", "", step));
+          d.library.put("sheetInk", makeSheetStroke(`k${step}`, "e-b1", id));
+          alive.add(`k${step}`);
+        } else if (action < 0.52 && here.length) {
+          const s = pick(here)!;
+          for (const k of d.library.all<SheetStroke>("sheetInk")) if (k.sheetId === s.id) alive.delete(k.id);
+          d.library.remove("sheet", s.id);
+        } else {
+          const fail = () => void (next() < 0.12 && oops());
+          server.before = fail;
+          server.after = fail;
+          await d.sync().catch((e: unknown) => expect(e).toBeInstanceOf(RemoteError));
+          server.before = server.after = undefined;
+        }
+      }
+      for (let i = 0; i < 4; i++) for (const d of [a, b, old]) await d.sync();
+      expect(b.library.picture(), `seed ${seed}`).toBe(a.library.picture());
+      expect(strokes(a), `seed ${seed}`).toEqual([...alive].sort());
+      for (const k of a.library.all<SheetStroke>("sheetInk")) expect(a.library.get("sheet", k.sheetId), `seed ${seed}`).toBeDefined();
+      expect([...old.library.entries.values()].filter((e) => e.dirty), `seed ${seed}`).toEqual([]);
+    }
+  });
+});
+
 describe("a server or an app of another time", () => {
   it("leaves records of a newer app alone, and reads them after an update", async () => {
     const { ipad, web } = await pair();
@@ -341,25 +482,16 @@ it("tells the server neither types, ids, titles, hashes nor words", async () => 
   expect(await fileKey(keys, "ab".repeat(32))).not.toContain("ab".repeat(8));
 });
 
-/** Seeded, so a failure can be repeated. */
-const random = (seed: number) => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-};
-
 it("three devices with random edits, deletes and failures end equal and lose no unseen words", async () => {
   let extra = 0;
   let total = 0;
   for (let seed = 1; seed <= 150; seed++) {
     server = new MemoryServer();
     server.pageSize = 3;
-    server.now = () => clock;
     await server.create(keys.keyId, "sealed");
     const next = random(seed);
     const pick = <T>(xs: T[]) => xs[Math.floor(next() * xs.length)];
-    const devices = ["A", "B", "C"].map(device);
+    const devices = ["A", "B", "C"].map((n) => device(n));
     devices[0]!.library.put("book", makeBook("b1"));
     devices[0]!.library.put("book", makeBook("b2", {}, "cd".repeat(32)));
     // Words that nobody has read and then replaced or deleted.

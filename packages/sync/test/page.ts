@@ -11,7 +11,7 @@ const upgrade = () =>
     r.onsuccess = () => ok(r.result);
     r.onerror = () => no(r.error);
   });
-const state = (device: string, library: string) => ({ on: true, account: "me", library, device, cursor: 0, unread: {}, reader: "" });
+const state = (device: string, library: string) => ({ on: true, server: "s", library, device, cursor: 0, unread: {}, reader: "" });
 
 async function setUp(strokes = 0) {
   const book = makeBook("b1");

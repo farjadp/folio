@@ -2,7 +2,9 @@ import { canonical, type Edition, type SyncType } from "@folio/core";
 import type { Batch, Entry, FileStore, LibraryStore, LocalKey, Row, RowData, SecretStore, Snapshot, SyncState } from "./store";
 
 /** The library tables of apps/web/src/db.ts, by record type. */
-const TABLES: Record<SyncType, string> = { book: "books", position: "positions", bookmark: "bookmarks", annotation: "annotations", ink: "ink" };
+const TABLES = { book: "books", position: "positions", bookmark: "bookmarks", annotation: "annotations", ink: "ink" } as const satisfies Partial<Record<SyncType, string>>;
+const KINDS = Object.keys(TABLES) as (keyof typeof TABLES)[];
+const table = (type: SyncType) => TABLES[type as keyof typeof TABLES];
 const LIBRARY = Object.values(TABLES);
 const ENTRIES = "syncEntries";
 const DELETIONS = "syncDeletions";
@@ -16,8 +18,8 @@ export function addSyncStores(db: IDBDatabase): void {
 }
 
 /**
- * Call in the same transaction that deletes the row (add "syncDeletions" to its stores). For a book, the book alone is
- * enough. Harmless while sync is off.
+ * Call in the same transaction that deletes the row (add "syncDeletions" to its stores). For a book or a sheet, that
+ * alone is enough. Harmless while sync is off.
  */
 export const markDeleted = (tx: IDBTransaction, type: SyncType, id: string) => void tx.objectStore(DELETIONS).put(1, `${type}/${id}`);
 
@@ -35,6 +37,8 @@ const finished = (tx: IDBTransaction) =>
 /** For the website and the extension. `open` returns the library's open database. */
 export function idbLibrary(open: () => Promise<IDBDatabase>): LibraryStore {
   return {
+    // The web reader cannot show margins and sheets yet. They stay beside the library and are never lost.
+    kinds: KINDS,
     state: async () => result((await open()).transaction(META).objectStore(META).get("state")),
 
     async load(): Promise<Snapshot> {
@@ -47,7 +51,7 @@ export function idbLibrary(open: () => Promise<IDBDatabase>): LibraryStore {
         result(tx.objectStore(UPLOADED).getAllKeys()) as Promise<string[]>,
         ...LIBRARY.map((t) => result(tx.objectStore(t).getAll()) as Promise<RowData[]>),
       ]);
-      const rows: Row[] = (Object.keys(TABLES) as SyncType[]).flatMap((type, i) =>
+      const rows: Row[] = KINDS.flatMap((type, i) =>
         tables[i]!.map((data) => ({ type, id: type === "position" ? (data as { editionId: string }).editionId : (data as { id: string }).id, data })),
       );
       return { ...(state && { state }), entries: new Map(keys.map((k, i) => [k, entries[i]!])), rows, deletions, uploaded: new Set(uploaded) };
@@ -57,15 +61,15 @@ export function idbLibrary(open: () => Promise<IDBDatabase>): LibraryStore {
       const tx = (await open()).transaction([...LIBRARY, ...OWN], "readwrite", { durability: "strict" });
       const done = finished(tx);
       const rows = batch.rows ?? [];
-      const now = await Promise.all(rows.map((r) => result(tx.objectStore(TABLES[r.type]).get(r.id)) as Promise<RowData | undefined>));
+      const now = await Promise.all(rows.map((r) => result(tx.objectStore(table(r.type)).get(r.id)) as Promise<RowData | undefined>));
       if (rows.some((r, i) => (now[i] ? canonical(now[i]) : undefined) !== (r.was ? canonical(r.was) : undefined))) {
         tx.abort();
         await done.catch(() => undefined);
         return false;
       }
       for (const r of rows) {
-        if (r.data) tx.objectStore(TABLES[r.type]).put(r.data);
-        else tx.objectStore(TABLES[r.type]).delete(r.id);
+        if (r.data) tx.objectStore(table(r.type)).put(r.data);
+        else tx.objectStore(table(r.type)).delete(r.id);
       }
       if (batch.startOver) for (const name of [ENTRIES, DELETIONS, UPLOADED]) tx.objectStore(name).clear();
       for (const [k, e] of batch.entries ?? []) {
@@ -84,7 +88,7 @@ export function idbLibrary(open: () => Promise<IDBDatabase>): LibraryStore {
   };
 }
 
-/** Library keys are stored as keys that no script can read out; the session tokens are readable, as in any web app. */
+/** Library keys are stored as keys that no script can read out. The connection code is readable, so that this device can show it. */
 export const idbSecrets = (open: () => Promise<IDBDatabase>): SecretStore => ({
   get: async (name) => result((await open()).transaction(META).objectStore(META).get(`secret/${name}`)),
   async set(name, value) {

@@ -1,9 +1,11 @@
 /** In-memory parts for tests, here and in the extension. Not exported from the package index. */
-import { canonical, type Annotation, type Book, type Edition, type InkStroke, type SyncType } from "@folio/core";
-import { RemoteError, type Change, type FileRemote, type LibraryInfo, type RecordRemote } from "./remote";
+import { canonical, type Annotation, type Book, type Edition, type InkStroke, type MarginSheet, type SheetStroke, type SyncType } from "@folio/core";
+import { RemoteError, type Change, type LibraryInfo, type RecordRemote } from "./remote";
 import { localKey, type Batch, type Entry, type FileStore, type LibraryStore, type LocalKey, type RowData, type SecretStore, type Snapshot, type SyncState } from "./store";
 
 const copy = <T>(x: T): T => structuredClone(x);
+
+export const WITHOUT_SHEETS: readonly SyncType[] = ["book", "position", "bookmark", "annotation", "ink"];
 
 /** A device's database. */
 export class MemoryLibrary implements LibraryStore {
@@ -12,6 +14,8 @@ export class MemoryLibrary implements LibraryStore {
   deletions = new Set<LocalKey>();
   uploaded = new Set<string>();
   current?: SyncState;
+  /** An app without margins and sheets: `MemoryLibrary(WITHOUT_SHEETS)`. */
+  constructor(readonly kinds?: readonly SyncType[]) {}
   /** Runs before a commit is applied: a reader who is faster than sync, or a crash. */
   beforeCommit?: (batch: Batch) => void;
 
@@ -19,12 +23,13 @@ export class MemoryLibrary implements LibraryStore {
     const id = type === "position" ? (data as { editionId: string }).editionId : (data as { id: string }).id;
     this.rows.set(localKey(type, id), { type, id, data: copy(data) });
   }
-  /** What the app does: removes the row and says so. A book takes its rows with it. */
+  /** What the app does: removes the row and says so. A book and a sheet take their rows with them. */
   remove(type: SyncType, id: string) {
     const k = localKey(type, id);
     const row = this.rows.get(k);
     this.rows.delete(k);
     this.deletions.add(k);
+    if (type === "sheet") for (const [c, r] of this.rows) if ((r.data as { sheetId?: string }).sheetId === id) this.rows.delete(c);
     if (type !== "book" || !row) return;
     const edition = (row.data as Book).edition.id;
     for (const [c, r] of this.rows) if ((r.data as { editionId?: string }).editionId === edition) this.rows.delete(c);
@@ -83,14 +88,11 @@ export class MemorySecrets implements SecretStore {
   }
 }
 
-/** Behaves like services/sync for one account. The real server is tested on its own. */
+/** Records only, for the engine's tests. Everything else is tested on the real server: see ../test/server.ts. */
 export class MemoryServer implements RecordRemote {
   info: LibraryInfo | null = null;
   records = new Map<string, { version: number; body: string }>();
-  parts = new Map<string, { bytes: Uint8Array<ArrayBuffer>; createdAt: string }>();
-  accountDeleted = false;
   pageSize = 500;
-  now: () => number = Date.now;
   /** Called with the name of each request, before and after it takes effect. Throw to fail there. */
   before?: (request: string) => void;
   after?: (request: string) => void;
@@ -108,8 +110,7 @@ export class MemoryServer implements RecordRemote {
   }
   open = () => this.run("open", () => this.info);
   create = (keyId: string, wrappedKey: string) =>
-    this.run("create", () => (this.info ??= { library: crypto.randomUUID(), keyId, wrappedKey, version: 0, records: 0, bytes: 0 }));
-  rewrap = (library: string, wrappedKey: string) => this.run("rewrap", () => void (this.check(library).wrappedKey = wrappedKey));
+    this.run("create", () => (this.info ??= { library: crypto.randomUUID(), keyId, wrappedKey, version: 0, fileBytes: 0, files: true }));
   push = (library: string, changes: Change[]) =>
     this.run("push", () => {
       const info = this.check(library);
@@ -127,39 +128,6 @@ export class MemoryServer implements RecordRemote {
       const items = [...this.records].map(([key, r]) => ({ key, ...r })).filter((r) => r.version > after).sort((a, b) => a.version - b.version);
       return { items: items.slice(0, this.pageSize), version: info.version, more: items.length > this.pageSize };
     });
-  reset = (library: string) =>
-    this.run("reset", () => {
-      if (this.parts.size) throw new RemoteError("libraryChanged");
-      this.check(library);
-      this.info = null;
-      this.records.clear();
-    });
-  deleteAccount = () => this.run("deleteAccount", () => void (this.accountDeleted = true));
-
-  files: FileRemote = {
-    list: (name) =>
-      this.run("list", () => {
-        const found = new Map<string, string>();
-        for (const [path, p] of this.parts) {
-          const [file, part] = path.split("/") as [string, string];
-          if (!name) found.set(file, "");
-          else if (file === name) found.set(part, p.createdAt);
-        }
-        return [...found].map(([n, createdAt]) => ({ name: n, createdAt }));
-      }),
-    put: (name, part, bytes) =>
-      this.run("put", () => void this.parts.set(`${name}/${part}`, { bytes: copy(bytes), createdAt: new Date(this.now()).toISOString() })),
-    get: (name, part) =>
-      this.run("get", () => {
-        const p = this.parts.get(`${name}/${part}`);
-        if (!p) throw new RemoteError("notUploaded");
-        return p.bytes;
-      }),
-    remove: (name) =>
-      this.run("remove", () => {
-        for (const path of [...this.parts.keys()]) if (path.startsWith(`${name}/`)) this.parts.delete(path);
-      }),
-  };
 }
 
 const START = Date.UTC(2026, 11, 28, 8);
@@ -175,6 +143,13 @@ export const makeNote = (id: string, edition: string, personalText: string, at =
 });
 export const makeStroke = (id: string, edition: string, order = 0): InkStroke => ({
   id, editionId: edition, pageIndex: 0, tool: "pen", color: "#192D42", width: 0.004, points: [[0.1, 0.2, 0.5], [0.2, 0.2, 0.5]], order, createdAt: minute(0),
+});
+export const makeSheet = (id: string, edition: string, text: string, at = 0): MarginSheet => ({
+  id, editionId: edition, anchor: place(edition), kind: id.startsWith("margin~") ? "margin" : "sheet", ordinal: 0, paperStyle: "plain", text, folded: false,
+  createdAt: minute(0), updatedAt: minute(at),
+});
+export const makeSheetStroke = (id: string, edition: string, sheetId: string, order = 0): SheetStroke => ({
+  id, editionId: edition, sheetId, tool: "pen", color: "#192D42", width: 0.004, points: [[0.1, 0.2, 0.5], [0.2, 0.2, 0.5]], order, createdAt: minute(0), updatedAt: minute(0),
 });
 export const makePosition = (edition: string, page: number, at: number) => ({
   editionId: edition, locator: place(edition, page), progress: page / 100, label: String(page), updatedAt: minute(at),

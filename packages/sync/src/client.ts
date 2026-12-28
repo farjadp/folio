@@ -1,18 +1,19 @@
-import { libraryKeys, newRecoveryCode, readRecoveryCode, SealError, toHex, unwrapLibraryKey, wrapLibraryKey, type Edition, type LibraryKeys } from "@folio/core";
+import {
+  fileKey, fromHex, joinProof, libraryKeys, newRecoveryCode, newSenderKey, newToken, openRecord, parseArrival, readConnection, SealError, sealRecord,
+  serverAddress, setupValue, toHex, tokenHash, unwrapLibraryKey, wrapLibraryKey, writeConnection, type Arrival, type Book, type Edition, type LibraryKeys,
+} from "@folio/core";
 import { SyncEngine, type Report } from "./engine";
-import { FileSync, type Progress } from "./files";
-import { connect, RemoteError, type Fetch, type FileRemote, type LibraryInfo, type Problem, type RecordRemote, type ServerAddress } from "./remote";
-import { Session, type User } from "./session";
+import { FileSync, openFile, type Progress } from "./files";
+import { remote, RemoteError, type Fetch, type Problem, type Remote } from "./remote";
 import type { FileStore, LibraryStore, SecretStore } from "./store";
 
 export type Phase =
-  | "signedOut"
-  /** Signed in, nothing is sent. */
+  /** No server. The library works as always. */
+  | "notConnected"
+  /** Connected, nothing is sent. */
   | "off"
-  /** This device needs the recovery code. */
-  | "locked"
-  /** This library belongs to another account. Ask the reader before `turnOn({ takeOver: true })`. */
-  | "otherAccount"
+  /** This library was in sync with another server. Ask the reader before `connect(code, { takeOver: true })`. */
+  | "otherServer"
   | "idle"
   | "syncing"
   /** Will try again at `retryAt`. */
@@ -20,31 +21,63 @@ export type Phase =
 
 export interface Status {
   phase: Phase;
-  user?: User;
+  /** Address of the server. */
+  server?: string;
   problem?: Problem;
   pending: number;
   unread: number;
   tooLarge: number;
-  /** Files are still to be sent. */
+  /** Files are still to be sent. With the problem "filesFull" or "noFiles" they wait, and notes go on. */
   filesPending: boolean;
+  /** Books from the extension that could not be added yet. */
+  arrivalsWaiting: number;
   lastSyncedAt?: string;
   retryAt?: number;
 }
+export interface Device {
+  id: string;
+  /** Undefined when it has not said one yet. */
+  name?: string;
+  /** "add": a browser extension that can only add books. */
+  role: "full" | "add";
+  created: number;
+  /** About an hour exact. */
+  seen: number;
+  me: boolean;
+}
 
 export interface FolioSyncOptions {
-  server: ServerAddress;
   library: LibraryStore;
   files: FileStore;
   secrets: SecretStore;
+  /** For the list of devices: "iPad", "Safari on this Mac". Sealed before it is sent. */
+  deviceName: string;
+  /**
+   * Adds a book that the extension sent. Use the app's own import with all its checks, because this file is as untrusted
+   * as any other. "refused" throws it away; an exception tries again later. It is not called for a file already here.
+   */
+  receive?: (file: Blob, arrival: Arrival) => Promise<"added" | "refused">;
   fetch?: Fetch;
   now?: () => number;
   /** Runs one sync at a time across tabs. By default the browser's Web Locks. */
   exclusive?: <T>(work: () => Promise<T>) => Promise<T>;
-  /** For tests. */
-  remote?: RecordRemote & { files: FileRemote };
 }
 
+/** What this device keeps to reach the server. */
+interface Connected {
+  url: string;
+  code: string;
+  /** Set while a code change is on its way, because its answer can be lost. */
+  nextCode?: string;
+  device: string;
+  token: string;
+  server?: string;
+}
 const KEYS = "libraryKeys";
+const CONNECTION = "connection";
+/** A connection that has not been confirmed. Trying again with the same token does not make a second device. */
+const TRYING = "connecting";
+const SETUP = "setupCode";
 const FIRST_WAIT = 5_000;
 const LONGEST_WAIT = 15 * 60_000;
 const QUIET = 2_000;
@@ -54,18 +87,14 @@ const webLock = <T>(work: () => Promise<T>): Promise<T> =>
   globalThis.navigator?.locks ? (navigator.locks.request("folio-sync", work) as Promise<T>) : work();
 
 /**
- * One optional account for a library that works without it. Until `turnOn`, nothing leaves the device. Losing the
- * connection, signing out or deleting the account never removes anything from the library here.
+ * Optional sync through the reader's own server. Until `connect`, nothing leaves the device. Losing the connection,
+ * disconnecting or erasing the server never removes anything from the library here.
  */
 export class FolioSync {
-  readonly session: Session;
-  private remote: RecordRemote & { files: FileRemote };
-  private engine: SyncEngine;
-  private fileSync: FileSync;
   private now: () => number;
   private exclusive: <T>(work: () => Promise<T>) => Promise<T>;
   private listeners = new Set<(s: Status) => void>();
-  private current: Status = { phase: "signedOut", pending: 0, unread: 0, tooLarge: 0, filesPending: false };
+  private current: Status = { phase: "notConnected", pending: 0, unread: 0, tooLarge: 0, filesPending: false, arrivalsWaiting: 0 };
   private timer?: ReturnType<typeof setTimeout>;
   private failures = 0;
   private running?: Promise<Status>;
@@ -75,10 +104,6 @@ export class FolioSync {
   constructor(private options: FolioSyncOptions) {
     this.now = options.now ?? Date.now;
     this.exclusive = options.exclusive ?? webLock;
-    this.session = new Session(options.server, options.secrets, options.fetch, this.now);
-    this.remote = options.remote ?? connect(options.server, this.session, options.fetch);
-    this.engine = new SyncEngine(options.library, this.remote, this.now);
-    this.fileSync = new FileSync(options.library, options.files, this.remote.files, this.now);
   }
 
   get status(): Status {
@@ -93,128 +118,174 @@ export class FolioSync {
     for (const l of this.listeners) l(this.current);
     return this.current;
   }
+  private secret = <T>(name: string) => this.options.secrets.get<T>(name);
+  private keys = () => this.secret<LibraryKeys>(KEYS);
+  private remote = (c: { url: string; token?: string }): Remote => remote(c.url, c.token, this.options.fetch);
+  /** The connection with its keys, for everything that asks the server. */
+  private async open() {
+    const [c, keys] = [await this.secret<Connected>(CONNECTION), await this.keys()];
+    if (!c || !keys) throw new RemoteError("notConnected");
+    return { c, keys, remote: this.remote(c) };
+  }
 
   /** Where this device stands. Asks nothing of the network. */
   async refresh(): Promise<Status> {
-    const user = await this.session.user();
+    const c = await this.secret<Connected>(CONNECTION);
     const state = await this.options.library.state();
-    const at = { user, unread: Object.keys(state?.unread ?? {}).length, lastSyncedAt: state?.lastSyncedAt };
-    if (!user) return this.show({ ...at, phase: "signedOut" });
-    if (state && state.account !== user.id) return this.show({ ...at, phase: "otherAccount" });
-    if (!state?.on) return this.show({ ...at, phase: "off" });
-    return this.show({ ...at, phase: (await this.keys()) ? "idle" : "locked" });
+    const at = { server: c?.url, unread: Object.keys(state?.unread ?? {}).length, lastSyncedAt: state?.lastSyncedAt };
+    if (!c || !(await this.keys())) return this.show({ ...at, phase: (await this.secret<Connected>(TRYING))?.server ? "otherServer" : "notConnected" });
+    return this.show({ ...at, phase: state?.on ? "idle" : "off" });
   }
-  private keys = () => this.options.secrets.get<LibraryKeys>(KEYS);
+
+  /** First step of a new server: the value that the reader pastes into Cloudflare. Asking again gives the same one. */
+  async prepareServer(): Promise<{ setupValue: string }> {
+    const code = (await this.secret<string>(SETUP)) ?? newRecoveryCode();
+    await this.options.secrets.set(SETUP, code);
+    return { setupValue: await setupValue(code) };
+  }
 
   /**
-   * The reader said yes to sync. For a new cloud library it returns the recovery code: show it, and let the reader
-   * keep it, because nobody can recover it. For an existing one the phase becomes `locked` until `unlock`.
+   * Connects this device. `typed` is a connection code, or only the server's address right after `prepareServer`.
+   * Throws a RemoteError: "wrongCode", "notSetUp", "inUse" (see `replace`), "offline"…
    */
-  async turnOn({ takeOver = false } = {}): Promise<{ recoveryCode?: string }> {
-    const user = await this.session.user();
-    if (!user) throw new RemoteError("signedOut");
-    const state = await this.options.library.state();
-    const other = !!state && state.account !== user.id;
-    if (other && !takeOver) {
-      await this.refresh();
-      return {};
-    }
-    let info = await this.remote.open();
-    let recoveryCode: string | undefined;
-    let keys = other ? undefined : await this.keys();
-    if (!info) {
-      const raw = crypto.getRandomValues(new Uint8Array(32));
-      const keyId = toHex(crypto.getRandomValues(new Uint8Array(8)));
-      const code = newRecoveryCode();
-      info = await this.remote.create(keyId, await wrapLibraryKey(raw, code, keyId));
-      // Another device may have been first. Then its key counts, and this one asks for its code.
-      if (info.keyId === keyId) {
-        keys = await libraryKeys(keyId, raw);
-        recoveryCode = code;
-      }
-    }
-    await this.options.secrets.set(KEYS, keys?.keyId === info.keyId ? keys : undefined);
-    await this.options.library.commit({
-      startOver: other,
-      state: state && !other
-        ? { on: true }
-        : { on: true, account: user.id, library: info.library, device: state?.device ?? crypto.randomUUID(), cursor: 0, unread: {}, reader: "", lastSyncedAt: undefined },
+  async connect(typed: string, { takeOver = false, replace = false } = {}): Promise<Status> {
+    const read = readConnection(typed);
+    const url = read?.url ?? serverAddress(typed);
+    const code = read ? (read.kind === "library" ? read.code : undefined) : await this.secret<string>(SETUP);
+    if (!url || !code) throw new RemoteError("wrongCode");
+    await this.halt();
+
+    const { secrets, library } = this.options;
+    const old = await this.secret<Connected>(TRYING);
+    const c: Connected = old?.url === url && old.code === code ? old : { url, code, device: crypto.randomUUID(), token: newToken() };
+    await secrets.set(TRYING, c);
+    const fresh = crypto.getRandomValues(new Uint8Array(32));
+    const keyId = toHex(crypto.getRandomValues(new Uint8Array(8)));
+    const { server, info } = await this.remote({ url }).connect({
+      proof: await joinProof(code), device: c.device, tokenHash: await tokenHash(c.token), keyId, wrappedKey: await wrapLibraryKey(fresh, code, keyId), ...(replace && { replace }),
     });
+    const state = await library.state();
+    const other = !!state && state.server !== server;
+    if (other && !takeOver) {
+      await secrets.set(TRYING, { ...c, server });
+      return this.refresh();
+    }
+    const keys = await libraryKeys(info.keyId, await unwrapLibraryKey(info.wrappedKey, code, info.keyId));
+    await library.commit({
+      startOver: other,
+      state: state && !other ? { on: true } : { on: true, server, library: info.library, device: state?.device ?? crypto.randomUUID(), cursor: 0, unread: {}, reader: "", lastSyncedAt: undefined },
+    });
+    // Replaced only now, so that a failure leaves the earlier connection as it was.
+    const before = await this.secret<Connected>(CONNECTION);
+    await secrets.set(KEYS, keys);
+    await secrets.set(CONNECTION, { ...c, server });
+    await secrets.set(TRYING, undefined);
+    await secrets.set(SETUP, undefined);
+    if (before) await this.remote(before).removeDevice("me").catch(() => undefined);
+    await this.remote(c).label("me", await sealRecord(keys, c.device, JSON.stringify({ name: this.options.deviceName }))).catch(() => undefined);
     await this.refresh();
-    this.changed();
-    return { ...(recoveryCode && { recoveryCode }) };
+    this.plan(0);
+    return this.status;
   }
 
-  /** False when the code is wrong. */
-  async unlock(code: string): Promise<boolean> {
-    if (!readRecoveryCode(code)) return false;
-    const info = await this.info();
-    try {
-      const raw = await unwrapLibraryKey(info.wrappedKey, code, info.keyId);
-      await this.options.secrets.set(KEYS, await libraryKeys(info.keyId, raw));
-    } catch (e) {
-      if (e instanceof SealError) return false;
-      throw e;
+  /** The one code to keep and to enter or scan on the next device. Undefined when another device has changed it. */
+  async connectionCode(): Promise<string | undefined> {
+    const { c, remote } = await this.open();
+    const info = await remote.open();
+    if (!info) throw new RemoteError("notConnected");
+    for (const code of [c.nextCode, c.code]) {
+      if (!code) continue;
+      try {
+        await unwrapLibraryKey(info.wrappedKey, code, info.keyId);
+      } catch {
+        continue;
+      }
+      const { nextCode: _, ...rest } = c;
+      if (c.nextCode) await this.options.secrets.set(CONNECTION, { ...rest, code });
+      return writeConnection({ kind: "library", url: c.url, code });
     }
-    await this.refresh();
-    this.changed();
-    return true;
+    return undefined;
   }
-  /** A new code for the same library. The old one stops working for new devices. */
-  async changeRecoveryCode(oldCode: string): Promise<string | undefined> {
-    if (!readRecoveryCode(oldCode)) return undefined;
-    const info = await this.info();
-    try {
-      const raw = await unwrapLibraryKey(info.wrappedKey, oldCode, info.keyId);
-      const code = newRecoveryCode();
-      await this.remote.rewrap(info.library, await wrapLibraryKey(raw, code, info.keyId));
-      return code;
-    } catch (e) {
-      if (e instanceof SealError) return undefined;
-      throw e;
-    }
-  }
-  private async info(): Promise<LibraryInfo> {
-    const info = await this.remote.open();
-    if (!info) throw new RemoteError("libraryChanged");
-    return info;
+  /** A new code for the same library. The old one no longer connects anything; connected devices stay connected. */
+  async changeCode(): Promise<string> {
+    const now = await this.connectionCode();
+    const read = now && readConnection(now);
+    if (!read || read.kind !== "library") throw new RemoteError("wrongCode");
+    const { c, remote } = await this.open();
+    const info = (await remote.open())!;
+    const raw = await unwrapLibraryKey(info.wrappedKey, read.code, info.keyId);
+    const code = newRecoveryCode();
+    await this.options.secrets.set(CONNECTION, { ...c, nextCode: code });
+    await remote.changeCode(info.library, await setupValue(code), await wrapLibraryKey(raw, code, info.keyId));
+    await this.options.secrets.set(CONNECTION, { ...c, code });
+    return writeConnection({ kind: "library", url: c.url, code });
   }
 
-  /** Stops sending. The cloud copy and the library here both stay. */
+  async devices(): Promise<Device[]> {
+    const { keys, remote } = await this.open();
+    return Promise.all((await remote.devices()).map(async ({ label, ...d }) => {
+      const said = await this.label(keys, d.id, label);
+      return { ...d, ...(said && { name: said.name }) };
+    }));
+  }
+  private async label(keys: LibraryKeys, id: string, label: string | null): Promise<{ name: string; key?: string } | undefined> {
+    try {
+      const said = label && (JSON.parse(await openRecord(keys, id, label)) as { name: string; key?: string });
+      return said && typeof said.name === "string" ? said : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  /** A lost or stolen device. It stops at its next request; what it has already is still on it. Then `changeCode`. */
+  async removeDevice(id: string): Promise<void> {
+    await (await this.open()).remote.removeDevice(id);
+  }
+  /** Returns the code for one browser extension. It can add books and do nothing else. Shown once. */
+  async addExtension(name: string): Promise<string> {
+    const { c, keys, remote } = await this.open();
+    const [device, token, key] = [crypto.randomUUID(), newToken(), newSenderKey()];
+    await remote.addSender({ id: device, tokenHash: await tokenHash(token), label: await sealRecord(keys, device, JSON.stringify({ name, key })) });
+    return writeConnection({ kind: "add", url: c.url, device, token, key });
+  }
+
+  /** Stops sending. The copy on the server and the library here both stay. */
   async turnOff(): Promise<void> {
     await this.halt();
     if (await this.options.library.state()) await this.options.library.commit({ state: { on: false } });
     await this.refresh();
   }
-  async signOut(): Promise<void> {
+  async turnOn(): Promise<void> {
+    await this.open();
+    await this.options.library.commit({ state: { on: true } });
+    await this.refresh();
+    this.plan(0);
+  }
+  /** Forgets the server on this device. Also works without a connection; then the device stays in the list until removed there. */
+  async disconnect(): Promise<void> {
     await this.turnOff();
-    await this.options.secrets.set(KEYS, undefined);
-    await this.session.signOut();
+    for (const name of [CONNECTION, TRYING]) {
+      const c = await this.secret<Connected>(name);
+      if (c) await this.remote(c).removeDevice("me").catch(() => undefined);
+    }
+    await this.forget();
+  }
+  private async forget() {
+    for (const name of [CONNECTION, TRYING, KEYS]) await this.options.secrets.set(name, undefined);
     await this.refresh();
   }
-  /** Also the way out when the code is lost: a device that has the library can then turn sync on again with a new code. */
-  async deleteCloudCopy(): Promise<void> {
+  /** Deletes every note, file and device on the server. The libraries on the devices stay. The code can connect again later. */
+  async eraseServer(): Promise<void> {
+    const { remote } = await this.open();
     await this.turnOff();
-    const info = await this.remote.open();
-    await this.fileSync.removeAll();
-    if (info) await this.remote.reset(info.library);
-    await this.options.secrets.set(KEYS, undefined);
-    await this.refresh();
-  }
-  /** Files, records, keys and the account itself. The library on this device stays. */
-  async deleteAccount(): Promise<void> {
-    await this.deleteCloudCopy();
-    await this.remote.deleteAccount();
-    await this.options.secrets.set(KEYS, undefined);
-    await this.session.signOut();
-    await this.refresh();
+    while (!(await remote.erase()));
+    await this.forget();
   }
 
   /** Call after every write to the library. Waits for a quiet moment, so turning pages does not send each page. */
   changed(): void {
     if (this.started && !(this.current.phase === "waiting" && (this.current.retryAt ?? 0) > this.now())) this.plan(QUIET);
   }
-  /** Begins syncing by itself. An extension's service worker should not use this, but call `syncNow` from an alarm. */
+  /** Begins syncing by itself. */
   async start(): Promise<void> {
     this.started = true;
     globalThis.addEventListener?.("online", this.online);
@@ -246,44 +317,95 @@ export class FolioSync {
     if (before.phase !== "idle") return before;
     this.show({ phase: "syncing" });
     try {
-      const keys = (await this.keys())!;
-      const info = await this.remote.open();
-      if (!info) {
-        // Removed from another device. Do not quietly upload everything again: wait for the reader.
-        await this.options.library.commit({ state: { on: false } });
-        await this.options.secrets.set(KEYS, undefined);
-        await this.refresh();
-        return this.show({ phase: "off", problem: "libraryChanged" });
+      const { library, files } = this.options;
+      const { keys, remote } = await this.open();
+      const info = await remote.open();
+      if (!info || info.keyId !== keys.keyId) throw new RemoteError("notConnected");
+      const engine = new SyncEngine(library, remote, this.now);
+      let report: Report = await engine.sync(info, keys);
+      const fileSync = new FileSync(library, files, remote.files, this.now);
+      let filesProblem: Problem | undefined = info.files ? undefined : "noFiles";
+      let arrivalsWaiting = 0;
+      if (info.files) {
+        const arrived = await this.takeArrivals(keys, remote);
+        arrivalsWaiting = arrived.waiting;
+        if (arrived.added) report = await engine.sync((await remote.open()) ?? info, keys);
       }
-      if (info.keyId !== keys.keyId) {
-        await this.options.secrets.set(KEYS, undefined);
-        return this.show({ phase: "locked" });
+      const { lastSyncedAt } = (await library.state())!;
+      this.show({ phase: "syncing", pending: report.pending, unread: report.unread, tooLarge: report.tooLarge, lastSyncedAt, arrivalsWaiting, filesPending: true });
+      if (info.files) {
+        try {
+          await fileSync.upload(keys);
+        } catch (e) {
+          // Notes matter more: they go on while files wait for room.
+          if (!(e instanceof RemoteError) || e.problem !== "filesFull") throw e;
+          filesProblem = e.problem;
+        }
+        if (!this.cleaned) await fileSync.clean(keys);
+        this.cleaned = true;
       }
-      const report: Report = await this.engine.sync(info, keys);
-      const state = await this.options.library.state();
-      this.show({ phase: "syncing", pending: report.pending, unread: report.unread, tooLarge: report.tooLarge, lastSyncedAt: state?.lastSyncedAt, filesPending: true });
-      await this.fileSync.upload(keys);
-      if (!this.cleaned) await this.fileSync.clean(keys);
-      this.cleaned = true;
       this.failures = 0;
       // Whatever is left was changed while this ran.
       this.plan(report.pending > report.tooLarge ? QUIET : EVERY);
-      return this.show({ phase: "idle", filesPending: false });
+      return this.show({ phase: "idle", filesPending: !!filesProblem, problem: filesProblem });
     } catch (e) {
       return this.failed(e);
     }
   }
-  private failed(e: unknown): Status {
+  private async failed(e: unknown): Promise<Status> {
     const { problem, retryAfterMs } = e instanceof RemoteError ? e : new RemoteError(e instanceof SealError ? "damaged" : "failed");
-    if (problem === "signedOut") return this.show({ phase: "signedOut", user: undefined, problem });
+    if (problem === "notConnected") {
+      // Removed from another device, or the server was erased. Do not quietly upload everything again: wait for the reader.
+      await this.options.library.commit({ state: { on: false } });
+      await this.forget();
+      return this.show({ problem });
+    }
     const wait = Math.max(retryAfterMs ?? 0, Math.min(LONGEST_WAIT, FIRST_WAIT * 2 ** this.failures++) * (0.75 + Math.random() / 2));
     this.plan(wait);
     return this.show({ phase: "waiting", problem, retryAt: this.now() + wait });
   }
 
+  /** Books from the extension. Each is removed from the server only after the library has it. */
+  private async takeArrivals(keys: LibraryKeys, remote: Remote): Promise<{ added: number; waiting: number }> {
+    const { receive, library } = this.options;
+    if (!receive) return { added: 0, waiting: 0 };
+    let added = 0;
+    let waiting = 0;
+    for (const { sender, key, body, label } of await remote.arrivals()) {
+      const said = await this.label(keys, sender, label);
+      const done = () => remote.takeArrival(sender, key);
+      if (!said?.key) {
+        waiting++;
+        continue;
+      }
+      try {
+        const with_ = await libraryKeys(senderKeyId(sender), fromHex(said.key));
+        const arrival = parseArrival(await openRecord(with_, key, body));
+        if (!arrival) {
+          waiting++; // From a newer extension, perhaps.
+          continue;
+        }
+        if ((await fileKey(with_, arrival.sha256)) !== key) throw new RemoteError("damaged");
+        const { rows } = await library.load();
+        if (!rows.some((r) => r.type === "book" && (r.data as Book).edition.sha256 === arrival.sha256)) {
+          const file = await openFile(with_, key, arrival, (part) => remote.arrivalPart(sender, key, part));
+          if ((await receive(file, arrival)) === "added") added++;
+        }
+        await done();
+      } catch (e) {
+        // What does not fit together never will. Anything else may work next time.
+        if (e instanceof SealError || (e instanceof RemoteError && e.problem === "damaged")) await done();
+        else if (e instanceof RemoteError && e.problem !== "notUploaded") throw e;
+        else waiting++;
+      }
+    }
+    return { added, waiting };
+  }
+
   async download(edition: Edition, progress?: Progress): Promise<void> {
-    const keys = await this.keys();
-    if (!keys) throw new RemoteError("failed", "locked");
-    await this.fileSync.download(keys, edition, progress);
+    const { keys, remote } = await this.open();
+    await new FileSync(this.options.library, this.options.files, remote.files, this.now).download(keys, edition, progress);
   }
 }
+/** The extension's key is a small library key of its own. This is its name in the seal. */
+export const senderKeyId = (device: string) => device.replaceAll("-", "").slice(0, 16);

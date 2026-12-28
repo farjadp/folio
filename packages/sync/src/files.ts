@@ -5,6 +5,18 @@ import type { FileStore, LibraryStore } from "./store";
 
 export type Progress = (done: { sha256: string; part: number; parts: number }) => void;
 
+export const hashFile = async (file: Blob) => toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer())));
+
+/** Puts a sealed file together again. Throws unless the whole is exactly the original. */
+export async function openFile(keys: LibraryKeys, name: string, is: Pick<Edition, "sha256" | "sizeBytes" | "format">, get: (part: number) => Promise<Uint8Array<ArrayBuffer>>): Promise<Blob> {
+  const parts = partCount(is.sizeBytes);
+  const plain: Uint8Array<ArrayBuffer>[] = [];
+  for (let i = 0; i < parts; i++) plain.push(await openPart(keys, name, i, parts, await get(i)));
+  const file = new Blob(plain, { type: is.format === "pdf" ? "application/pdf" : "application/epub+zip" });
+  if (file.size !== is.sizeBytes || (await hashFile(file)) !== is.sha256) throw new RemoteError("damaged", "book file");
+  return file;
+}
+
 /** Book files, apart from records: they are large, they never change, and a device may choose not to have them all. */
 export class FileSync {
   constructor(
@@ -29,7 +41,7 @@ export class FileSync {
       const file = await this.files.read(edition.sha256);
       if (!file || file.size !== edition.sizeBytes) continue;
       const parts = partCount(file.size);
-      const there = new Set((await this.remote.list(name)).map((f) => f.name));
+      const there = new Set((await this.remote.parts(name)).map((f) => f.name));
       for (let i = 0; i < parts; i++) {
         if (!there.has(String(i))) {
           const plain = new Uint8Array(await file.slice(i * FILE_PART, (i + 1) * FILE_PART).arrayBuffer());
@@ -47,14 +59,11 @@ export class FileSync {
   async download(keys: LibraryKeys, edition: Edition, progress?: Progress): Promise<void> {
     const name = await fileKey(keys, edition.sha256);
     const parts = partCount(edition.sizeBytes);
-    const plain: Uint8Array<ArrayBuffer>[] = [];
-    for (let i = 0; i < parts; i++) {
-      plain.push(await openPart(keys, name, i, parts, await this.remote.get(name, i)));
+    const file = await openFile(keys, name, edition, async (i) => {
+      const box = await this.remote.get(name, i);
       progress?.({ sha256: edition.sha256, part: i + 1, parts });
-    }
-    const file = new Blob(plain, { type: edition.format === "pdf" ? "application/pdf" : "application/epub+zip" });
-    const hash = toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer())));
-    if (hash !== edition.sha256) throw new RemoteError("damaged", "book file");
+      return box;
+    });
     await this.files.write(edition, file);
   }
 
@@ -71,17 +80,13 @@ export class FileSync {
       if (e.type === "book" && book && (!e.deleted || Date.parse(e.at) > old)) wanted.add(await fileKey(keys, book.edition.sha256));
     }
     let removed = 0;
-    for (const { name } of await this.remote.list()) {
+    for (const name of await this.remote.names()) {
       if (wanted.has(name)) continue;
-      const parts = await this.remote.list(name);
-      if (parts.some((p) => !(Date.parse(p.createdAt) < old))) continue;
+      const parts = await this.remote.parts(name);
+      if (parts.some((p) => !(p.at < old))) continue;
       await this.remote.remove(name);
       removed++;
     }
     return removed;
-  }
-
-  async removeAll(): Promise<void> {
-    for (const { name } of await this.remote.list()) await this.remote.remove(name);
   }
 }
