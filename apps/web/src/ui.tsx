@@ -7,10 +7,10 @@ const PATHS = {
   undo: "M8 5L4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3", redo: "M16 5l4 4-4 4M20 9H10a6 6 0 0 0 0 12h3", close: "M6 6l12 12M18 6L6 18",
   plus: "M12 5v14M5 12h14", minus: "M5 12h14", rotate: "M19 12a7 7 0 1 1-3-5.7M17 2v5h-5", trash: "M5 7h14M10 4h4M7 7l1 13h8l1-13",
   left: "M15 6l-6 6 6 6", right: "M9 6l6 6-6 6", star: "M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.700l5.600-.7z",
-  gear: "M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M6 15v4", underline: "M7 4v7a5 5 0 0 0 10 0V4M5 20h14", copy: "M9 9h10v11H9zM5 15V4h10",
+  gear: "M10.300 4h3.400l.5 2.300 1.900 1.100 2.200-.8 1.700 3-1.700 1.500v2l1.700 1.500-1.700 3-2.200-.8-1.900 1.100-.5 2.300h-3.400l-.5-2.300-1.900-1.100-2.200.8-1.700-3L5.700 13.100v-2L4 9.600l1.700-3 2.200.8 1.900-1.100zM12 9.500a2.600 2.600 0 1 0 0 5.200 2.600 2.600 0 0 0 0-5.200Z",
+  info: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM12 11v5M12 8v.2", check: "M5 13l4 4L19 7", underline: "M7 4v7a5 5 0 0 0 10 0V4M5 20h14", copy: "M9 9h10v11H9zM5 15V4h10",
   lasso: "M12 4c5 0 8 2.200 8 5s-3 5-8 5-8-2.200-8-5 3-5 8-5ZM7 13.500c-2 1-2 4 0 4s2-3 0-4M7 17.500c0 2 1 3 3 3", expand: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", shrink: "M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5",
   library: "M4 4h4v16H4zM8 4h4v16H8zM13 5l4-1 4 15-4 1z", reading: "M12 6c-2-1.500-5-2-9-2v14c4 0 7 .5 9 2 2-1.500 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14", grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
-  hand: "M5 5l5 14 2.500-6L19 10.500z",
 } as const;
 export type IconName = keyof typeof PATHS;
 
@@ -20,10 +20,11 @@ export const Icon = ({ name, fill }: { name: IconName; fill?: boolean }) => (
   </svg>
 );
 
-export function IconButton(p: { icon: IconName; label: string; onClick: () => void; active?: boolean; fill?: boolean; disabled?: boolean }) {
+export function IconButton(p: { icon: IconName; label: string; onClick: () => void; active?: boolean; fill?: boolean; disabled?: boolean; caption?: boolean }) {
   return (
-    <button type="button" className="icon-btn" aria-label={p.label} title={p.label} aria-pressed={p.active} disabled={p.disabled} onClick={p.onClick}>
+    <button type="button" className={p.caption ? "icon-btn named" : "icon-btn"} aria-label={p.label} title={p.label} aria-pressed={p.active} disabled={p.disabled} onClick={p.onClick}>
       <Icon name={p.icon} fill={p.fill} />
+      {p.caption && <small>{p.label}</small>}
     </button>
   );
 }

@@ -12,9 +12,7 @@
     "e2e": "node e2e/run.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/caveat": "^6.0.1",
     "@fontsource-variable/crimson-pro": "^6.0.1",
-    "@fontsource-variable/raleway": "^6.0.1",
     "@fontsource-variable/vazirmatn": "^6.0.1",
     "@fontsource/amiri": "^6.0.0",
     "fflate": "^0.8.4",

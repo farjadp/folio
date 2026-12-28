@@ -1,4 +1,4 @@
-/* App colors. Source: the owner's Stitch export, folio_design_system.md (2026-12-28). Same values as docs/05-UI-UX.md.
+/* The same values as apple/App/Theme.swift. Source: the owner's Stitch export, folio_design_system.md (2026-12-28). Same values as docs/05-UI-UX.md.
    The logo keeps the Brand Kit colors. Ink and PDF marks have their own colors because the page is always white paper. */
 :root {
   --navy: #192d42;
@@ -9,6 +9,8 @@
   --sheet: #fefcf8;
   --raised: #f4f0e7;
   --text: #35332f;
+  /* Headings and icons. */
+  --ink: var(--navy);
   --muted: #615e59;
   --line: #e6e2d9;
   --accent: var(--brass);
@@ -22,13 +24,11 @@
   --hl-sky: #d6e3ff;
   --desk: #e6e2d9;
   --edge: #c9c6be;
-  /* What the reader wrote, in blue ink. */
-  --hand-ink: #254778;
   --kicker: #8f4c38;
   --vazir: "Vazirmatn Variable", system-ui, sans-serif;
-  --ui: "Raleway Letters", var(--vazir);
+  --ui: var(--vazir);
+  --title: "Crimson Pro Variable", var(--vazir);
   --serif: "Crimson Pro Variable", "Amiri", Georgia, "Noto Naskh Arabic", serif;
-  --hand: "Caveat Variable", var(--vazir);
   color-scheme: light;
 }
 :root[data-theme="white"] {
@@ -54,11 +54,11 @@
   --sheet: #0d2438;
   --raised: #192d42;
   --text: #ece6d9;
+  --ink: #ece6d9;
   --muted: #c9c6be;
   --line: #35485e;
   --desk: #04131f;
   --edge: #35485e;
-  --hand-ink: #b7cdf2;
   --kicker: #eda995;
   --button: var(--brass);
   --on-button: #071d31;
@@ -69,3 +69,9 @@
   --hl-sky: #254778;
   color-scheme: dark;
 }
+/* Interface font and size, as in the iPad's settings. Crimson Pro has no Persian letters; Amiri draws those. */
+:root[data-ui-font="classic"] { --ui: "Crimson Pro Variable", "Amiri", serif; --title: var(--ui); }
+:root[data-ui-font="system"] { --ui: system-ui, sans-serif; }
+:root[data-ui-size="small"] { font-size: 90%; }
+:root[data-ui-size="large"] { font-size: 115%; }
+:root[data-ui-size="larger"] { font-size: 130%; }

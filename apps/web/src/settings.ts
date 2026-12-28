@@ -1,3 +1,4 @@
+import type { AnnotationColor } from "@folio/core";
 import { useSyncExternalStore } from "react";
 
 export interface Settings {
@@ -12,12 +13,18 @@ export interface Settings {
   /** Two pages side by side when both fit. */
   pages: "auto" | "single";
   hideNotes: boolean;
+  /** Menus and notes, not the book. */
+  uiFont: "vazirmatn" | "classic" | "system";
+  uiSize: "small" | "normal" | "large" | "larger";
+  /** Also gives PDF pages the paper color. Only on the screen; the file stays as it is. */
+  tintPages: boolean;
+  markColor: AnnotationColor;
   /** The notes margin opens with the book on a wide screen. */
   marginOpen: boolean;
   shelf: "grid" | "list";
   sort: "recent" | "title" | "author" | "added";
 }
-const DEFAULTS: Settings = { theme: "light", fontSize: 20, lineHeight: 0, font: "book", margin: "normal", pages: "auto", hideNotes: false, marginOpen: true, shelf: "grid", sort: "recent" };
+const DEFAULTS: Settings = { theme: "light", fontSize: 20, lineHeight: 0, font: "book", margin: "normal", pages: "auto", hideNotes: false, uiFont: "vazirmatn", uiSize: "normal", tintPages: false, markColor: "sun", marginOpen: true, shelf: "grid", sort: "recent" };
 const KEY = "folio-settings";
 
 let current: Settings = (() => {
@@ -27,11 +34,17 @@ let current: Settings = (() => {
     return DEFAULTS;
   }
 })();
+function apply() {
+  const root = document.documentElement.dataset;
+  root.theme = current.theme;
+  root.uiFont = current.uiFont;
+  root.uiSize = current.uiSize;
+}
 const listeners = new Set<() => void>();
 
 export function updateSettings(patch: Partial<Settings>) {
   current = { ...current, ...patch };
-  document.documentElement.dataset.theme = current.theme;
+  apply();
   try {
     localStorage.setItem(KEY, JSON.stringify(current));
   } catch {
@@ -39,7 +52,7 @@ export function updateSettings(patch: Partial<Settings>) {
   }
   listeners.forEach((l) => l());
 }
-document.documentElement.dataset.theme = current.theme;
+apply();
 
 export const currentSettings = () => current;
 export const useSettings = () => useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => current);
