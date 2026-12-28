@@ -1,4 +1,4 @@
-import type { Clock, Edition, SyncData, SyncType } from "@folio/core";
+import type { Clock, Edition, SheetAsset, SyncData, SyncType } from "@folio/core";
 
 /** "annotation/<id>". Names a row on this device; the server sees Entry.name. */
 export type LocalKey = string;
@@ -72,6 +72,8 @@ export interface Batch {
   clearDeletions?: LocalKey[];
   /** Names of files whose upload finished. */
   uploaded?: string[];
+  /** Names that the server no longer has. */
+  notUploaded?: string[];
 }
 
 export interface Snapshot {
@@ -102,6 +104,15 @@ export interface LibraryStore {
 export interface FileStore {
   read(sha256: string): Promise<Blob | undefined>;
   write(edition: Edition, file: Blob): Promise<void>;
+  /** Absent in an app that cannot show sheets: then no picture is fetched. */
+  readonly pictures?: PictureStore;
+}
+
+/** Pictures on sheets, one file per SHA-256. The rows that show them may be here before them. */
+export interface PictureStore {
+  has(sha256: string): Promise<boolean>;
+  read(sha256: string): Promise<Blob | undefined>;
+  write(asset: SheetAsset, file: Blob): Promise<void>;
 }
 
 /** Small values: the connection and the library keys. On Apple devices, the Keychain. */

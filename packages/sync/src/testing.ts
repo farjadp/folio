@@ -1,5 +1,5 @@
 /** In-memory parts for tests, here and in the extension. Not exported from the package index. */
-import { canonical, type Annotation, type Book, type Edition, type InkStroke, type MarginSheet, type SheetStroke, type SyncType } from "@folio/core";
+import { canonical, type Annotation, type Book, type Edition, type InkStroke, type MarginSheet, type SheetAsset, type SheetItem, type SheetStroke, type SyncType } from "@folio/core";
 import { RemoteError, type Change, type LibraryInfo, type RecordRemote } from "./remote";
 import { localKey, type Batch, type Entry, type FileStore, type LibraryStore, type LocalKey, type RowData, type SecretStore, type Snapshot, type SyncState } from "./store";
 
@@ -67,6 +67,7 @@ export class MemoryLibrary implements LibraryStore {
     }
     for (const k of b.clearDeletions ?? []) this.deletions.delete(k);
     for (const n of b.uploaded ?? []) this.uploaded.add(n);
+    for (const n of b.notUploaded ?? []) this.uploaded.delete(n);
     if (b.state) this.current = { ...this.current, ...b.state } as SyncState;
     return true;
   }
@@ -78,6 +79,12 @@ export class MemoryFiles implements FileStore {
   async write(edition: Edition, file: Blob) {
     this.files.set(edition.sha256, file);
   }
+  images = new Map<string, Blob>();
+  pictures = {
+    has: async (sha256: string) => this.images.has(sha256),
+    read: async (sha256: string) => this.images.get(sha256),
+    write: async (asset: SheetAsset, file: Blob) => void this.images.set(asset.sha256, file),
+  };
 }
 export class MemorySecrets implements SecretStore {
   values = new Map<string, unknown>();
@@ -150,6 +157,9 @@ export const makeSheet = (id: string, edition: string, text: string, at = 0): Ma
 });
 export const makeSheetStroke = (id: string, edition: string, sheetId: string, order = 0): SheetStroke => ({
   id, editionId: edition, sheetId, tool: "pen", color: "#192D42", width: 0.004, points: [[0.1, 0.2, 0.5], [0.2, 0.2, 0.5]], order, createdAt: minute(0), updatedAt: minute(0),
+});
+export const makeItem = (id: string, edition: string, sheetId: string, extra: Partial<SheetItem> = {}): SheetItem => ({
+  id, editionId: edition, sheetId, kind: "text", x: 0.5, y: 0.25, w: 0.5, h: 0.125, rotation: 0, order: 0, createdAt: minute(0), updatedAt: minute(0), ...extra,
 });
 export const makePosition = (edition: string, page: number, at: number) => ({
   editionId: edition, locator: place(edition, page), progress: page / 100, label: String(page), updatedAt: minute(at),

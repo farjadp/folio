@@ -78,6 +78,7 @@ export function idbLibrary(open: () => Promise<IDBDatabase>): LibraryStore {
       }
       for (const k of batch.clearDeletions ?? []) tx.objectStore(DELETIONS).delete(k);
       for (const name of batch.uploaded ?? []) tx.objectStore(UPLOADED).put(1, name);
+      for (const name of batch.notUploaded ?? []) tx.objectStore(UPLOADED).delete(name);
       if (batch.state && Object.keys(batch.state).length) {
         const meta = tx.objectStore(META);
         meta.put({ ...(await result(meta.get("state"))), ...batch.state }, "state");

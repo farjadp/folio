@@ -1,6 +1,6 @@
 import {
   FILE_PART, fileKey, joinProof, libraryKeys, newRecoveryCode, newToken, partCount, readConnection, sealRecord, setupValue, tokenHash, writeConnection, type Arrival,
-  type LibraryKeys,
+  type LibraryKeys, type SheetAsset,
 } from "@folio/core";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { FolioSync } from "../src/client";
@@ -8,7 +8,7 @@ import { hashFile } from "../src/files";
 import { acceptBooks, offerBook } from "../src/handoff";
 import { remote } from "../src/remote";
 import { Sender } from "../src/sender";
-import { makeBook, makeNote, makeSheet, MemoryFiles, MemoryLibrary, MemorySecrets, WITHOUT_SHEETS } from "../src/testing";
+import { makeBook, makeItem, makeNote, makeSheet, MemoryFiles, MemoryLibrary, MemorySecrets, WITHOUT_SHEETS } from "../src/testing";
 import { startServer, type Server } from "./server";
 
 /** The real client against the real server, both on this computer. */
@@ -367,6 +367,75 @@ describe("margins and sheets", () => {
     await web.sync.syncNow();
     await d.sync.syncNow();
     expect(d.library.all("sheet")).toHaveLength(1);
+  });
+});
+
+describe("pictures on a sheet", () => {
+  const image = new Blob([bytes.slice(0, 5000)]);
+  let asset: SheetAsset;
+  beforeAll(async () => void (asset = { sha256: await hashFile(image), type: "image/jpeg", width: 100, height: 50, sizeBytes: image.size }));
+  const place = (d: Device, id = "p1") => d.library.put("sheetItem", makeItem(id, "e-b1", "s1", { kind: "image", asset, updatedAt: new Date(clock).toISOString() }));
+  async function withPicture() {
+    const { d, code } = await first();
+    d.library.put("sheet", makeSheet("s1", "e-b1", ""));
+    for (const id of ["p1", "p2"]) place(d, id);
+    d.files.images.set(asset.sha256, image);
+    expect(await d.sync.syncNow()).toMatchObject({ phase: "idle", filesPending: false });
+    return { d, code };
+  }
+  const pictures = async () => (await server.partNames()).length - partCount(bytes.length);
+
+  it("arrive by themselves, once for all items that show them, exactly as they were", async () => {
+    const { code } = await withPicture();
+    expect(await pictures()).toBe(1);
+    const other = await second(code);
+    expect(await hashFile(other.files.images.get(asset.sha256)!)).toBe(asset.sha256);
+    expect(other.files.images.get(asset.sha256)!.type).toBe("image/jpeg");
+    expect(other.files.files.size).toBe(0); // Books still wait for the reader.
+    const asked: string[] = [];
+    network = (r) => void asked.push(r);
+    await other.sync.syncNow();
+    expect(asked.filter((r) => r.includes("files/"))).toEqual([]);
+  });
+  it("can come after their item, and a damaged one keeps no other away", async () => {
+    const { d, code } = await withPicture();
+    const small = new Blob(["a second picture"]);
+    const late = { ...asset, sha256: await hashFile(small), sizeBytes: small.size };
+    d.library.put("sheetItem", makeItem("p3", "e-b1", "s1", { kind: "image", asset: late }));
+    expect(await d.sync.syncNow()).toMatchObject({ phase: "idle", filesPending: true });
+    const before = await server.partNames();
+    const other = await second(code);
+    expect([[...other.files.images.keys()], other.library.all("sheetItem").length]).toEqual([[asset.sha256], 3]);
+    d.files.images.set(late.sha256, small);
+    await d.sync.syncNow();
+    const [name] = (await server.partNames()).filter((n) => !before.includes(n));
+    const good = new Uint8Array(await (await server.bucket.get(name!))!.arrayBuffer());
+    await server.bucket.put(name!, good.map((b, i) => (i === 20 ? b ^ 1 : b)));
+    other.files.images.clear();
+    expect(await other.sync.syncNow()).toMatchObject({ phase: "idle", filesPending: true });
+    expect([...other.files.images.keys()]).toEqual([asset.sha256]);
+    await server.bucket.put(name!, good);
+    expect(await other.sync.syncNow()).toMatchObject({ phase: "idle", filesPending: false });
+    expect(other.files.images.size).toBe(2);
+  });
+  it("stay on the server while any item needs them, also for an app that cannot show sheets", async () => {
+    const { d, code } = await withPicture();
+    clock += 31 * DAY;
+    d.library.remove("sheetItem", "p1");
+    await d.sync.syncNow();
+    const web = await second(code, device("web", new MemoryLibrary(WITHOUT_SHEETS)));
+    expect([await pictures(), web.files.images.size]).toEqual([1, 0]);
+    d.library.remove("sheet", "s1");
+    await d.sync.syncNow();
+    await second(code, device("web", new MemoryLibrary(WITHOUT_SHEETS)));
+    expect(await pictures()).toBe(0);
+    // Undone: the device that has the picture sends it again after its next start.
+    d.library.put("sheet", makeSheet("s1", "e-b1", "", 9));
+    place(d);
+    const again = d.make();
+    expect((await again.syncNow()).phase).toBe("idle");
+    expect(await pictures()).toBe(1);
+    expect((await second(code)).files.images.size).toBe(1);
   });
 });
 

@@ -333,7 +333,11 @@ export class FolioSync {
       }
       const { lastSyncedAt } = (await library.state())!;
       this.show({ phase: "syncing", pending: report.pending, unread: report.unread, tooLarge: report.tooLarge, lastSyncedAt, arrivalsWaiting, filesPending: true });
+      let missing = 0;
       if (info.files) {
+        // Cleaning goes first: it makes room, and it notices what has to be sent again.
+        if (!this.cleaned) await fileSync.clean(keys);
+        this.cleaned = true;
         try {
           await fileSync.upload(keys);
         } catch (e) {
@@ -341,13 +345,12 @@ export class FolioSync {
           if (!(e instanceof RemoteError) || e.problem !== "filesFull") throw e;
           filesProblem = e.problem;
         }
-        if (!this.cleaned) await fileSync.clean(keys);
-        this.cleaned = true;
+        missing = await fileSync.fetchPictures(keys);
       }
       this.failures = 0;
       // Whatever is left was changed while this ran.
       this.plan(report.pending > report.tooLarge ? QUIET : EVERY);
-      return this.show({ phase: "idle", filesPending: !!filesProblem, problem: filesProblem });
+      return this.show({ phase: "idle", filesPending: !!filesProblem || missing > 0, problem: filesProblem });
     } catch (e) {
       return this.failed(e);
     }

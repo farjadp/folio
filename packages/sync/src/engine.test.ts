@@ -1,8 +1,8 @@
-import { fileKey, libraryKeys, recordKey, sealRecord, type Annotation, type Book, type LibraryKeys, type MarginSheet, type ReadingPosition, type SheetStroke, type SyncType } from "@folio/core";
+import { fileKey, libraryKeys, recordKey, sealRecord, type Annotation, type Book, type LibraryKeys, type MarginSheet, type ReadingPosition, type SheetAsset, type SheetItem, type SheetStroke, type SyncType } from "@folio/core";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { SyncEngine } from "./engine";
 import { RemoteError } from "./remote";
-import { makeBook, makeNote, makePosition, makeSheet, makeSheetStroke, makeStroke, MemoryLibrary, MemoryServer, minute, WITHOUT_SHEETS } from "./testing";
+import { makeBook, makeItem, makeNote, makePosition, makeSheet, makeSheetStroke, makeStroke, MemoryLibrary, MemoryServer, minute, WITHOUT_SHEETS } from "./testing";
 
 let keys: LibraryKeys;
 beforeAll(async () => void (keys = await libraryKeys("a".repeat(16), crypto.getRandomValues(new Uint8Array(32)))));
@@ -291,6 +291,8 @@ describe("a bad connection", () => {
 describe("margins and sheets", () => {
   const MARGIN = "margin~e-b1~0";
   const sheets = (d: Device) => d.library.all<MarginSheet>("sheet").map((s) => `${s.kind}: ${s.text}`).sort();
+  const inside = (d: Device) => [...d.library.all<SheetStroke>("sheetInk"), ...d.library.all<SheetItem>("sheetItem")];
+  const PICTURE: SheetAsset = { sha256: "ab".repeat(32), type: "image/jpeg", width: 4, height: 3, sizeBytes: 10 };
   const strokes = (d: Device) => d.library.all<SheetStroke>("sheetInk").map((s) => s.id).sort();
   async function withMargin() {
     const { ipad, web } = await pair();
@@ -380,6 +382,32 @@ describe("margins and sheets", () => {
     await settle(ipad, updated);
     expect(ipad.library.rows.size).toBe(0);
   });
+  it("carry text boxes, pictures and stickers, and keep both texts of one box", async () => {
+    const { ipad, web } = await withMargin();
+    const items = (d: Device) => d.library.all<SheetItem>("sheetItem").map((i) => `${i.kind} ${i.text ?? i.asset?.sha256.slice(0, 2)} ${i.y}`).sort();
+    ipad.library.put("sheetItem", makeItem("t1", "e-b1", MARGIN, { text: "first" }));
+    ipad.library.put("sheetItem", makeItem("p1", "e-b1", MARGIN, { kind: "image", asset: PICTURE }));
+    ipad.library.put("sheetItem", makeItem("u1", "e-b1", MARGIN, { kind: "hologram", text: "later" }));
+    await settle(ipad, web);
+    expect(items(web)).toEqual(["hologram later 0.25", "image ab 0.25", "text first 0.25"]);
+    ipad.library.put("sheetItem", makeItem("t1", "e-b1", MARGIN, { text: "on the iPad", updatedAt: minute(5) }));
+    web.library.put("sheetItem", makeItem("t1", "e-b1", MARGIN, { text: "on the iPhone", updatedAt: minute(6) }));
+    ipad.library.put("sheetItem", makeItem("p1", "e-b1", MARGIN, { kind: "image", asset: PICTURE, y: 1.5, updatedAt: minute(6) }));
+    web.library.put("sheetItem", makeItem("p1", "e-b1", MARGIN, { kind: "image", asset: PICTURE, y: 2, updatedAt: minute(5) }));
+    await settle(ipad, web);
+    expect(items(web)).toEqual(["hologram later 0.25", "image ab 1.5", "text on the iPad 0.375", "text on the iPhone 0.25"]);
+    expect(items(ipad)).toEqual(items(web));
+    web.library.remove("sheet", MARGIN);
+    await settle(web, ipad);
+    expect([sheets(ipad), strokes(ipad), items(ipad)]).toEqual([[], [], []]);
+    // Placed unseen on a deleted sheet: the sheet returns for it.
+    ipad.library.put("sheet", makeSheet("s1", "e-b1", "inserted"));
+    await settle(ipad, web);
+    ipad.library.remove("sheet", "s1");
+    web.library.put("sheetItem", makeItem("t2", "e-b1", "s1", { text: "unseen" }));
+    await settle(ipad, web);
+    expect([sheets(ipad), items(ipad)]).toEqual([["sheet: inserted"], ["text unseen 0.25"]]);
+  });
   it("lose nothing in random work on three devices, one of which cannot show them", async () => {
     for (let seed = 1; seed <= 60; seed++) {
       server = new MemoryServer();
@@ -399,11 +427,12 @@ describe("margins and sheets", () => {
           if (!d.library.get("book", "b1")) continue;
           const id = pick([MARGIN, "s1", "s2"])!;
           if (!here.some((s) => s.id === id)) d.library.put("sheet", makeSheet(id, "e-b1", "", step));
-          d.library.put("sheetInk", makeSheetStroke(`k${step}`, "e-b1", id));
+          if (step % 3) d.library.put("sheetInk", makeSheetStroke(`k${step}`, "e-b1", id));
+          else d.library.put("sheetItem", makeItem(`k${step}`, "e-b1", id));
           alive.add(`k${step}`);
         } else if (action < 0.52 && here.length) {
           const s = pick(here)!;
-          for (const k of d.library.all<SheetStroke>("sheetInk")) if (k.sheetId === s.id) alive.delete(k.id);
+          for (const k of inside(d)) if (k.sheetId === s.id) alive.delete(k.id);
           d.library.remove("sheet", s.id);
         } else {
           const fail = () => void (next() < 0.12 && oops());
@@ -415,8 +444,8 @@ describe("margins and sheets", () => {
       }
       for (let i = 0; i < 4; i++) for (const d of [a, b, old]) await d.sync();
       expect(b.library.picture(), `seed ${seed}`).toBe(a.library.picture());
-      expect(strokes(a), `seed ${seed}`).toEqual([...alive].sort());
-      for (const k of a.library.all<SheetStroke>("sheetInk")) expect(a.library.get("sheet", k.sheetId), `seed ${seed}`).toBeDefined();
+      expect(inside(a).map((x) => x.id).sort(), `seed ${seed}`).toEqual([...alive].sort());
+      for (const k of inside(a)) expect(a.library.get("sheet", k.sheetId), `seed ${seed}`).toBeDefined();
       expect([...old.library.entries.values()].filter((e) => e.dirty), `seed ${seed}`).toEqual([]);
     }
   });
