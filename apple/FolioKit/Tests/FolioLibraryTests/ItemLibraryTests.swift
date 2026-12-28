@@ -198,6 +198,36 @@ final class ItemLibraryTests: XCTestCase {
         XCTAssertTrue(moved.allSatisfy { $0.editionId == mine.editionId })
     }
 
+    /// A sheet beside the text of an EPUB has no page number.
+    func testASheetWithAnEpubPlaceSurvivesABackup() async throws {
+        let one = try library()
+        let e = try await start(one).editionId
+        let place = try JSONDecoder().decode(Locator.self, from: Data(#"{"v":1,"kind":"epub","editionId":"\#(e)","href":"text/one.xhtml","start":12,"end":40,"progression":0.25,"quote":"a","prefix":"","suffix":""}"#.utf8))
+        let sheet = MarginSheet(id: "beside", editionId: e, anchor: place, kind: .sheet, ordinal: 1, text: "سلام", createdAt: time, updatedAt: time)
+        try await one.save(sheet)
+        try await one.changeSheetItems(add: [text(sheet)], remove: [])
+        let again = try library()
+        let kept = try await again.sheets()
+        XCTAssertEqual(kept.first { $0.id == "beside" }, sheet)
+        let file = root.appendingPathComponent("epub.folio")
+        try await again.backUp(to: file)
+
+        let two = try library("two")
+        _ = try await two.restore(from: file)
+        let same = try await two.sheets()
+        XCTAssertEqual(same.first { $0.id == "beside" }, sheet)
+
+        // With the same book under another id, the place moves along.
+        let three = try library("three")
+        let mine = try await start(three).editionId
+        _ = try await three.restore(from: file)
+        let all = try await three.sheets()
+        let moved = try XCTUnwrap(all.first { $0.id == "beside" })
+        XCTAssertEqual(moved.editionId, mine)
+        guard case .epub(let l) = moved.anchor else { return XCTFail("not an EPUB place") }
+        XCTAssertEqual([l.editionId, l.href, "\(l.start)"], [mine, "text/one.xhtml", "12"])
+    }
+
     func testADamagedPictureStopsTheRestoreAndALostOneDoesNot() async throws {
         let one = try library()
         let paper = try await start(one), asset = try await one.addPicture(photo(400, 200))

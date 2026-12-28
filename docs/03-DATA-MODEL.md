@@ -13,6 +13,7 @@ Proposed logical schema; UUID identifiers, UTC timestamps, foreign keys, schema 
 | InkStroke / InkAsset | id, annotationId or sheetId, assetRelativePath, formatVersion, coordinateSpace, bounds, checksum |
 | MarginSheet | id, editionId, anchor, kind (margin or sheet), ordinal, paperStyle, text, folded, createdAt, updatedAt |
 | SheetStroke | id, editionId, sheetId, tool, color, opacity?, width, points, order, createdAt, updatedAt? |
+| SheetItem | id, editionId, sheetId, kind (text, image or sticker), x, y, w, h, rotation, order, text?, font?, size?, color?, align?, asset?, createdAt, updatedAt |
 | NotebookEntry | id, editionId?, annotationId?, locatorJSON?, body, kind |
 | KnowledgeEntry | id, annotationId?, sourceLocator, sourceQuote, interpretation, kind, tags |
 | ReviewCard | id, knowledgeId?, sourceLocator, front, back, type, suspended, schedulingState |
@@ -33,6 +34,13 @@ Built on the iPad (ADR43). The types are in `packages/core/src/types.ts`, the ru
 - `paperStyle` is any string. An unknown one is kept and shown as plain paper.
 - A stroke needs its sheet. Removing a sheet removes its ink.
 - Database version 3 on the iPad adds the tables `sheets` and `sheetInk` and changes no old table. A backup carries them as the optional keys `sheets` and `sheetInk`, and its version stays 1.
+
+Placed items, built on the iPad (ADR44), fixture `fixtures/items-v1.json`.
+
+- x and y are the centre of the item; x, y, w, h and the font size are parts of the paper width. An item of an unknown kind is kept and not shown.
+- `font` is "hand", "book" or "plain". A device without the handwriting font shows the text in another one and keeps the name.
+- `asset` holds the checksum, type and size of a picture. The file is `pictures/<sha256>` in the library and in a backup. A picture that no item uses is deleted when the library opens the next time, because Undo may need it until then.
+- Database version 4 adds the table `sheetItems` and changes no old table. A backup has the optional key `sheetItems`.
 
 ## Locator examples
 

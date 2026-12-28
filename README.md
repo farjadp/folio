@@ -60,6 +60,8 @@ To run it on your own iPad: connect it, choose it as the destination, and pick y
 swift test --package-path apple/FolioKit   # contract, import and storage tests
 ```
 
+The handwriting font is not in the repository; the app works without it. See `apple/App/Hand/README.md`.
+
 The build with UI tests runs on GitHub for every change under `apple/` (`.github/workflows/ipad.yml`) and keeps screenshots for 14 days.
 
 ### Commands
@@ -77,7 +79,7 @@ npm run e2e        # needs a build; runs Chromium through Playwright
 Work is tracked on the Folio Build Board in Notion, a child of the master specification.
 
 ### On the iPad
-PDF reading in both directions, search, bookmarks, highlights, underline, notes, a notebook with Markdown and JSON export, handwriting on the page, a writing margin beside the book, inserted sheets (ruled, dotted or blank), four paper colors, interface font and size, pages that turn like paper and follow the finger, page sound and background sound, focus mode, reading statistics, backup and restore.
+PDF reading in both directions, search, bookmarks, highlights, underline, notes, a notebook with Markdown and JSON export, handwriting on the page, a writing margin beside the book, inserted sheets (ruled, dotted or blank), an advanced mode with text boxes, pictures and stickers on them, four paper colors, interface font and size, pages that turn like paper and follow the finger, page sound and background sound, focus mode, reading statistics, backup and restore.
 
 **AI is optional and off.** In Settings, add your own key for Anthropic Claude, OpenAI or Google Gemini. Then you can explain, translate, summarize or ask about selected text, the open pages, a chapter or your notes. The text goes straight to that provider, after you agree. It has not been tested with a real key yet.
 
