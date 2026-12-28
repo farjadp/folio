@@ -1,4 +1,4 @@
-import "@fontsource-variable/vazirmatn/wght.css";
+import "./fonts.css";
 import "./tokens.css";
 import "./app.css";
 import { createRoot } from "react-dom/client";

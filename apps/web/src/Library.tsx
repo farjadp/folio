@@ -1,9 +1,11 @@
 import { normalizeForSearch, type Book, type BookStatus, type ReadingPosition } from "@folio/core";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { openBook } from "./App";
+import { openBook, openNote } from "./App";
 import { bookData, db, deleteBook, put } from "./db";
 import { BookError } from "./epub";
 import { importBook, now } from "./library";
+import { NoteBody } from "./Notes";
+import { updateSettings, useSettings, type Settings } from "./settings";
 import { date, Dialog, fa, Icon, IconButton, percent, save, toast } from "./ui";
 
 const REASONS: Record<BookError["reason"], string> = {
@@ -15,13 +17,14 @@ const REASONS: Record<BookError["reason"], string> = {
 };
 export const bookErrorText = (reason: string) => REASONS[reason as BookError["reason"]] ?? REASONS.corrupt;
 const STATUS: Record<BookStatus, string> = { reading: "در حال خواندن", later: "برای بعد", finished: "تمام‌شده" };
+const SORTS: [Settings["sort"], string][] = [["recent", "آخرین خواندن"], ["added", "تازه‌ترین ورود"], ["title", "عنوان"], ["author", "نویسنده"]];
 type Filter = "all" | "favorite" | BookStatus;
 
 export function Cover({ book }: { book: Book }) {
   return book.cover ? (
-    <img className="cover" src={book.cover} alt="" />
+    <img className="cover" dir={book.direction} src={book.cover} alt="" />
   ) : (
-    <div className="cover plain" dir={book.direction} aria-hidden="true">
+    <div className={`cover plain tone-${parseInt(book.edition.sha256.slice(0, 2), 16) % 5}`} dir={book.direction} aria-hidden="true">
       <strong>{book.title}</strong>
       <span>{book.author}</span>
     </div>
@@ -31,6 +34,8 @@ export function Cover({ book }: { book: Book }) {
 export function Library() {
   const [books, setBooks] = useState<Book[]>();
   const [positions, setPositions] = useState(new Map<string, ReadingPosition>());
+  const [counts, setCounts] = useState(new Map<string, number>());
+  const { shelf, sort } = useSettings();
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState("");
@@ -42,6 +47,9 @@ export function Library() {
   const refresh = async () => {
     const d = await db();
     setPositions(new Map((await d.getAll("positions")).map((p) => [p.editionId, p])));
+    const n = new Map<string, number>();
+    for (const a of await d.getAll("annotations")) n.set(a.editionId, (n.get(a.editionId) ?? 0) + 1);
+    setCounts(n);
     setBooks(await d.getAll("books"));
   };
   useEffect(() => {
@@ -75,10 +83,19 @@ export function Library() {
     return (books ?? [])
       .filter((b) => filter === "all" || (filter === "favorite" ? b.favorite : b.status === filter))
       .filter((b) => !q || normalizeForSearch(`${b.title} ${b.author}`).text.includes(q))
-      .sort((a, b) => last(b).localeCompare(last(a)));
-  }, [books, positions, filter, query]);
+      .sort((a, b) => {
+        if (sort === "recent") return last(b).localeCompare(last(a));
+        if (sort === "added") return b.createdAt.localeCompare(a.createdAt);
+        // Books with no author go last.
+        return (sort === "author" && Number(!a.author) - Number(!b.author)) || a[sort].localeCompare(b[sort], "fa") || a.title.localeCompare(b.title, "fa");
+      });
+  }, [books, positions, filter, query, sort]);
 
-  const resume = !query && filter === "all" ? shown.find((b) => b.status === "reading" && positions.has(b.edition.id)) : undefined;
+  const resume = !query && filter === "all"
+    ? shown.filter((b) => b.status === "reading" && positions.has(b.edition.id)).sort((a, b) => positions.get(b.edition.id)!.updatedAt.localeCompare(positions.get(a.edition.id)!.updatedAt))[0]
+    : undefined;
+  const at = resume && positions.get(resume.edition.id)!;
+  const noted = (b: Book) => (counts.get(b.edition.id) ? `${fa(counts.get(b.edition.id)!)} یادداشت` : "");
   const picker = (
     <>
       <button type="button" className="primary" disabled={!!busy} onClick={() => input.current!.click()}>
@@ -115,38 +132,52 @@ export function Library() {
         </section>
       ) : books && (
         <>
-          {resume && (
-            <section className="resume">
+          <header className="page-head">
+            <h1>کتابخانهٔ من</h1>
+            <span className="muted">{fa(books.length)} کتاب</span>
+            <input type="search" placeholder="عنوان یا نویسنده" aria-label="جستجو در کتابخانه" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <select aria-label="ترتیب" value={sort} onChange={(e) => updateSettings({ sort: e.target.value as typeof sort })}>
+              {SORTS.map(([k, name]) => <option key={k} value={k}>{name}</option>)}
+            </select>
+            <div className="pair" role="group" aria-label="شکل نمایش">
+              <IconButton icon="grid" label="قفسه" active={shelf === "grid"} onClick={() => updateSettings({ shelf: "grid" })} />
+              <IconButton icon="list" label="فهرست" active={shelf === "list"} onClick={() => updateSettings({ shelf: "list" })} />
+            </div>
+            {picker}
+          </header>
+          {resume && at && (
+            <section className="resume card">
               <Cover book={resume} />
               <div>
                 <p className="kicker">ادامهٔ خواندن</p>
-                <h1><bdi>{resume.title}</bdi></h1>
-                <p><bdi>{resume.author}</bdi></p>
-                <p className="muted">{positions.get(resume.edition.id)!.label}، {percent(positions.get(resume.edition.id)!.progress)}</p>
-                <button type="button" className="primary" onClick={() => openBook(resume.id)}>ادامه بده</button>
+                <h2><bdi>{resume.title}</bdi></h2>
+                <p className="muted"><bdi>{resume.author}</bdi></p>
+                <p className="muted"><bdi>{at.label}</bdi></p>
               </div>
+              <div className="progress">
+                <span>{percent(at.progress)} خوانده شده</span>
+                <span className="track" aria-hidden="true"><i style={{ width: `${at.progress * 100}%` }} /></span>
+                <span className="muted">{noted(resume)}</span>
+              </div>
+              <button type="button" className="primary" onClick={() => openBook(resume.id)}><Icon name="reading" /> ادامه بده</button>
             </section>
           )}
-          <div className="shelf-tools">
-            <div className="chips" role="group" aria-label="فیلتر">
-              {([["all", "همه"], ["reading", STATUS.reading], ["later", STATUS.later], ["finished", STATUS.finished], ["favorite", "برگزیده"]] as [Filter, string][]).map(([k, name]) => (
-                <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{name}</button>
-              ))}
-            </div>
-            <input type="search" placeholder="عنوان یا نویسنده" aria-label="جستجو در کتابخانه" value={query} onChange={(e) => setQuery(e.target.value)} />
-            {picker}
+          <div className="chips filters" role="group" aria-label="فیلتر">
+            {([["all", "همه"], ["reading", STATUS.reading], ["later", STATUS.later], ["finished", STATUS.finished], ["favorite", "برگزیده"]] as [Filter, string][]).map(([k, name]) => (
+              <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{name}</button>
+            ))}
           </div>
-          <ul className="shelf">
+          <ul className={`shelf ${shelf}`}>
             {shown.map((b) => {
               const p = positions.get(b.edition.id);
               return (
                 <li key={b.id}>
                   <button type="button" className="book" onClick={() => openBook(b.id)} aria-label={`خواندن ${b.title}`}>
-                    <Cover book={b} />
+                    <span className="stand"><Cover book={b} /></span>
                     <strong dir="auto">{b.title}</strong>
-                    <span dir="auto">{b.author || "نویسنده نامشخص"}</span>
+                    <span className="by" dir="auto">{b.author || "نویسنده نامشخص"}</span>
+                    <small>{[b.edition.format.toUpperCase(), p ? percent(p.progress) : "شروع نشده", noted(b)].filter(Boolean).map((x, i) => <span key={x}>{i > 0 && " · "}<bdi>{x}</bdi></span>)}</small>
                     <span className="track" aria-hidden="true"><i style={{ width: `${(p?.progress ?? 0) * 100}%` }} /></span>
-                    <small>{b.edition.format.toUpperCase()}، {p ? percent(p.progress) : "شروع نشده"}</small>
                   </button>
                   <IconButton icon="gear" label={`مشخصات ${b.title}`} onClick={() => setEditing(b)} />
                 </li>
@@ -156,21 +187,35 @@ export function Library() {
           {!shown.length && <p className="muted center">کتابی با این مشخصات نیست.</p>}
         </>
       )}
-      {editing && <Details book={editing} onClose={() => { setEditing(undefined); void refresh(); }} />}
+      {editing && <Details book={editing} position={positions.get(editing.edition.id)} onClose={() => { setEditing(undefined); void refresh(); }} />}
     </div>
   );
 }
 
-function Details({ book, onClose }: { book: Book; onClose: () => void }) {
+function Details({ book, position, onClose }: { book: Book; position?: ReadingPosition; onClose: () => void }) {
   const [b, setB] = useState(book);
   const [losing, setLosing] = useState<number>();
+  const [data, setData] = useState<Awaited<ReturnType<typeof bookData>>>();
+  useEffect(() => void bookData(book.edition.id).then(setData, () => undefined), [book]);
+  const latest = [...(data?.annotations ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 3);
   const change = (patch: Partial<Book>) => {
     const next = { ...b, ...patch, updatedAt: now() };
     setB(next);
     void save(() => put("books", next), "تغییر ذخیره نشد.");
   };
   return (
-    <Dialog title="مشخصات کتاب" onClose={onClose}>
+    <Dialog title="مشخصات کتاب" onClose={onClose} wide>
+      <div className="record">
+      <aside>
+        <Cover book={b} />
+        <div className="progress">
+          <span>{position ? `${percent(position.progress)} خوانده شده` : "شروع نشده"}</span>
+          <span className="track" aria-hidden="true"><i style={{ width: `${(position?.progress ?? 0) * 100}%` }} /></span>
+        </div>
+        <button type="button" className="primary" onClick={() => openBook(b.id)}><Icon name="reading" /> {position ? "ادامه بده" : "شروع خواندن"}</button>
+        {data && <p className="muted">{fa(data.annotations.length)} یادداشت و هایلایت، {fa(data.bookmarks.length)} نشانه، {fa(data.ink.length)} خط قلم</p>}
+      </aside>
+      <div>
       <label>عنوان<input dir="auto" value={b.title} onChange={(e) => change({ title: e.target.value })} /></label>
       <label>نویسنده<input dir="auto" value={b.author} onChange={(e) => change({ author: e.target.value })} /></label>
       <label>وضعیت
@@ -185,6 +230,12 @@ function Details({ book, onClose }: { book: Book; onClose: () => void }) {
         </select>
       </label>
       <label className="check"><input type="checkbox" checked={b.favorite} onChange={(e) => change({ favorite: e.target.checked })} /> برگزیده</label>
+      {!!latest.length && (
+        <>
+          <h3>آخرین یادداشت‌ها</h3>
+          <ul className="latest">{latest.map((a) => <li key={a.id}><button type="button" onClick={() => openNote(b.id, a)}><NoteBody a={a} /></button></li>)}</ul>
+        </>
+      )}
       <p className="muted"><bdi>{b.edition.fileName}</bdi>، {fa(Math.round(b.edition.sizeBytes / 10485.76) / 100)} مگابایت، {date(b.edition.importedAt)}</p>
       {losing === undefined ? (
         <button type="button" className="danger" onClick={async () => {
@@ -198,6 +249,8 @@ function Details({ book, onClose }: { book: Book; onClose: () => void }) {
           <button type="button" onClick={() => setLosing(undefined)}>نگه دار</button>
         </div>
       )}
+      </div>
+      </div>
     </Dialog>
   );
 }

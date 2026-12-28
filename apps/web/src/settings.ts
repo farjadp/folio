@@ -6,12 +6,18 @@ export interface Settings {
   fontSize: number;
   /** 0 keeps the book's own value. */
   lineHeight: number;
-  font: "book" | "vazirmatn" | "serif";
+  font: "book" | "vazirmatn" | "amiri" | "serif";
   /** Space around EPUB text. */
   margin: "narrow" | "normal" | "wide";
+  /** Two pages side by side when both fit. */
+  pages: "auto" | "single";
   hideNotes: boolean;
+  /** The notes margin opens with the book on a wide screen. */
+  marginOpen: boolean;
+  shelf: "grid" | "list";
+  sort: "recent" | "title" | "author" | "added";
 }
-const DEFAULTS: Settings = { theme: "light", fontSize: 20, lineHeight: 0, font: "book", margin: "normal", hideNotes: false };
+const DEFAULTS: Settings = { theme: "light", fontSize: 20, lineHeight: 0, font: "book", margin: "normal", pages: "auto", hideNotes: false, marginOpen: true, shelf: "grid", sort: "recent" };
 const KEY = "folio-settings";
 
 let current: Settings = (() => {
@@ -35,4 +41,5 @@ export function updateSettings(patch: Partial<Settings>) {
 }
 document.documentElement.dataset.theme = current.theme;
 
+export const currentSettings = () => current;
 export const useSettings = () => useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => current);

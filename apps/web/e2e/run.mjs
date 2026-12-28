@@ -18,7 +18,7 @@ const server = spawn("npx", ["vite", "preview", "--port", "4173", "--strictPort"
 process.on("exit", () => { try { process.kill(-server.pid); } catch { /* already gone */ } });
 for (let i = 0; ; i++) {
   if (await fetch(URL_).then((r) => r.ok, () => false)) break;
-  assert.ok(i < 50 && server.exitCode === null, "preview server did not start");
+  assert.ok(i < 200 && server.exitCode === null, "preview server did not start");
   await new Promise((r) => setTimeout(r, 100));
 }
 const browser = await chromium.launch();
@@ -673,6 +673,103 @@ test("READ-02, READ-04: margins keep the place; full screen hides tools and one 
   assert.equal((await rows(page, "ink")).length, 0, "a finger tap drew ink");
   await button(page, "خروج از تمام‌صفحه").click();
   await page.waitForFunction(() => !document.fullscreenElement);
+  clean(page);
+});
+
+test("W6: open book shows every word once, on two pages or one, and nothing spills sideways", async () => {
+  const page = await open({ viewport: { width: 1366, height: 1024 } });
+  await add(page, F.fa, F.en);
+  /** Which words of this chapter are on screen now, by character offset, and whether each sits wholly inside the page. */
+  const seen = () => page.evaluate(() => {
+    const v = document.querySelector(".epub-viewport").getBoundingClientRect();
+    const w = document.createTreeWalker(document.querySelector(".book-doc"), NodeFilter.SHOW_TEXT);
+    const out = { total: 0, on: [], cut: 0, sides: new Set() };
+    while (w.nextNode()) {
+      for (const m of w.currentNode.data.matchAll(/\S+/g)) {
+        const r = document.createRange();
+        r.setStart(w.currentNode, m.index); r.setEnd(w.currentNode, m.index + m[0].length);
+        const b = r.getClientRects()[0];
+        const id = out.total++;
+        if (!b || b.right <= v.left + 1 || b.left >= v.right - 1) continue;
+        out.on.push(id);
+        out.sides.add((b.left + b.right) / 2 < (v.left + v.right) / 2 ? "left" : "right");
+        if (b.left < v.left - 2 || b.right > v.right + 2 || b.bottom > v.bottom + 2) out.cut++;
+      }
+    }
+    return { ...out, sides: [...out.sides].sort() };
+  });
+  const two = () => page.locator(".leaves").evaluate((e) => e.hasAttribute("data-two"));
+  const place = async () => (await rows(page, "positions")).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0].locator.start;
+  for (const [title, forward] of [["The Quiet Page", "ArrowRight"], ["آیین خواندن", "ArrowLeft"]]) {
+    await read(page, title);
+    for (const spread of [true, false]) {
+      await button(page, "نمایش").click();
+      await page.locator("label", { hasText: "صفحه‌ها" }).locator("select").selectOption(spread ? "auto" : "single");
+      await button(page, "بستن پنل").click();
+      await page.keyboard.press("Escape");
+      await page.getByLabel("جای خواندن").fill("0");
+      await page.getByLabel("جای خواندن").blur(); // In the slider, arrow keys belong to the slider.
+      await page.waitForTimeout(200);
+      assert.equal(await two(), spread, `${title}: two pages`);
+      const words = [];
+      let s;
+      for (let i = 0; i < 40; i++) {
+        s = await seen();
+        assert.equal(s.cut, 0, `${title}: words cut at the edge of page ${i}`);
+        words.push(...s.on);
+        if (words.length >= s.total) break;
+        if (spread) assert.deepEqual(s.sides, ["left", "right"], `${title}: both pages carry text`);
+        await page.keyboard.press(forward);
+        await page.waitForTimeout(60);
+      }
+      assert.deepEqual(words, [...Array(s.total).keys()], `${title}, ${spread ? "two pages" : "one page"}: a word is missing, repeated or out of order`);
+    }
+    await button(page, "نمایش").click();
+    await page.locator("label", { hasText: "صفحه‌ها" }).locator("select").selectOption("auto");
+    await button(page, "بستن پنل").click();
+  }
+  // Opening the margin or turning the device changes the pages, not the place.
+  await page.getByLabel("جای خواندن").fill("200");
+  await page.waitForTimeout(200);
+  const start = await place();
+  await page.getByRole("button", { name: /^حاشیه/ }).click();
+  await page.waitForTimeout(400);
+  assert.equal(await place(), start, "the margin moved the place");
+  await page.goto(URL_ + "#/");
+  await page.getByRole("link", { name: "خواندن", exact: true }).click();
+  await page.locator(".panel.notes").waitFor();
+  for (const [width, height, pages] of [[820, 1180, false], [390, 844, false], [1180, 820, true]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(300);
+    if (width === 820) await button(page, "بستن پنل").click();
+    await page.waitForTimeout(200);
+    assert.equal(await two(), pages, `${width}px: two pages`);
+    assert.equal(await place(), start, `${width}px moved the place`);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".reader, .leaves, .reader-foot")].every((e) => { const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth; })), `${width}px: the reader spills sideways`);
+  }
+  await page.setViewportSize({ width: 1366, height: 1024 });
+  await page.reload();
+  await page.locator(".leaves").waitFor();
+  assert.equal(await page.locator(".panel").count(), 0, "a closed margin must stay closed");
+  clean(page);
+});
+
+test("W6: shelf order and list view are kept", async () => {
+  const page = await open();
+  await page.goto(URL_ + "#/reading");
+  await page.getByText("هنوز کتابی باز نکرده‌ای").waitFor();
+  await page.goto(URL_ + "#/");
+  await add(page, F.en, F.fa, F.pdfEn);
+  const titles = () => page.locator(".shelf .book > strong").allInnerTexts();
+  await page.getByLabel("ترتیب").selectOption("title");
+  const byTitle = await titles();
+  assert.deepEqual(byTitle, [...byTitle].sort((a, b) => a.localeCompare(b, "fa")));
+  await page.getByLabel("ترتیب").selectOption("author");
+  assert.equal((await titles()).at(-1), "Margins", "no author goes last");
+  await button(page, "فهرست").click();
+  await page.reload();
+  await page.locator(".shelf.list").waitFor();
+  assert.equal(await page.getByLabel("ترتیب").inputValue(), "author");
   clean(page);
 });
 

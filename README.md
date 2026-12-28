@@ -33,8 +33,24 @@ Start with the feasibility spikes, not the entire backlog. Read [AGENTS.md](AGEN
 | `apple/` | iPad, iPhone, macOS | Not started. Needs a Mac with Xcode |
 | Browser extension | Purpose not defined yet (card D04) | Not started |
 
+### See it on your computer
+
+Needs [Node.js](https://nodejs.org) 22.12 or newer. The first line downloads the code; the last one builds the app and opens `http://localhost:4173` in your browser. Press Ctrl+C to stop it.
+
+```bash
+git clone https://github.com/farjadp/folio.git
+cd folio
+npm ci
+npm start
+```
+
+Books and notes stay in that browser, on that address. `npm run dev` uses another address, so it has a separate library.
+
+### Commands
+
 ```bash
 npm ci
+npm start          # build, then open http://localhost:4173
 npm run dev        # http://localhost:5173
 npm run typecheck
 npm test
@@ -45,7 +61,7 @@ npm run e2e        # needs a build; runs Chromium through Playwright
 Work is tracked on the Folio Build Board in Notion, a child of the master specification.
 
 ### Not supported in the web reader
-Ink on EPUB (waits for spike S03), page curl, two-page spread, sound, dictionary, sync, encrypted backups, password-protected PDFs and any file with DRM. Real Apple Pencil, Safari and Firefox have not been tested.
+Ink on EPUB (waits for spike S03), page curl, two PDF pages side by side, sound, dictionary, sync, encrypted backups, password-protected PDFs and any file with DRM. Real Apple Pencil, Safari and Firefox have not been tested.
 
 ### Runtime dependency licences
-React, React DOM, Vite client code, fflate, perfect-freehand: MIT. idb: ISC. pdf.js: Apache-2.0. Vazirmatn: OFL-1.1.
+React, React DOM, Vite client code, fflate, perfect-freehand: MIT. idb: ISC. pdf.js: Apache-2.0. Vazirmatn, Crimson Pro, Raleway, Caveat, Amiri: OFL-1.1.

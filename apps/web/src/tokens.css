@@ -20,8 +20,15 @@
   --hl-sage: #d3dbc6;
   --hl-clay: #f3cfc3;
   --hl-sky: #d6e3ff;
-  --ui: "Vazirmatn Variable", system-ui, sans-serif;
-  --serif: Georgia, "Noto Naskh Arabic", "Times New Roman", serif;
+  --desk: #e6e2d9;
+  --edge: #c9c6be;
+  /* What the reader wrote, in blue ink. */
+  --hand-ink: #254778;
+  --kicker: #8f4c38;
+  --vazir: "Vazirmatn Variable", system-ui, sans-serif;
+  --ui: "Raleway Letters", var(--vazir);
+  --serif: "Crimson Pro Variable", "Amiri", Georgia, "Noto Naskh Arabic", serif;
+  --hand: "Caveat Variable", var(--vazir);
   color-scheme: light;
 }
 :root[data-theme="white"] {
@@ -29,6 +36,7 @@
   --sheet: #ffffff;
   --raised: #f4f4f2;
   --line: #e2e1dd;
+  --desk: #ebeae6;
 }
 :root[data-theme="sepia"] {
   --bg: #efe3cd;
@@ -37,6 +45,9 @@
   --text: #3b2f1d;
   --muted: #655338;
   --line: #d6c6a4;
+  --desk: #e2d2b2;
+  --edge: #bda980;
+  --kicker: #7d3f2c;
 }
 :root[data-theme="dark"] {
   --bg: #071d31;
@@ -45,6 +56,10 @@
   --text: #ece6d9;
   --muted: #c9c6be;
   --line: #35485e;
+  --desk: #04131f;
+  --edge: #35485e;
+  --hand-ink: #b7cdf2;
+  --kicker: #eda995;
   --button: var(--brass);
   --on-button: #071d31;
   --danger: #eda995;

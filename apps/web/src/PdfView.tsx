@@ -455,24 +455,6 @@ export function PdfView(props: ViewProps & { ink: InkStroke[]; onInk(next: (prev
   };
   return (
     <div className="pdf">
-      <div className="pdf-tools" role="toolbar" aria-label="ابزار صفحه">
-        <IconButton icon="hand" label="انتخاب متن" active={tool === "none"} onClick={() => pick("none")} />
-        <IconButton icon="pen" label="قلم" active={tool === "pen"} onClick={() => pick("pen")} />
-        <IconButton icon="marker" label="ماژیک" active={tool === "marker"} onClick={() => pick("marker")} />
-        <IconButton icon="eraser" label="پاک‌کن" active={tool === "eraser"} onClick={() => pick("eraser")} />
-        <IconButton icon="lasso" label="انتخاب و جابه‌جایی خط‌ها" active={tool === "select"} onClick={() => pick("select")} />
-        {(tool === "pen" || tool === "marker") &&
-          INK_COLORS.map((c, i) => (
-            <button key={c} type="button" className="swatch" aria-label={`رنگ ${INK_NAMES[i]}`} aria-pressed={c === color} style={{ background: c }} onClick={() => setColor(c)} />
-          ))}
-        <span className="sep" />
-        <IconButton icon="undo" label="برگرداندن" disabled={!history.done.length} onClick={undo} />
-        <IconButton icon="redo" label="انجام دوباره" disabled={!history.undone.length} onClick={redo} />
-        <span className="sep" />
-        <IconButton icon="minus" label="کوچک‌تر" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z / 1.25))} />
-        <IconButton icon="plus" label="بزرگ‌تر" disabled={zoom >= 5} onClick={() => setZoom((z) => Math.min(5, z * 1.25))} />
-        <IconButton icon="rotate" label="چرخاندن صفحه" onClick={() => setTurn((t) => (t + 90) % 360)} />
-      </div>
       <div className="pdf-scroll" ref={scroller} dir="ltr">
         {viewport && (
           <div
@@ -492,6 +474,24 @@ export function PdfView(props: ViewProps & { ink: InkStroke[]; onInk(next: (prev
             <div className="textLayer" ref={textHost} />
           </div>
         )}
+      </div>
+      <div className="pdf-tools" role="toolbar" aria-label="ابزار صفحه">
+        <IconButton icon="hand" label="انتخاب متن" active={tool === "none"} onClick={() => pick("none")} />
+        <IconButton icon="pen" label="قلم" active={tool === "pen"} onClick={() => pick("pen")} />
+        <IconButton icon="marker" label="ماژیک" active={tool === "marker"} onClick={() => pick("marker")} />
+        <IconButton icon="eraser" label="پاک‌کن" active={tool === "eraser"} onClick={() => pick("eraser")} />
+        <IconButton icon="lasso" label="انتخاب و جابه‌جایی خط‌ها" active={tool === "select"} onClick={() => pick("select")} />
+        {(tool === "pen" || tool === "marker") &&
+          INK_COLORS.map((c, i) => (
+            <button key={c} type="button" className="swatch" aria-label={`رنگ ${INK_NAMES[i]}`} aria-pressed={c === color} style={{ background: c }} onClick={() => setColor(c)} />
+          ))}
+        <span className="sep" />
+        <IconButton icon="undo" label="برگرداندن" disabled={!history.done.length} onClick={undo} />
+        <IconButton icon="redo" label="انجام دوباره" disabled={!history.undone.length} onClick={redo} />
+        <span className="sep" />
+        <IconButton icon="minus" label="کوچک‌تر" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z / 1.25))} />
+        <IconButton icon="plus" label="بزرگ‌تر" disabled={zoom >= 5} onClick={() => setZoom((z) => Math.min(5, z * 1.25))} />
+        <IconButton icon="rotate" label="چرخاندن صفحه" onClick={() => setTurn((t) => (t + 90) % 360)} />
       </div>
     </div>
   );

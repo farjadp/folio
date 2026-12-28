@@ -43,4 +43,13 @@ For every final ADR record context, alternatives, chosen option, consequences, e
 
 ### Notes from the Stitch export (16 screens, received 2026-12-28)
 
-The export is not in this repository. Its screens use a navy rail, a two-page spread, a writable margin, Crimson Pro, Raleway and Caveat. The web app has only the colors so far. The export has no Persian interface, no phone screens and no empty or error states. Terracotta text on ivory measures 4.4:1, below the 4.5:1 needed for small text, so warnings use a darker tone.
+The export is not in this repository. Its screens use a navy rail, a two-page spread, a writable margin, Crimson Pro, Raleway and Caveat. The export has no Persian interface, no phone screens and no empty or error states. Terracotta text on ivory measures 4.4:1, below the 4.5:1 needed for small text, so warnings use a darker tone.
+
+How the web app follows it, and where it differs on purpose:
+
+- The interface is Persian, so the layout is mirrored: rail on the right, notes margin on the left.
+- EPUB opens as two pages when each page is at least 14 em wide; otherwise as one. PDF shows one page.
+- Review, global search, dictionary, journal, tags, collections and blank sheets are not built, so they have no button.
+- The margin shows typed notes. Handwriting in the margin waits for spike S03.
+- Persian book text uses Vazirmatn by default; Amiri is a choice. Titles without a cover image use Crimson Pro and Amiri.
+- The logo stays the Brand Kit logo, not the "F" of the export.

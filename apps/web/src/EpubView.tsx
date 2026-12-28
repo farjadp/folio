@@ -4,7 +4,12 @@ import { BookError, Epub } from "./epub";
 import type { Settings } from "./settings";
 import type { Hit, ViewProps } from "./view";
 
+/** Space between two hidden pages. Two visible pages have their own margins between them. */
 const GAP = 48;
+/** A page narrower than this many letters (em) is harder to read than one wide page. */
+const MIN_EM = 14;
+/** px. Same as .leaves[data-two] in app.css. */
+const MAX_SPREAD = 1160;
 
 type Target =
   | { kind: "offset"; start: number; end?: number; flash?: boolean }
@@ -77,6 +82,8 @@ export function EpubView({ ref, book, file, start, annotations, settings, onRead
   const [epub, setEpub] = useState<Epub>();
   const [chapter, setChapter] = useState<{ index: number; text: TextIndex; doc: HTMLElement }>();
   const loading = useRef(0);
+  const gap = useRef(GAP);
+  const [head, setHead] = useState("");
   const page = useRef(0);
   const pages = useRef(1);
   /** Text offset at the top of the page. Survives font, size and rotation changes. */
@@ -85,7 +92,7 @@ export function EpubView({ ref, book, file, start, annotations, settings, onRead
   const flash = useRef<Range>(undefined);
   const rtl = book.direction === "rtl";
 
-  const step = () => viewport.current!.clientWidth + GAP;
+  const step = () => viewport.current!.clientWidth + gap.current;
   const place = (index: number, at = "") => {
     const { href } = epub!.spine[index]!;
     let label = "";
@@ -137,9 +144,11 @@ export function EpubView({ ref, book, file, start, annotations, settings, onRead
     const last = c.index === epub!.spine.length - 1 && page.current === pages.current - 1;
     const progress = last ? 1 : (before + (epub!.spine[c.index]!.size * page.current) / pages.current) / total;
     const at = Math.min(anchor.current, c.text.text.length);
+    const label = place(c.index, String(at));
+    setHead(label);
     onPosition({
       progress,
-      label: place(c.index, String(at)),
+      label,
       locator: { v: 1, kind: "epub", editionId: book.edition.id, href: epub!.spine[c.index]!.href, ...makeTextAnchor(c.text.text, at, Math.min(at + 40, c.text.text.length)) },
     });
   };
@@ -147,9 +156,22 @@ export function EpubView({ ref, book, file, start, annotations, settings, onRead
   const layout = () => {
     const v = viewport.current!;
     const c = columns.current!;
-    c.style.setProperty("--page-w", `${v.clientWidth}px`);
+    const leaves = v.parentElement!;
+    const desk = getComputedStyle(leaves.parentElement!);
+    const room = leaves.parentElement!.clientWidth - parseFloat(desk.paddingLeft) - parseFloat(desk.paddingRight);
+    const pad = parseFloat(getComputedStyle(leaves).paddingLeft);
+    // Decided from the desk, not from the page itself, so the answer cannot flip back and forth.
+    const two = settings.pages === "auto" && (Math.min(room, MAX_SPREAD) - 4 * pad) / 2 >= MIN_EM * settings.fontSize;
+    leaves.toggleAttribute("data-two", two);
+    gap.current = two ? 2 * pad : GAP;
+    const width = v.clientWidth;
+    const column = two ? (width - gap.current) / 2 : width;
+    c.style.setProperty("--view-w", `${width}px`);
     c.style.setProperty("--page-h", `${v.clientHeight}px`);
-    pages.current = Math.max(1, Math.round((c.scrollWidth + GAP) / step()));
+    c.style.setProperty("--cols", two ? "2" : "1");
+    c.style.setProperty("--gap", `${gap.current}px`);
+    const all = Math.round((c.scrollWidth + gap.current) / (column + gap.current));
+    pages.current = Math.max(1, Math.ceil(all / (two ? 2 : 1)));
   };
 
   const paint = (c: NonNullable<typeof chapter>, list: Annotation[]) => {
@@ -236,6 +258,8 @@ export function EpubView({ ref, book, file, start, annotations, settings, onRead
     };
     columns.current!.style.visibility = "hidden";
     columns.current!.replaceChildren(body);
+    // Measuring starts the font downloads, so fonts.ready below really waits for them.
+    void columns.current!.offsetWidth;
     previous?.();
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, ...sheets];
     await Promise.race([
@@ -322,11 +346,19 @@ export function EpubView({ ref, book, file, start, annotations, settings, onRead
     const rect = rectAt(chapter.text, anchor.current);
     show(chapter, rect ? pageOfRect(rect) : page.current, true);
   });
-  useLayoutEffect(() => relayout(), [settings.fontSize, settings.lineHeight, settings.font, settings.margin]);
+  useLayoutEffect(() => relayout(), [settings.fontSize, settings.lineHeight, settings.font, settings.margin, settings.pages]);
   useEffect(() => {
     const o = new ResizeObserver(() => relayout());
     o.observe(viewport.current!);
-    return () => o.disconnect();
+    // The desk can grow while the page keeps its size; then one page may become two.
+    o.observe(viewport.current!.parentElement!.parentElement!);
+    // A font can arrive late (bold on page nine) and move the text.
+    const late = () => relayout();
+    document.fonts.addEventListener("loadingdone", late);
+    return () => {
+      o.disconnect();
+      document.fonts.removeEventListener("loadingdone", late);
+    };
   }, []);
   useEffect(() => {
     if (chapter) paint(chapter, annotations);
@@ -388,8 +420,11 @@ export function EpubView({ ref, book, file, start, annotations, settings, onRead
 
   return (
     <div className="epub-page" data-margin={settings.margin} onClick={click} onKeyDown={(e) => e.key === "Enter" && follow(e.target as HTMLElement)}>
-      <div className="epub-viewport" ref={viewport} dir={book.direction}>
-        <div className="epub-columns" ref={columns} dir={book.direction} data-testid="epub" />
+      <div className="leaves" dir={book.direction}>
+        <p className="running" aria-hidden="true"><bdi>{book.title}</bdi><bdi>{head}</bdi></p>
+        <div className="epub-viewport" ref={viewport} dir={book.direction}>
+          <div className="epub-columns" ref={columns} dir={book.direction} data-testid="epub" />
+        </div>
       </div>
     </div>
   );

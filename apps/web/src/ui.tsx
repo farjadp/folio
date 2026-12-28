@@ -9,6 +9,7 @@ const PATHS = {
   left: "M15 6l-6 6 6 6", right: "M9 6l6 6-6 6", star: "M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.700l5.600-.7z",
   gear: "M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M6 15v4", underline: "M7 4v7a5 5 0 0 0 10 0V4M5 20h14", copy: "M9 9h10v11H9zM5 15V4h10",
   lasso: "M12 4c5 0 8 2.200 8 5s-3 5-8 5-8-2.200-8-5 3-5 8-5ZM7 13.500c-2 1-2 4 0 4s2-3 0-4M7 17.500c0 2 1 3 3 3", expand: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", shrink: "M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5",
+  library: "M4 4h4v16H4zM8 4h4v16H8zM13 5l4-1 4 15-4 1z", reading: "M12 6c-2-1.500-5-2-9-2v14c4 0 7 .5 9 2 2-1.500 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14", grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   hand: "M5 5l5 14 2.500-6L19 10.500z",
 } as const;
 export type IconName = keyof typeof PATHS;
@@ -27,11 +28,11 @@ export function IconButton(p: { icon: IconName; label: string; onClick: () => vo
   );
 }
 
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => ref.current?.showModal(), []);
   return (
-    <dialog ref={ref} aria-label={title} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current?.close()}>
+    <dialog ref={ref} className={wide ? "wide" : undefined} aria-label={title} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current?.close()}>
       <div className="dialog-body">
         <header>
           <h2>{title}</h2>

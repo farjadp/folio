@@ -7,7 +7,7 @@ import { bookErrorText } from "./Library";
 import { newId, now } from "./library";
 import { byPlace, NoteBody } from "./Notes";
 import { ThemePicker } from "./Preferences";
-import { updateSettings, useSettings } from "./settings";
+import { currentSettings, updateSettings, useSettings } from "./settings";
 import { clearToasts, date, Dialog, fa, Icon, IconButton, percent, save, toast } from "./ui";
 import type { Hit, Position, Selected, ViewHandle, ViewProps } from "./view";
 
@@ -33,7 +33,7 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
   const [ink, setInk] = useState<InkStroke[]>([]);
   const [position, setPosition] = useState<Position>();
   const [selected, setSelected] = useState<Selected | null>(null);
-  const [panel, setPanel] = useState<Panel>();
+  const [panel, setPanel] = useState<Panel | undefined>(() => (innerWidth >= 1280 && currentSettings().marginOpen ? "notes" : undefined));
   const [editing, setEditing] = useState<string>();
   const [lost, setLost] = useState<string[]>([]);
   /** Full screen: the page alone. One tap shows or hides the tools. */
@@ -195,13 +195,18 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
     if (innerWidth < 900) setPanel(undefined);
   };
   const note = annotations.find((a) => a.id === editing);
-  const toggle = (p: Panel) => setPanel(panel === p ? undefined : p);
+  const toggle = (p: Panel) => {
+    const next = panel === p ? undefined : p;
+    setPanel(next);
+    // Remember only what the reader did with the notes margin itself.
+    if (p === "notes") updateSettings({ marginOpen: !!next });
+  };
 
   return (
     <div className={`reader${full ? " full" : ""}${full && !bars ? " bare" : ""}`}>
       <header className="reader-bar">
         <a className="icon-btn" href="#/" aria-label="برگشت به کتابخانه" title="برگشت به کتابخانه"><Icon name="back" /></a>
-        <h1 className="title"><bdi>{book.title}</bdi></h1>
+        <h1 className="title"><bdi>{book.title}</bdi>{book.author && <small className="muted"><bdi>{book.author}</bdi></small>}</h1>
         <IconButton icon="list" label="فهرست و نشانه‌ها" active={panel === "toc"} onClick={() => toggle("toc")} />
         <IconButton icon="search" label="جستجو در کتاب" active={panel === "search"} onClick={() => toggle("search")} />
         <IconButton icon="notes" label="یادداشت‌های این کتاب" active={panel === "notes"} onClick={() => toggle("notes")} />
@@ -218,8 +223,8 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
           <button type="button" className="turn" aria-label={rtl ? "صفحهٔ بعد" : "صفحهٔ قبل"} onClick={() => (rtl ? view.current?.next() : view.current?.prev())}><Icon name="left" /></button>
         </div>
         {panel && (
-          <aside className="panel" aria-label="پنل کتاب">
-            <IconButton icon="close" label="بستن پنل" onClick={() => setPanel(undefined)} />
+          <aside className={`panel ${panel}`} aria-label="پنل کتاب">
+            <IconButton icon="close" label="بستن پنل" onClick={() => toggle(panel)} />
             {panel === "toc" && (
               <>
                 <h2>فهرست</h2>
@@ -272,9 +277,14 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
                         <option value="narrow">باریک</option><option value="normal">معمولی</option><option value="wide">باز</option>
                       </select>
                     </label>
+                    <label>صفحه‌ها
+                      <select value={settings.pages} onChange={(e) => updateSettings({ pages: e.target.value as typeof settings.pages })}>
+                        <option value="auto">دو صفحه، اگر جا شود</option><option value="single">یک صفحه</option>
+                      </select>
+                    </label>
                     <label>قلم
                       <select value={settings.font} onChange={(e) => updateSettings({ font: e.target.value as typeof settings.font })}>
-                        <option value="book">قلم کتاب</option><option value="vazirmatn">وزیرمتن</option><option value="serif">سریف</option>
+                        <option value="book">قلم کتاب</option><option value="vazirmatn">وزیرمتن</option><option value="amiri">امیری</option><option value="serif">Crimson Pro</option>
                       </select>
                     </label>
                   </>
@@ -283,6 +293,11 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
               </>
             )}
           </aside>
+        )}
+        {!panel && !full && (
+          <button type="button" className="margin-tab" onClick={() => toggle("notes")}>
+            <Icon name="right" /><span>حاشیه{annotations.length > 0 && ` (${fa(annotations.length)})`}</span>
+          </button>
         )}
       </div>
       <footer className="reader-foot">

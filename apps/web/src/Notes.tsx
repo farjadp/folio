@@ -12,6 +12,8 @@ export function byPlace(a: Annotation, b: Annotation) {
   return a.createdAt.localeCompare(b.createdAt);
 }
 
+const KIND: Record<Annotation["type"], string> = { highlight: "هایلایت", underline: "زیرخط", note: "یادداشت" };
+
 export function NoteBody({ a }: { a: Annotation }) {
   return (
     <>
@@ -60,8 +62,9 @@ export function Notes() {
     );
   return (
     <section className="notes">
-      <h1>یادداشت‌ها</h1>
-      <div className="shelf-tools">
+      <header className="page-head">
+        <h1>یادداشت‌ها</h1>
+        <span className="muted" role="status">{fa(count)} مورد</span>
         <input type="search" aria-label="جستجو در یادداشت‌ها" placeholder="جستجو در نقل‌قول‌ها و نوشته‌های خودت" value={query} onChange={(e) => setQuery(e.target.value)} />
         <select aria-label="کتاب" value={bookId} onChange={(e) => setBookId(e.target.value)}>
           <option value="">همهٔ کتاب‌ها</option>
@@ -73,8 +76,7 @@ export function Notes() {
           <option value="review">برای مرور</option>
         </select>
         <button type="button" disabled={!count} onClick={() => download(new Blob([notesToJson(groups.map((g) => g.book), groups.flatMap((g) => g.notes))], { type: "application/json" }), "folio-notes.json")}>خروجی JSON</button>
-      </div>
-      <p className="muted" role="status">{fa(count)} مورد</p>
+      </header>
       {groups.map(({ book, notes: list }) => (
         <section key={book.id} className="note-group">
           <header>
@@ -83,10 +85,11 @@ export function Notes() {
           </header>
           <ul>
             {list.map((a) => (
-              <li key={a.id}>
+              <li key={a.id} className="card">
+                <p className="muted kind"><i className={`dot ${a.color}`} />{KIND[a.type]}{a.forReview && "، برای مرور"}<span>{date(a.createdAt)}</span></p>
                 <NoteBody a={a} />
                 <footer>
-                  <span className="muted"><bdi>{a.place}</bdi>، {date(a.createdAt)}{a.forReview && "، برای مرور"}</span>
+                  <span className="muted"><bdi>{a.place}</bdi></span>
                   <button type="button" onClick={() => openNote(book.id, a)}>برو به متن</button>
                 </footer>
               </li>
