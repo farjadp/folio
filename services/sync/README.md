@@ -2,7 +2,7 @@
 
 Folio works fully without a server. If you read on more than one device, this small server keeps them the same. It runs in **your own** Cloudflare account. Nobody else uses it, and it cannot read your books or notes: they are sealed on your device first.
 
-**It has not been deployed by anyone yet.** Everything below was tested on one computer with Cloudflare's local tools. The steps marked ☁️ are written from Cloudflare's documentation.
+**This is new.** Way B below was tried once on Cloudflare, without R2. The button (way A) and book files were tested only with Cloudflare's local tools; those steps are written from its documentation.
 
 ## What you need
 

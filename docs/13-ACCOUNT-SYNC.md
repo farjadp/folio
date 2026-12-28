@@ -1,6 +1,6 @@
 # Your own sync server
 
-Version 0.2 | 2026-12-28 | Server and client built and tested on one computer. Nothing is deployed, and no app uses it yet.
+Version 0.2 | 2026-12-28 | Server and client built and tested on one computer, and once on Cloudflare without R2. No app uses it yet.
 
 Every Folio app works fully without a server and without a connection. Someone who reads on several devices can run one small server of their own, free, in their own Cloudflare account. There is no shared Folio service, no account with us, no email and no password. Nothing leaves a device until the reader connects it. AI keys, app settings and reading statistics never sync.
 
@@ -103,7 +103,7 @@ D1 has no stored functions, so a push is one `batch()`, which D1 runs as one tra
 | `DELETE everything` | Records, files and devices |
 | `GET/PUT/POST arrivals/<name>`, `DELETE devices/me` | All that an extension may call |
 
-Any website may call the server (CORS `*`), because no cookie exists and a request without a token gets nothing. Wrong codes and tokens are limited to about 10 a minute per address, each device to 1,200 requests a minute. Cloudflare's documentation does not say whether this limiter works on the free plan; without it the code still has 125 bits.
+Any website may call the server (CORS `*`), because no cookie exists and a request without a token gets nothing. Wrong codes and tokens are limited to about 10 a minute per address, each device to 1,200 requests a minute. Cloudflare's documentation does not say whether this limiter works on the free plan; it did in our test (section 9). Without it the code still has 125 bits.
 
 ## 5. Free limits
 
@@ -192,7 +192,7 @@ One Swift implementation serves both. Port `sync.ts`, `seal.ts` and `connect.ts`
 
 ## 9. Evidence
 
-All on one Mac on 2026-12-28, without a Cloudflare account.
+All on one Mac on 2026-12-28. The table needs no Cloudflare account.
 
 | What | Command | Result |
 |---|---|---|
@@ -205,11 +205,27 @@ All on one Mac on 2026-12-28, without a Cloudflare account.
 - Among the client's tests: a claim by a stranger, wrong and old codes, a removed device, lost answers, a cut upload, a full server, a server without R2, and an extension token tried on 20 other requests.
 - The fixtures of version 0.1 were run in Swift by a throwaway program. **The new cases (sheets, connection) have not been run in Swift.**
 
+**On Cloudflare, 2026-12-28.** Deployed with Wrangler to the owner's account, without R2, and tried with made-up data from Ontario; the database was in eastern North America. The test script is not in the repository.
+
+| What | Result |
+|---|---|
+| Deploy | Wrangler made the database by itself, from its name alone |
+| A stranger with the address, before the claim and after erasing | Refused |
+| Two devices, one note edited on both | Same library on both, both texts kept |
+| 2,000 strokes of 40 points | Up in 7.0 s, down in 3.6 s |
+| One request | Median 0.1 s to look, 0.2 s for a page, 0.6 s for a push |
+| Without R2 | Notes, margins and strokes sync; the client reports `noFiles` |
+| Removed device | Refused on its next request |
+| Wrong codes | Refused as `busy` after about 8 in a row, so the limiter works on this account. It is approximate |
+| Delete everything | Done in 0.2 s |
+
+Afterwards the test data and the `OWNER` value were removed. The empty server is still there and accepts no code.
+
 New packages, development only, pinned: `wrangler` 4.177.0 and `@cloudflare/workers-types` 5.20261217.1 (MIT or Apache-2.0), `miniflare` 5.20261217.1 (MIT). They bring `sharp`, whose image library is LGPL-3.0; it is not part of the server or of any app. Usage statistics are switched off in the configuration and the tests.
 
 ## 10. Known limits
 
-- Never deployed. The deploy button works only once this folder is on the public `main` branch. Speed, the deploy button, the rate limiter and Cloudflare's real limits are untested.
+- On Cloudflare itself, book files (R2), the extension's arrivals, the deploy button and the real limits are untested. Computing time per request there has not been read yet. The deploy button works only once this folder is on the public `main` branch.
 - No screens, no Swift, no extension.
 - Only Chromium was tested for the web database.
 - A file is held in memory while it is checked, so a book of several hundred megabytes may fail on a phone.
@@ -223,7 +239,7 @@ New packages, development only, pinned: `wrangler` 4.177.0 and `@cloudflare/work
 | # | Decision | Recommendation |
 |---|---|---|
 | 1 | CSP of the public web reader (section 8, step 9) | Keep it closed. Sync on the web for people who build the reader themselves with their server's address; the iPad app has no such limit |
-| 2 | First real deployment, with the owner's own account | Yes, before any app gets a screen for it. R2 may ask for a card |
+| 2 | Turn on R2 in the owner's account and test book files there | Yes, before any app gets a screen for it. R2 may ask for a card |
 | 3 | Compress records before sealing | Yes, before the first real library, because the format is easier to change now |
 
 ## 12. Words for the website

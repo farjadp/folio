@@ -32,7 +32,7 @@ Start with the feasibility spikes, not the entire backlog. Read [AGENTS.md](AGEN
 | `apps/web` | Offline web reader for PDF and EPUB | Built, tested in Chromium only |
 | `packages/core/fixtures` | JSON cases that the Swift code must pass too | Ready |
 | `packages/sync` | Sync client for web and extension: connection, queue, merge, files, adding a book | Built, tested on one computer. No app uses it yet |
-| `services/sync` | Optional sync server for one owner, in their own free Cloudflare account ([guide](services/sync/README.md)) | Built, tested locally. Never deployed |
+| `services/sync` | Optional sync server for one owner, in their own free Cloudflare account ([guide](services/sync/README.md)) | Built, tested locally and once on Cloudflare, without book files |
 | `apple/` | iPad app for PDF: reading, notes, handwriting, statistics, optional AI. iPhone and macOS come later | Built. Tested on an iPad simulator only |
 | Browser extension | One click adds the open PDF or EPUB to the library ([contract](docs/13-ACCOUNT-SYNC.md#6-browser-extension)) | Contract and client part built. Extension not started |
 
