@@ -116,7 +116,7 @@ What failed or needs care:
 **The reader, tested 2026-12-28** (iPad Pro 11-inch simulator, iPadOS 27.2, same busy Mac; generated books only):
 
 - 18 of 18 UI tests pass: the 10 that existed for PDF and settings, and 8 new ones in `EpubReadingTests`. 64 of 64 Swift tests and 34 of 34 core tests pass. A Release build for a device compiles without signing.
-- The paper turn on page pictures: median 16.7 ms a frame, longest 16.9 ms. A turn makes one sound; a page that falls back makes none.
+- The paper turn on page pictures: median 16.7 ms a frame in both runs, longest 16.9 ms in one and 32.8 ms (one late frame) in the other. A turn makes one sound; a page that falls back makes none.
 - A highlight from the web reader stands on the same words. A note with lost words stays, is marked and can be placed again.
 - Not tested: a real iPad, iPadOS 17 to 26, published books, VoiceOver inside the pages, and the picker with a real EPUB (tests use the import hook).
 - Known limits: a table much wider than the page is made smaller and then cut at the paper's edge. The first page waits for the web process, up to several seconds on the busy Mac. Text of EPUB books cannot be sent to the optional AI.
