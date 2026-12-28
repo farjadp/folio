@@ -216,6 +216,28 @@ final class EpubTests: XCTestCase {
         }
     }
 
+    /// The bars come and go and the device turns: the paper gets another size, and the pages are cut at once.
+    @MainActor func testPlacesSurviveANewSize() async throws {
+        let page = EpubPage(book: try EpubBook(url: WebReading.file("english")), isRTL: false), look = EpubLook()
+        let tall = CGSize(width: 390, height: 760), low = CGSize(width: 390, height: 480)
+        func cut(_ size: CGSize) async throws -> (Int, EpubPage.Place) {
+            page.view.frame.size = size
+            try await page.restyle(look)
+            let to = try await page.opening(at: 2000)
+            return (page.openings, try await page.show(opening: to))
+        }
+        page.view.frame.size = low
+        try await page.load(0, look: look, title: "")
+        let count = page.openings, first = try await page.show(opening: page.opening(at: 2000))
+        for _ in 0 ..< 5 {
+            let long = try await cut(tall)
+            XCTAssertLessThan(long.0, count)
+            let back = try await cut(low)
+            XCTAssertEqual(back.0, count)
+            XCTAssertEqual(back.1, first)
+        }
+    }
+
     @MainActor func testPlacesSurviveNewSettings() async throws {
         for name in ["english", "persian", "rich"] {
             let book = try EpubBook(url: WebReading.file(name)), rtl = book.readingDirection == .rtl

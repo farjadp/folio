@@ -211,6 +211,7 @@ public final class EpubPage: NSObject, WKNavigationDelegate, WKURLSchemeHandler 
         let source = book.text(href) ?? ""
         let wanted = try await call("return folio.prepare(source, href, lang)", ["source": source, "href": href, "lang": book.language]) as? [String] ?? []
         let sheets = wanted.map { $0.isEmpty ? "" : book.text($0) ?? "" }
+        try await sized()
         let made = try await call("return await folio.mount(sheets, look, title, rtl, ids)", ["sheets": sheets, "look": look.values(rtl: isRTL), "title": title, "rtl": isRTL, "ids": ids]) as? [String: Any]
         guard let made, let pages = made["pages"] as? Int else { throw Failed() }
         openings = pages
@@ -226,7 +227,19 @@ public final class EpubPage: NSObject, WKNavigationDelegate, WKURLSchemeHandler 
         return try await call("return folio.text(source, href, lang)", ["source": source, "href": href, "lang": book.language]) as? String ?? ""
     }
 
-    public func restyle(_ look: EpubLook) async throws { openings = try await call("return await folio.style(look)", ["look": look.values(rtl: isRTL)]) as? Int ?? 1 }
+    public func restyle(_ look: EpubLook) async throws {
+        try await sized()
+        openings = try await call("return await folio.style(look)", ["look": look.values(rtl: isRTL)]) as? Int ?? 1
+    }
+
+    /// The web process hears of a new size later than the view. Pages cut before that belong to the old paper, and the reader would lose the place.
+    private func sized() async throws {
+        for _ in 0 ..< 100 {
+            guard let now = try await call("return [innerWidth, innerHeight]") as? [Double], now.count == 2 else { return }
+            if abs(now[0] - view.bounds.width) < 1.5, abs(now[1] - view.bounds.height) < 1.5 { return }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+    }
 
     /// Names for the running head, each from its offset on.
     public func setLabels(_ labels: [(at: Int, label: String)]) async throws { try await call("folio.labels(list)", ["list": labels.map { ["at": $0.at, "label": $0.label] as [String: Any] }]) }

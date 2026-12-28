@@ -70,7 +70,11 @@ final class MarginTests: FolioTestCase {
         keep("m1-written")
         // On an 11-inch iPad the keyboard lies over the arrows.
         let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
-        if hide.exists { hide.tap() }
+        if hide.exists {
+            rest()
+            hide.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            rest()
+        }
 
         app.buttons["Next page"].tap()
         expect(app.staticTexts["page"], "Page 4 of 4")

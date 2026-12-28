@@ -114,7 +114,7 @@ final class AppModel {
         }
         if let path = ProcessInfo.processInfo.environment["FOLIO_TEST_LATER"] {
             Task {
-                try? await Task.sleep(for: .seconds(6))
+                try? await Task.sleep(for: .seconds(12))
                 importFiles([URL(filePath: path)])
             }
         }

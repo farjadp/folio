@@ -310,7 +310,9 @@ final class EpubReadingTests: FolioTestCase {
         XCTAssertEqual(app.staticTexts["footnote"].label, "The first note lives in another file.")
         keep("e21-footnote")
         app.buttons["Close"].firstMatch.tap()
-        touch(app, app.links["web page"].firstMatch)
+        // On a narrow page the link goes over two lines. Its last letters are then at the left, and its middle is another link.
+        let web = app.links["web page"].firstMatch.frame
+        touch(app, app.links["web page"].firstMatch, off: web.height > 40 ? CGVector(dx: 12 - web.width / 2, dy: web.height / 4) : .zero)
         XCTAssertTrue(app.alerts.buttons["Stay in the book"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.alerts.staticTexts["https://example.com/ledger"].exists)
         app.alerts.buttons["Stay in the book"].tap()

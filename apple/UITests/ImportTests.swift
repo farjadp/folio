@@ -56,7 +56,7 @@ final class ImportTests: FolioTestCase {
         alert.buttons["OK"].tap()
         XCTAssertFalse(app.buttons["add"].isEnabled)
         XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(alert.waitForExistence(timeout: 15), "a book sent now does not vanish without a word")
+        XCTAssertTrue(alert.waitForExistence(timeout: 25), "a book sent now does not vanish without a word")
     }
 
     func testAFailedPickerSaysSo() throws {
@@ -112,7 +112,12 @@ final class ImportTests: FolioTestCase {
         let several = app.buttons["Add several files"]
         XCTAssertTrue(several.waitForExistence(timeout: 5))
         several.tap()
-        XCTAssertTrue(open.waitForExistence(timeout: 15))
-        app.buttons["Cancel"].firstMatch.tap()
+        // The phone shows "Open" in the place of "Cancel", and only once a file is marked. The simulator has no files to mark.
+        if isPhone {
+            XCTAssertTrue(cancel.waitForExistence(timeout: 15))
+        } else {
+            XCTAssertTrue(open.waitForExistence(timeout: 15))
+        }
+        cancel.tap()
     }
 }
