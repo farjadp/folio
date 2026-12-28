@@ -23,7 +23,7 @@ jobs:
           set -o pipefail
           xcodebuild -version
           id=$(xcrun simctl list devices available | grep -m1 "iPad Pro 13-inch" | grep -oE "[0-9A-F-]{36}")
-          xcodebuild test -project apple/Folio.xcodeproj -scheme Folio -destination "id=$id" -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO | grep -E "error:|warning:|Test Case|\*\*|failed|XCTAssert" 
+          xcodebuild test -project apple/Folio.xcodeproj -scheme Folio -destination "id=$id" -resultBundlePath result.xcresult | grep -E "error:|warning:|Test Case|\*\*|failed|XCTAssert" 
       - name: Collect screenshots
         if: always()
         run: xcrun xcresulttool export attachments --path result.xcresult --output-path shots

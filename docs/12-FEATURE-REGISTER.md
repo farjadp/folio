@@ -35,5 +35,8 @@ Source: Notion Folio v1.0 (private Notion page). Consolidated engineering invent
 | R29 Performance | fast PDF/EPUB, preload/lazy/cache, low-lag Pencil, smooth turns, memory/battery, large PDFs, search, audio coexistence, durability, automated/recovery/FA-EN tests | background indexing, incremental library, scan/conflict tests | — | — |
 | R30 Labs | — | — | parallel translations, original/translation spreads, multi-book notebook, reading paths | timelines, characters/maps, philosopher comparison, historical context, next book, knowledge gaps, courses/exams, simulated author dialogue, Vision Pro/E-Ink/plugins/automation |
 
+## Built on the iPad, PDF only, simulator only, 2026-12-28
+Parts of these modules exist; none is complete. R01, R03 (contents, slider, search, bookmarks), R04 (pen, marker, eraser, undo), R06, R07 (four themes), R08 (interface font and size), R09 (rain, noise), R10 (page sound), R11 (focus), R12 (status, favorites, sort, details), R14, R20 (Markdown, JSON), R21 (explain, translate, summarize, ask), R24, R26 (manual backup), R27 (keys in Keychain, consent). Evidence: ADR27 to ADR33 in 11.
+
 ## Traceability
 R01–R06: 04 and 05; R07–R11: 05 and 06; R12–R14: 03–05; R15–R24: 03 and 07; R25–R29: 02, 08, 09; R30: deferred. Backlog in 10 covers initial gates and selected later work; remaining features require individual acceptance criteria before scheduling. This register is not a commitment to implement all P1–P3 features.
