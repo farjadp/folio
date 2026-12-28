@@ -20,13 +20,30 @@ final class TourTests: FolioTestCase {
         app.buttons.matching(identifier: "book").firstMatch.tap()
         sleep(2)
         keep("\(mark)-reader")
-        for (name, en, persian) in [("contents", "Contents", "فهرست"), ("search", "Search in the book", "جستجو در کتاب"), ("pen", "Pen", "قلم")] {
-            let b = app.buttons[t(en, persian)].firstMatch
-            if b.exists, b.isHittable { b.tap(); sleep(1) }
+        for (name, en, persian) in [("contents", "Contents", "فهرست"), ("search", "Search in the book", "جستجو در کتاب"), ("notes", "Notes", "یادداشت‌ها")] {
+            app.buttons[t(en, persian)].firstMatch.tap()
+            sleep(1)
             keep("\(mark)-reader-\(name)")
+            let close = app.buttons[t("Close", "بستن")]
+            if close.exists { close.tap() } else { app.buttons[t(en, persian)].firstMatch.tap() }
+            sleep(1)
         }
+        app.buttons[t("Pen", "قلم")].firstMatch.tap()
+        let finger = app.alerts.buttons[t("Draw with a finger", "نوشتن با انگشت")]
+        if finger.waitForExistence(timeout: 2) {
+            keep("\(mark)-reader-pen-question")
+            finger.tap()
+            sleep(1)
+        }
+        keep("\(mark)-reader-pen")
+        app.buttons[t("Done", "تمام")].firstMatch.tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).press(forDuration: 1)
+        sleep(1)
+        keep("\(mark)-reader-selection")
     }
+
     func testPortraitEn() throws { try tour("en", .portrait, "p-en") }
     func testLandscapeEn() throws { try tour("en", .landscapeLeft, "l-en") }
     func testPortraitFa() throws { try tour("fa", .portrait, "p-fa") }
+    func testLandscapeFa() throws { try tour("fa", .landscapeLeft, "l-fa") }
 }
