@@ -152,6 +152,8 @@ Nothing below is built. This branch does not touch `apps/` or `apple/`.
 
 The website and the reader must share one address, or each has its own library: browser storage belongs to an address.
 
+The account pages of the website (`AccountService` in the website branch) map to this client: `sendCode` and `enter` to `session.requestCode` and `enterCode`, `leave` to `signOut`, `clearStorage` to `deleteCloudCopy`, `deleteAccount` to `deleteAccount`, and `storage` to `records` and `bytes` of `sync_open`. The size of files and the list of devices have no function yet.
+
 ### iPad and iPhone (`apple/FolioKit`)
 
 One Swift implementation serves both. Port `sync.ts` and `seal.ts` (CryptoKit has every part) and pass both fixture files first; then port `engine.ts`, about 420 lines.
@@ -187,11 +189,27 @@ Two more App Store points change with sync:
 - The privacy label must list the email address and user id. Content that we cannot read may not count as collected. The owner should confirm this against Apple's definition.
 
 ## 8. Evidence
-EVIDENCE
+
+All on one Mac on 2026-12-28. Nothing ran against a cloud service.
+
+| What | Command | Result |
+|---|---|---|
+| Contract, merge, encryption | `npm test -w @folio/core` | 82 passed, among them 2,000 random histories of one note |
+| Client: two and three devices, repeated and reordered events, deletes, lost answers, sign-out, interrupted and damaged files | `npm test -w @folio/sync` | 52 passed |
+| Real migration in an in-process Postgres | `npm test -w @folio/sync-server` | 17 passed |
+| The web reader's own database in Chromium, with a reload | `npm run test:browser -w @folio/sync` | 4 passed |
+| Real client against Postgres, Auth, Storage and the API of Supabase on this computer | `npm run test:local -w @folio/sync-server` | 2 passed |
+
+- The local test signs in with a code from a caught email, cuts an upload in the middle, lets two devices push at the same moment, has a second person try 15 ways to reach the first one's data, and deletes the account. The two finished runs left no record and no file on the server.
+- One run of 12,000 further random histories with three devices and failing connections: all devices ended equal and no unread words were lost. In about 1 of 5,000, a deleted note came back.
+- Both fixture files were also run in Swift by throwaway programs: 53 of 53 comparisons and merges in both directions, 5 of 5 encryption values. They are not part of the iPad app or its tests.
+- `test:browser` needs Playwright's Chromium, or `FOLIO_CHROMIUM` with the path of another one.
 
 ## 9. Known limits
 
-- The Swift side is not built. Only the encryption vectors were checked in Swift; the merge cases were not.
+- The Swift side is not built.
+- No screen exists for the recovery code: show and confirm it, type it on a new device, replace it.
+- No list of devices and no way to disconnect one. The website plans such a screen. It needs a device name, which the server must not read, so it should be one more sealed record type, plus "sign out everywhere else" from Supabase Auth.
 - Sign in with Apple has never run. It needs real Apple keys.
 - Only Chromium was tested. Safari and Firefox were not.
 - A download is held in memory twice, so a book of several hundred megabytes may fail on a phone.
