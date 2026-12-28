@@ -30,7 +30,7 @@ Start with the feasibility spikes, not the entire backlog. Read [AGENTS.md](AGEN
 |---|---|---|
 | `packages/core` | Shared data contract: locators, search normalization, backup and export formats | Built, unit tested |
 | `apps/web` | Offline web reader for PDF and EPUB | Built, tested in Chromium only |
-| `apps/site` | Website in Persian and English, with the web reader under `/read/`. Account screens are interface only | Built, tested in Chromium only. Not deployed |
+| `apps/site` | Website in Persian and English, with the web reader under `/read/`. Screens for connecting your own sync server are interface only | Built, tested in Chromium only. Not deployed |
 | `packages/core/fixtures` | JSON cases that the Swift code must pass too | Ready |
 | `apple/` | iPad app for PDF: reading, notes, handwriting, statistics, optional AI. iPhone and macOS come later | Built. Tested on an iPad simulator only |
 | Browser extension | Purpose not defined yet (card D04) | Not started |
@@ -70,7 +70,7 @@ The build with UI tests runs on GitHub for every change under `apple/` (`.github
 npm ci
 npm start          # build, then open http://localhost:4173
 npm run dev        # reader, http://localhost:5173
-npm run site       # website, http://localhost:5180, with a fake account service
+npm run site       # website, http://localhost:5180, with a fake sync service
 npm run typecheck
 npm test
 npm run build      # reader, then the website with the reader inside: apps/site/dist

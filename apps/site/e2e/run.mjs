@@ -1,4 +1,4 @@
-// Real-browser checks of the built site, and of the account screens on the development server. Needs `npm run build` first.
+// Real-browser checks of the built site, and of the sync screens on the development server. Needs `npm run build` first.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -73,10 +73,10 @@ const faint = (page) => page.evaluate(() => {
 const tests = [];
 const test = (name, run) => tests.push([name, run]);
 
-test("The build holds no fake account service and no form for real data", async () => {
+test("The build holds no fake sync service and no form for real data", async () => {
   for (const f of own.filter((f) => /\.(html|js|css)$/.test(f))) {
     const text = readFileSync(f, "utf8");
-    assert.ok(!/FOLIO_FAKE_ACCOUNT_SERVICE|example\.com$|fakeAccountService/.test(text), `fake in ${f}`);
+    assert.ok(!/FOLIO_FAKE_SYNC_SERVICE|folio\.example|fakeSyncService/.test(text), `fake in ${f}`);
   }
   for (const f of html) assert.ok(!/<(input|form|textarea)\b/.test(readFileSync(f, "utf8")), `form in ${f}`);
 });
@@ -225,55 +225,68 @@ test("The reader opens on the development server too", async () => {
   assert.deepEqual(page.problems, []);
 });
 
-test("In the build, account pages say that accounts are not open", async () => {
-  for (const screen of ["sign-up", "sign-in", "devices", "storage", "export", "delete"]) {
-    const page = await open(`/en/account/${screen}/`);
+test("In the build, the server pages say that sync is coming", async () => {
+  for (const screen of ["connect", "devices", "storage", "export", "erase"]) {
+    const page = await open(`/en/sync/${screen}/`);
     await page.waitForTimeout(100);
-    assert.equal(await page.locator("h1").innerText(), "Accounts are not open yet");
+    assert.equal(await page.locator("h1").innerText(), "Sync is coming");
     assert.equal(await page.locator("input, form").count(), 0);
     assert.deepEqual(page.problems, []);
   }
 });
 
-for (const lang of ["fa", "en"]) test(`Account screens with the fake service (${lang})`, async () => {
-  const page = await open(`/${lang}/account/devices/`, {}, DEV);
-  const { SCREEN_WORDS } = await vite.ssrLoadModule("/src/account/words.ts");
+test("The commands to run Folio read from left to right and can be copied whole", async () => {
+  for (const lang of ["fa", "en"]) {
+    const page = await open(`/${lang}/run/`, { viewport: { width: 390, height: 844 } });
+    const code = page.locator("pre").first();
+    assert.equal(await code.evaluate((e) => getComputedStyle(e).direction), "ltr");
+    assert.equal(await code.evaluate((e) => e.textContent), "git clone https://github.com/farjadp/folio.git\ncd folio\nnpm ci\nnpm start");
+    const ends = await page.locator("article section").evaluateAll((all) => all.map((s) => Math.round(s.firstElementChild.getBoundingClientRect().width)));
+    assert.equal(new Set(ends).size, 1, `a command makes its column wider: ${ends}`);
+  }
+});
+
+for (const lang of ["fa", "en"]) test(`Server screens with the fake service (${lang})`, async () => {
+  const page = await open(`/${lang}/sync/devices/`, {}, DEV);
+  const { SCREEN_WORDS } = await vite.ssrLoadModule("/src/sync/words.ts");
   const w = SCREEN_WORDS[lang];
   await page.getByTestId("fake").waitFor();
-  await page.getByRole("link", { name: w.goSignIn }).click();
-  const email = page.getByLabel(w.email);
-  await email.fill("someone@real-provider.org");
-  await page.keyboard.press("Enter");
-  await page.getByRole("alert").filter({ hasText: w.problems.address }).waitFor(); // A real address is refused.
-  await email.fill("reader@example.com");
-  await page.keyboard.press("Enter");
+  await page.getByRole("link", { name: w.goConnect }).click();
   const code = page.getByLabel(w.code);
-  await code.fill("123456");
+  await code.fill("https://a-real-server.org");
   await page.keyboard.press("Enter");
-  await page.getByRole("alert").filter({ hasText: w.problems.code }).waitFor();
-  await code.fill(lang === "fa" ? "۰۰۰۰۰۰" : "000000");
+  await page.getByRole("alert").filter({ hasText: w.problems.code }).waitFor(); // Anything real is refused.
+  assert.deepEqual(await faint(page), []);
+  await code.fill("folio-test-code");
   await page.keyboard.press("Enter");
   await page.waitForURL("**/devices/");
-  await page.locator("li").nth(1).getByRole("button", { name: w.remove }).click();
+  await page.locator("main li").nth(1).getByRole("button", { name: w.remove }).click();
   assert.equal(await page.evaluate(() => document.activeElement.textContent), w.keep, "focus is not on the safe answer");
-  await page.locator("li").nth(1).getByRole("button", { name: w.remove }).click();
+  await page.locator("main li").nth(1).getByRole("button", { name: w.remove }).click();
   await page.getByText(w.removed).waitFor();
   assert.equal(await page.locator("main li").count(), 2);
   await page.getByRole("link", { name: w.screens.storage.title }).click();
-  await button(page, w.clear).click();
-  await button(page, w.clear).click();
-  await page.getByText(w.cleared).waitFor();
+  await page.locator("progress").waitFor();
   await page.getByRole("link", { name: w.screens.export.title }).click();
   const [file] = await Promise.all([page.waitForEvent("download"), button(page, w.download).click()]);
   assert.equal(JSON.parse(readFileSync(await file.path(), "utf8")).fake, true);
-  await page.getByRole("link", { name: w.screens.delete.title }).click();
-  await page.getByLabel(w.typeEmail).fill("other@example.com");
-  await button(page, w.deleteForever).click();
-  await page.getByRole("alert").filter({ hasText: w.emailDiffers }).waitFor();
+  // Disconnecting asks first, and connecting again with the address finds the same server.
+  await button(page, w.disconnect).click();
+  await button(page, w.disconnect).click();
+  await page.waitForURL("**/connect/");
+  await code.fill("https://folio.example/");
+  await page.keyboard.press("Enter");
+  await page.waitForURL("**/devices/");
+  await page.locator("main li").nth(1).waitFor();
+  assert.equal(await page.locator("main li").count(), 2);
+  await page.getByRole("link", { name: w.screens.erase.title }).click();
+  await page.getByLabel(w.typeAddress).fill("other.example");
+  await button(page, w.eraseForever).click();
+  await page.getByRole("alert").filter({ hasText: w.addressDiffers }).waitFor();
   assert.deepEqual(await faint(page), []);
-  await page.getByLabel(w.typeEmail).fill("reader@example.com");
-  await button(page, w.deleteForever).click();
-  await page.getByText(w.deletedText).waitFor();
+  await page.getByLabel(w.typeAddress).fill("folio.example");
+  await button(page, w.eraseForever).click();
+  await page.getByText(w.erasedText).waitFor();
   assert.equal(await page.evaluate(() => sessionStorage.length), 0);
   assert.deepEqual(page.problems, []);
 });

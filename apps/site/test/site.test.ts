@@ -1,10 +1,10 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { SCREEN_WORDS } from "../src/account/words";
 import { eased, turn } from "../src/client/turn";
 import { CONTENT, type Chapter, type Leaf } from "../src/content";
-import { pathOf, ROUTES } from "../src/routes";
+import { CHAPTERS, pathOf, ROUTES } from "../src/routes";
+import { SCREEN_WORDS } from "../src/sync/words";
 
 const shape = (v: unknown): unknown => (Array.isArray(v) ? v.length : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shape(x)])) : typeof v);
 
@@ -27,9 +27,9 @@ describe("the turning page", () => {
 
 describe("content", () => {
   it("says the same things in both languages", () => {
-    for (const id of ["ipad", "web", "privacy", "support"] as const) {
+    for (const id of CHAPTERS) {
       const [fa, en] = [CONTENT.fa.chapters[id], CONTENT.en.chapters[id]] as [Chapter, Chapter];
-      expect(fa.sections.map((s) => [s.text.length, s.list?.length ?? 0, !!s.note]), id).toEqual(en.sections.map((s) => [s.text.length, s.list?.length ?? 0, !!s.note]));
+      expect(fa.sections.map((s) => [s.text.length, s.list?.length ?? 0, s.code, s.after?.length ?? 0, !!s.note]), id).toEqual(en.sections.map((s) => [s.text.length, s.list?.length ?? 0, s.code, s.after?.length ?? 0, !!s.note]));
     }
     expect(CONTENT.fa.home.leaves.map((l: Leaf) => [l.text.length, l.states?.length ?? 0, !!l.shot])).toEqual(CONTENT.en.home.leaves.map((l) => [l.text.length, l.states?.length ?? 0, !!l.shot]));
     expect(shape(SCREEN_WORDS.fa)).toEqual(shape(SCREEN_WORDS.en));

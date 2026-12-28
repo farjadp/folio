@@ -1,20 +1,20 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { AccountPage } from "./account/AccountPage";
-import { SCREEN_WORDS } from "./account/words";
 import { CONTENT, LANGS } from "./content";
 import { Chapter } from "./pages/Chapter";
 import { Cover, Lost } from "./pages/Cover";
 import { Home } from "./pages/Home";
 import { Footer, Header } from "./pages/parts";
 import { pathOf, type Route } from "./routes";
+import { SyncPage } from "./sync/SyncPage";
+import { SCREEN_WORDS } from "./sync/words";
 
 export { pathOf, ROUTES } from "./routes";
 
 export interface Assets {
   css: string[];
   site: string;
-  account: string;
+  sync: string;
   csp?: string;
   /** Public address of the site, for canonical and language links. Without it they are left out. */
   origin?: string;
@@ -28,7 +28,7 @@ function parts(route: Route, a: Assets): { title: string; description: string; b
     case "lost": return { title: "404, Folio", description: CONTENT.en.lost.title, body: <Lost /> };
     case "home": return { ...CONTENT[route.lang].home, body: <Home lang={route.lang} /> };
     case "chapter": { const c = CONTENT[route.lang].chapters[route.id]; return { title: c.title, description: c.description, body: <Chapter lang={route.lang} id={route.id} contact={a.contact} /> }; }
-    case "account": { const w = SCREEN_WORDS[route.lang].screens[route.screen]; return { title: `${w.title}${route.lang === "fa" ? "،" : ","} Folio`, description: w.lead, body: <AccountPage lang={route.lang} screen={route.screen} /> }; }
+    case "sync": { const w = SCREEN_WORDS[route.lang].screens[route.screen]; return { title: `${w.title}${route.lang === "fa" ? "،" : ","} Folio`, description: w.lead, body: <SyncPage lang={route.lang} screen={route.screen} /> }; }
   }
 }
 
@@ -55,7 +55,7 @@ export function render(route: Route, a: Assets): string {
         <script src="/first.js" />
         {a.css.map((c) => <link key={c} rel="stylesheet" href={c} />)}
         <script type="module" src={a.site} />
-        {route.kind === "account" && <script type="module" src={a.account} />}
+        {route.kind === "sync" && <script type="module" src={a.sync} />}
       </head>
       <body>
         {"lang" in route && <Header route={route} />}

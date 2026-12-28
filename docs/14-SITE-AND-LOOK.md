@@ -41,13 +41,13 @@ Found on the iPad, not changed here: with colored pages at night, blue and navy 
 | Page | Address after the language |
 |---|---|
 | Home, a book of ten pages | `/` |
-| iPad app, web reader, privacy, support | `/ipad/`, `/web/`, `/privacy/`, `/support/` |
-| Account: create, sign in, devices, storage, export, delete | `/account/sign-up/`, `sign-in/`, `devices/`, `storage/`, `export/`, `delete/` |
+| iPad app, web reader, run it yourself, privacy, support | `/ipad/`, `/web/`, `/run/`, `/privacy/`, `/support/` |
+| Your own server: connect, devices, storage, export, erase | `/sync/connect/`, `devices/`, `storage/`, `export/`, `erase/` |
 | Web reader | `/read/`, without a language |
 
 **The book.** The HTML is ten loose sheets, one below the other. This is what a phone, a browser without JavaScript, a low window, reduced motion and very large letters get. In a wide window the sheets become five open spreads, and scrolling turns the page. Arrow keys, two buttons and Tab work too. The turn is flat paper moved with CSS transforms (`src/client/turn.ts`), not the Metal curl of the iPad.
 
-**Texts** are in `src/content.ts` and `src/account/words.ts`, both languages side by side. A test compares their structure. When a feature ships, the last page of the book, the limits lists and the privacy page change with it.
+**Texts** are in `src/content.ts` and `src/sync/words.ts`, both languages side by side. A test compares their structure. When a feature ships, the last page of the book, the limits lists and the privacy page change with it.
 
 **Screenshots** are real. The iPad ones come from the app's own UI tests on an iPad simulator, with the sample books. The web ones are made by `npm run shots -w @folio/site` after a build.
 
@@ -60,15 +60,25 @@ Found on the iPad, not changed here: with colored pages at night, blue and navy 
 
 **Security policy.** Every page has its policy in a `meta` element: own files only, no inline code, no connections, no forms. Two things need headers from the host: `Content-Security-Policy: frame-ancestors 'none'` and `X-Content-Type-Options: nosniff`. The reader keeps its own policy.
 
-### Account screens
+### Your own server
 
-`src/account/service.ts` holds the interface. It has no password: a code goes to an email address, as `services/sync` planned on 2026-12-28. `src/account/fake.ts` is for development only. It has a visible label, accepts only `@example.com` addresses and keeps its state in the tab. The build drops it, and a test reads every built file to check that.
+The owner changed the plan on 2026-12-28: no central service, no sign-up, nothing sold. Each person who wants sync runs a free server and connects devices with a code. These screens replace the account screens.
 
-To connect a real service: write an `AccountService`, return it from `openAccountService()`, and add its address to `connect-src` in `scripts/build.mjs`. Not covered yet: the recovery code for the encrypted library, and a list of devices on the server side.
+`src/sync/service.ts` holds the one interface: connect with a code or an address, devices, storage, export, disconnect, erase the server. `src/sync/fake.ts` is for development only. It shows a label on every screen, accepts one test code and one test address, and keeps its state in the tab. The build drops it, and a test reads every built file to check that. In the build every one of these pages says that sync is coming.
+
+The exact fields wait for the new `13-ACCOUNT-SYNC.md`. Open until then: what an address without a code may do, the QR code, a recovery code, device names, and what the export holds. The texts make no claim about encryption yet.
+
+To connect the real thing: write a `SyncService` and return it from `openSyncService()`. `connect-src` in `scripts/build.mjs` is closed, and the address of a reader's own server is not known when the site is built. That needs a decision in ADR form.
+
+### Run it yourself
+
+`/run/` names only steps that were tried on 2026-12-28 from a fresh public clone: `npm ci`, the build and serving the reader on `main`, and an Xcode 27.3 simulator build of `claude/ipad-app`. Running on a real iPad was not tried, and the page says so.
 
 ### Before it goes public
 
 - Owner: domain, contact address, name and tagline, and the wording of both languages.
+- Owner: a licence for the code. Until one is in the repository, the site does not say "open source", and `/run/` says that there is none.
+- When the iPad app reaches `main`, remove `git switch claude/ipad-app` and the sentence before it from `/run/`, in both languages.
 - The privacy page describes what the code does today. It has had no legal review.
 - The web library belongs to the address in the browser. Moving to another domain later leaves it behind; readers would need a backup file first.
 - Commercial licences for Hilda, Gohar and Maneli in the name of Folio, for web and app. Until then, a public build must be made without the files.

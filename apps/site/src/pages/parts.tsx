@@ -61,7 +61,7 @@ export function Footer({ lang }: { lang: Lang }) {
       <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-8 text-[0.95rem]">
         <p className="w-full text-muted lg:me-auto lg:w-auto">{foot.line}</p>
         {CHAPTERS.map((id) => <a key={id} href={pathOf({ kind: "chapter", lang, id })} className="flex min-h-11 items-center hover:underline">{nav[id]}</a>)}
-        <a href={pathOf({ kind: "account", lang, screen: "sign-in" })} className="flex min-h-11 items-center hover:underline">{foot.account}</a>
+        <a href={pathOf({ kind: "sync", lang, screen: "connect" })} className="flex min-h-11 items-center hover:underline">{foot.sync}</a>
       </div>
     </footer>
   );

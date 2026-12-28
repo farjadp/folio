@@ -5,16 +5,18 @@ export { digits, LANGS, type Lang } from "./lang";
 export interface Shot { src: string; alt: string; caption: string; phone?: boolean }
 export interface Section {
   title: string;
-  /** Links are written [text](address). */
   text: string[];
   list?: string[];
+  /** Commands to type, one on each line, and what to say after them. */
+  code?: string[];
+  after?: string[];
   /** Printed in the margin, beside the section. */
   note?: string;
   shot?: Shot;
 }
 export interface Chapter { title: string; description: string; lead: string; note?: string; action?: boolean; sections: Section[] }
 export interface Leaf { title: string; text: string[]; shot?: Shot; states?: [string, string][]; actions?: boolean }
-export type ChapterId = "ipad" | "web" | "privacy" | "support";
+export type ChapterId = "ipad" | "web" | "run" | "privacy" | "support";
 
 const PHONE = { phone: true };
 const shot = (src: string, alt: string, caption: string, more: Partial<Shot> = {}): Shot => ({ src: `/shots/${src}.webp`, alt, caption, ...more });
@@ -24,9 +26,9 @@ export interface Content {
   dir: "rtl" | "ltr";
   /** The name of the other language, in that language. */
   other: string;
-  nav: { home: string; ipad: string; web: string; privacy: string; support: string; account: string; label: string; skip: string; read: string; night: string; day: string };
+  nav: { home: string; ipad: string; web: string; run: string; privacy: string; support: string; label: string; skip: string; read: string; night: string; day: string };
   book: { label: string; next: string; prev: string; pages: string };
-  foot: { line: string; account: string };
+  foot: { line: string; sync: string };
   home: { title: string; description: string; leaves: Leaf[] };
   chapters: Record<ChapterId, Chapter>;
   contact: { title: string; with: string; without: string };
@@ -37,9 +39,9 @@ const fa: Content = {
   name: "فارسی",
   dir: "rtl",
   other: "English",
-  nav: { home: "صفحهٔ اول", ipad: "اپ آیپد", web: "خوانندهٔ وب", privacy: "حریم خصوصی", support: "پشتیبانی", account: "حساب", label: "بخش‌های سایت", skip: "رفتن به متن", read: "باز کردن خواننده", night: "حالت شب", day: "حالت روز" },
+  nav: { home: "صفحهٔ اول", ipad: "اپ آیپد", web: "خوانندهٔ وب", run: "اجرای شخصی", privacy: "حریم خصوصی", support: "پشتیبانی", label: "بخش‌های سایت", skip: "رفتن به متن", read: "باز کردن خواننده", night: "حالت شب", day: "حالت روز" },
   book: { label: "کتاب فولیو", next: "ورق بعد", prev: "ورق قبل", pages: "صفحه‌های {a} و {b} از {n}" },
-  foot: { line: "فولیو برای خواندن کتاب‌های خودت ساخته شده است.", account: "حساب (هنوز باز نشده)" },
+  foot: { line: "فولیو پروژه‌ای شخصی و رایگان است و نمونه‌ای از کار AshaVid.", sync: "سرور خودت (در راه)" },
   home: {
     title: "فولیو، کتاب‌خوان PDF و EPUB",
     description: "کتاب‌خوانی آرام برای کتاب‌های خودت، روی آیپد و در مرورگر. بدون حساب، بدون تبلیغ، بدون ردیابی.",
@@ -53,7 +55,7 @@ const fa: Content = {
       { title: "کتابخانه روی دستگاه تو", text: ["کتاب‌ها همان‌جا می‌مانند که اضافه‌شان کردی: در مرورگر یا روی آیپد. فولیو سروری ندارد که کتاب یا یادداشت تو را نگه دارد، و کسی نمی‌شمارد چه می‌خوانی.", "پشتیبان یک فایل است که خودت نگه می‌داری. با همان فایل، کتابخانه از مرورگر به آیپد می‌رود و برمی‌گردد."] },
       { title: "فارسی، از صفحهٔ اول", text: ["کتاب فارسی از راست باز می‌شود و به سمت درست ورق می‌خورد. جستجو «ي» و «ی» را یکی می‌داند و نیم‌فاصله گمراهش نمی‌کند."], shot: shot("web-epub", "کتاب فارسی نمونه در خوانندهٔ وب، باز روی دو صفحه از راست به چپ.", "کتاب فارسی نمونه در خوانندهٔ وب") },
       { title: "کاغذ شب", text: ["سفید، عاجی، سپیا و شب. صفحهٔ PDF هم می‌تواند همان رنگ را بگیرد. این فقط نمایش است و فایل عوض نمی‌شود."], shot: shot("ipad-night-en", "دو صفحه از کتاب نمونهٔ انگلیسی در اپ آیپد، با کاغذ سرمه‌ای و نوشتهٔ روشن.", "کاغذ شب در اپ آیپد") },
-      { title: "فولیو امروز کجاست", text: [], actions: true, states: [["خوانندهٔ وب", "آماده است"], ["اپ آیپد", "در حال آزمایش، هنوز در App Store نیست"], ["EPUB روی آیپد", "در راه"], ["اپ آیفون", "در حال ساخت"], ["حساب اختیاری و همگام‌سازی", "در راه"]] },
+      { title: "فولیو امروز کجاست", text: ["فولیو پروژه‌ای شخصی است و نمونه‌ای از کار AshaVid. رایگان است و چیزی برای فروش ندارد."], actions: true, states: [["خوانندهٔ وب", "آماده است"], ["اپ آیپد", "در حال آزمایش، هنوز در App Store نیست"], ["EPUB روی آیپد", "در راه"], ["اپ آیفون", "در حال ساخت"], ["همگام‌سازی با سرور خودت", "در راه"]] },
     ],
   },
   chapters: {
@@ -87,6 +89,17 @@ const fa: Content = {
         { title: "محدودیت‌ها", text: ["خوانندهٔ وب هنوز این‌ها را ندارد:"], list: ["فقط در Chrome آزمایش شده است؛ Safari و Firefox نه.", "کتاب‌های قفل‌دار (DRM) و PDF رمزدار باز نمی‌شوند.", "روی EPUB نمی‌شود با قلم نوشت.", "همگام‌سازی ندارد.", "در بعضی PDFهای فارسی، متن کپی‌شده ممکن است حرف‌های جابه‌جا داشته باشد."] },
       ],
     },
+    run: {
+      title: "خودت اجرایش کن",
+      description: "خوانندهٔ وب و اپ آیپد فولیو را از روی کد، روی کامپیوتر خودت اجرا کن.",
+      lead: "کد فولیو روی GitHub است و می‌توانی آن را روی کامپیوتر خودت بسازی.",
+      note: "کد هنوز مجوز انتشار ندارد، پس فعلاً به آن متن‌باز نمی‌گوییم.",
+      sections: [
+        { title: "خوانندهٔ وب", text: ["به Git و Node.js نسخهٔ 22.12 یا تازه‌تر نیاز داری. این چهار خط را در ترمینال بزن:"], code: ["git clone https://github.com/farjadp/folio.git", "cd folio", "npm ci", "npm start"], after: ["خواننده ساخته می‌شود و در مرورگر باز می‌شود. برای بستنش Ctrl+C را بزن."], note: "کتاب‌ها در همان مرورگر و برای همان نشانی می‌مانند." },
+        { title: "اپ آیپد", text: ["به مک و Xcode 26 یا تازه‌تر نیاز داری. کد اپ هنوز به شاخهٔ اصلی نیامده است. در همان پوشهٔ folio بزن:"], code: ["git switch claude/ipad-app", "open apple/Folio.xcodeproj"], after: ["در Xcode یک شبیه‌ساز آیپد انتخاب کن و Run را بزن.", "برای آیپد خودت، دستگاه را وصل کن و در بخش Signing & Capabilities تیم خودت را انتخاب کن. شاید Xcode شناسهٔ دیگری برای اپ بخواهد."], note: "تا امروز فقط روی شبیه‌ساز آزمایش شده است، نه روی آیپد واقعی." },
+        { title: "سرور همگام‌سازی", text: ["در راه است و هنوز چیزی برای نصب نیست. قرار است هر کس سرور رایگان خودش را اجرا کند و دستگاه‌ها را با یک کد به آن وصل کند.", "تا آن روز، کتابخانه با فایل پشتیبان بین مرورگر و آیپد جابه‌جا می‌شود. خواندن هیچ‌وقت به سرور نیاز ندارد."] },
+      ],
+    },
     privacy: {
       title: "حریم خصوصی",
       description: "فولیو چه چیزی را کجا نگه می‌دارد و چه چیزی هرگز از دستگاهت بیرون نمی‌رود.",
@@ -99,7 +112,7 @@ const fa: Content = {
         { title: "فایل پشتیبان", text: ["پشتیبان را فقط خودت می‌سازی و خودت جایش را انتخاب می‌کنی. رمزگذاری نشده است؛ هر کس فایل را داشته باشد، کتاب‌ها و یادداشت‌ها را می‌بیند."] },
         { title: "این سایت", text: ["سایت کوکی ندارد و از سرور دیگری چیزی بار نمی‌کند. فقط دو انتخاب تو، زبان و حالت روز یا شب، در مرورگر خودت ذخیره می‌شود.", "مثل هر سایت دیگری، سروری که صفحه‌ها را می‌فرستد نشانی IP درخواست را می‌بیند."] },
         { title: "نسخهٔ آزمایشی", text: ["کسانی که اپ را با TestFlight آزمایش می‌کنند، زیر شرایط Apple هستند. Apple می‌تواند گزارش خرابی و نظر آزمایش‌کننده را به ما بدهد."] },
-        { title: "حساب کاربری", text: ["امروز حسابی در کار نیست. اگر روزی باز شود، اختیاری است و خواندن هیچ‌وقت به آن وابسته نمی‌شود. پیش از آن، همین صفحه را به‌روز می‌کنیم."] },
+        { title: "همگام‌سازی", text: ["امروز همگام‌سازی و حساب در کار نیست. وقتی بیاید، کتابخانه‌ات به سروری می‌رود که خودت اجرا می‌کنی، نه به ما. خواندن هیچ‌وقت به آن وابسته نمی‌شود و پیش از آن همین صفحه را به‌روز می‌کنیم."] },
       ],
     },
     support: {
@@ -124,9 +137,9 @@ const en: Content = {
   name: "English",
   dir: "ltr",
   other: "فارسی",
-  nav: { home: "Home", ipad: "iPad app", web: "Web reader", privacy: "Privacy", support: "Support", account: "Account", label: "Site sections", skip: "Skip to text", read: "Open the reader", night: "Night mode", day: "Day mode" },
+  nav: { home: "Home", ipad: "iPad app", web: "Web reader", run: "Run it yourself", privacy: "Privacy", support: "Support", label: "Site sections", skip: "Skip to text", read: "Open the reader", night: "Night mode", day: "Day mode" },
   book: { label: "The Folio book", next: "Next page", prev: "Previous page", pages: "Pages {a} and {b} of {n}" },
-  foot: { line: "Folio is made for reading the books you already have.", account: "Account (not open yet)" },
+  foot: { line: "Folio is a personal, free project and a sample of AshaVid's work.", sync: "Your own server (coming)" },
   home: {
     title: "Folio, a reader for PDF and EPUB",
     description: "A quiet reader for your own books, on the iPad and in the browser. No account, no ads, no tracking.",
@@ -140,7 +153,7 @@ const en: Content = {
       { title: "A library on your own device", text: ["Books stay where you added them, in the browser or on the iPad. Folio has no server that keeps your books or notes, and nobody counts what you read.", "A backup is one file that you keep. The same file carries a library from the browser to the iPad and back."] },
       { title: "At home in Persian", text: ["A Persian book opens from the right and turns the right way. Search treats both forms of a letter as one, and spacing marks do not mislead it."], shot: shot("ipad-spread-fa", "The Persian sample book open at two facing pages in the iPad app, running from right to left.", "The Persian sample book in the iPad app") },
       { title: "Paper for the night", text: ["White, ivory, sepia and night. The pages of a PDF can take the colour too. It is only a view, and the file does not change."], shot: shot("ipad-night-en", "Two pages of the sample book in the iPad app on navy paper with light text.", "Night paper in the iPad app") },
-      { title: "Where Folio is today", text: [], actions: true, states: [["Web reader", "Ready to use, menus in Persian"], ["iPad app", "Being tested, not in the App Store yet"], ["EPUB on the iPad", "Coming"], ["iPhone app", "Being built"], ["Optional account and sync", "Coming"]] },
+      { title: "Where Folio is today", text: ["Folio is a personal project and a sample of AshaVid's work. It is free, and nothing in it is for sale."], actions: true, states: [["Web reader", "Ready to use, menus in Persian"], ["iPad app", "Being tested, not in the App Store yet"], ["EPUB on the iPad", "Coming"], ["iPhone app", "Being built"], ["Sync through your own server", "Coming"]] },
     ],
   },
   chapters: {
@@ -174,6 +187,17 @@ const en: Content = {
         { title: "Limits", text: ["The web reader does not have these yet:"], list: ["It has been tested in Chrome only, not in Safari or Firefox.", "Books with DRM and PDFs with a password do not open.", "You cannot write on an EPUB with a pen.", "There is no sync.", "Text copied from some Persian PDFs can have letters in the wrong order."] },
       ],
     },
+    run: {
+      title: "Run it yourself",
+      description: "Run the Folio web reader and iPad app from the code, on your own computer.",
+      lead: "The code of Folio is on GitHub, and you can build it on your own computer.",
+      note: "The code has no licence yet, so for now we do not call it open source.",
+      sections: [
+        { title: "The web reader", text: ["You need Git, and Node.js 22.12 or newer. Type these four lines in a terminal:"], code: ["git clone https://github.com/farjadp/folio.git", "cd folio", "npm ci", "npm start"], after: ["The reader is built and opens in your browser. Press Ctrl+C to stop it."], note: "Books stay in that browser, for that address." },
+        { title: "The iPad app", text: ["You need a Mac with Xcode 26 or newer. The app's code is not on the main branch yet. In the same folio folder, type:"], code: ["git switch claude/ipad-app", "open apple/Folio.xcodeproj"], after: ["In Xcode, choose an iPad simulator and press Run.", "For your own iPad, connect it and choose your team under Signing & Capabilities. Xcode may ask for another identifier for the app."], note: "So far it has been tested only on simulators, not on a real iPad." },
+        { title: "The sync server", text: ["This is coming, and there is nothing to install yet. The plan is that each person runs their own free server and connects their devices to it with a code.", "Until then, a library moves between the browser and the iPad with a backup file. Reading never needs a server."] },
+      ],
+    },
     privacy: {
       title: "Privacy",
       description: "What Folio keeps, where it keeps it, and what never leaves your device.",
@@ -186,7 +210,7 @@ const en: Content = {
         { title: "Backup files", text: ["Only you make a backup, and you choose where it goes. It is not encrypted, so anyone who has the file can see the books and notes in it."] },
         { title: "This website", text: ["The site has no cookies and loads nothing from other servers. It keeps two of your choices, language and day or night, in your own browser.", "As with any website, the server that sends the pages sees the IP address of the request."] },
         { title: "The test version", text: ["People who test the app through TestFlight do so under Apple's terms. Apple may pass crash reports and feedback from testers on to us."] },
-        { title: "Accounts", text: ["There are no accounts today. If they open, they will be optional and reading will never depend on one. We will update this page before that."] },
+        { title: "Sync", text: ["There is no sync and no account today. When sync comes, your library will go to a server that you run yourself, not to us. Reading will never depend on it, and we will update this page before that."] },
       ],
     },
     support: {

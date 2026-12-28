@@ -1,13 +1,13 @@
 import { LANGS, type ChapterId, type Lang } from "./content";
-import { SCREENS, type Screen } from "./account/words";
+import { SCREENS, type Screen } from "./sync/words";
 
 export type Route =
   | { kind: "cover" } | { kind: "lost" }
   | { kind: "home"; lang: Lang }
   | { kind: "chapter"; lang: Lang; id: ChapterId }
-  | { kind: "account"; lang: Lang; screen: Screen };
+  | { kind: "sync"; lang: Lang; screen: Screen };
 
-export const CHAPTERS: ChapterId[] = ["ipad", "web", "privacy", "support"];
+export const CHAPTERS: ChapterId[] = ["ipad", "web", "run", "privacy", "support"];
 /** The web reader's own build, copied next to the site. */
 export const READER = "/read/";
 
@@ -16,7 +16,7 @@ export function pathOf(r: Route, lang = "lang" in r ? r.lang : "en"): string {
   if (r.kind === "lost") return "/404.html";
   if (r.kind === "home") return `/${lang}/`;
   if (r.kind === "chapter") return `/${lang}/${r.id}/`;
-  return `/${lang}/account/${r.screen}/`;
+  return `/${lang}/sync/${r.screen}/`;
 }
 
 export const ROUTES: Route[] = [
@@ -24,6 +24,6 @@ export const ROUTES: Route[] = [
   ...LANGS.flatMap((lang): Route[] => [
     { kind: "home", lang },
     ...CHAPTERS.map((id): Route => ({ kind: "chapter", lang, id })),
-    ...SCREENS.map((screen): Route => ({ kind: "account", lang, screen })),
+    ...SCREENS.map((screen): Route => ({ kind: "sync", lang, screen })),
   ]),
 ];

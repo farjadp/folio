@@ -13,7 +13,7 @@ const origin = process.env.SITE_ORIGIN?.replace(/\/$/, "") || undefined;
 if (origin && !/^https?:\/\/[^/]+$/.test(origin)) throw new Error(`SITE_ORIGIN must look like https://example.com, not ${origin}`);
 const contact = process.env.SITE_CONTACT_EMAIL || undefined;
 
-/** Nothing remote may load and nothing may be sent. A real account service will need one address in connect-src.
+/** Nothing remote may load and nothing may be sent. Sync with a reader's own server will need connect-src, and that address is not known here.
     frame-ancestors works only as a header, so the host must send it: see docs/14-SITE-AND-LOOK.md. */
 const csp = ["default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self'", "font-src 'self'", "base-uri 'none'", "form-action 'none'"].join("; ");
 
@@ -24,7 +24,7 @@ const { ROUTES, pathOf, render } = await import(pathToFileURL(join(pages, "rende
 
 const manifest = JSON.parse(readFileSync(join(dist, ".vite/manifest.json"), "utf8"));
 const file = (name) => "/" + manifest[name].file;
-const assets = { css: manifest["src/client/site.ts"].css.map((c) => "/" + c), site: file("src/client/site.ts"), account: file("src/client/account.ts"), csp, origin, contact };
+const assets = { css: manifest["src/client/site.ts"].css.map((c) => "/" + c), site: file("src/client/site.ts"), sync: file("src/client/sync.ts"), csp, origin, contact };
 for (const route of ROUTES) {
   const path = pathOf(route);
   const out = join(dist, path.endsWith("/") ? path + "index.html" : path);

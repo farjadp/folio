@@ -27,7 +27,7 @@ function pages(): Plugin {
           const { ROUTES, pathOf, render } = (await server.ssrLoadModule("/src/render.tsx")) as typeof import("./src/render");
           const route = ROUTES.find((r) => pathOf(r) === path);
           if (!route) return next();
-          const html = render(route, { css: ["/src/styles.css?direct"], site: "/src/client/site.ts", account: "/src/client/account.ts", contact: process.env.SITE_CONTACT_EMAIL });
+          const html = render(route, { css: ["/src/styles.css?direct"], site: "/src/client/site.ts", sync: "/src/client/sync.ts", contact: process.env.SITE_CONTACT_EMAIL });
           res.setHeader("Content-Type", "text/html; charset=utf-8");
           res.end(await server.transformIndexHtml(path, html));
         } catch (e) {
@@ -46,6 +46,6 @@ export default defineConfig({
     outDir: join(import.meta.dirname, "dist"),
     manifest: true,
     assetsInlineLimit: 0, // The security policy allows no data: addresses.
-    rollupOptions: { input: ["src/client/site.ts", "src/client/account.ts"] },
+    rollupOptions: { input: ["src/client/site.ts", "src/client/sync.ts"] },
   },
 });
