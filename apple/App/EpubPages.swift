@@ -126,31 +126,6 @@ struct EpubPages: UIViewRepresentable {
     func updateUIView(_ view: EpubPagesView, context _: Context) { view.apply(theme: theme, settings: settings, singlePage: singlePage, isSmall: isSmall) }
 }
 
-/// Knows how long the finger lay still, before it moved and before it let go. Measured by the touches themselves,
-/// so a busy moment of the app changes nothing.
-private final class TurnPan: UIPanGestureRecognizer {
-    private var began = 0.0
-    private var moved = 0.0
-    private(set) var rested = 0.0
-    private(set) var held = 0.0
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        began = event.timestamp
-        moved = began
-        rested = 0
-        held = 0
-        super.touchesBegan(touches, with: event)
-    }
-    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
-        moved = event.timestamp
-        if state == .possible { rested = moved - began }
-        super.touchesMoved(touches, with: event)
-    }
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
-        held = event.timestamp - moved
-        super.touchesEnded(touches, with: event)
-    }
-}
-
 /// The open book on its desk. The way a page follows the finger is the same as for a PDF, see `PagesView`;
 /// only the pages differ: they are pictures of text that was set a moment ago.
 final class EpubPagesView: UIView, UIGestureRecognizerDelegate {

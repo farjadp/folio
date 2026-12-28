@@ -352,7 +352,7 @@ final class PagesView: UIView, PDFViewDelegate, UIGestureRecognizerDelegate, PDF
     private let edges = BookEdges()
     private let sheet = PageTurnView()
     private var pictures: PagePictures?
-    private let pan = UIPanGestureRecognizer()
+    private let pan = TurnPan()
     private var drag: Drag?
     private let twice = UITapGestureRecognizer()
     /// Where the words of a page lie, in fractions of the page as it is shown. nil for a page without text.
@@ -665,8 +665,6 @@ final class PagesView: UIView, PDFViewDelegate, UIGestureRecognizerDelegate, PDF
         /// How far the edge goes for each point of the finger, so any starting place can finish the turn.
         var gain: Double
         var lean: Double
-        /// When the finger last moved.
-        var moved: Double
     }
 
     private var style: TurnStyle {
@@ -816,13 +814,12 @@ final class PagesView: UIView, PDFViewDelegate, UIGestureRecognizerDelegate, PDF
             // With one page on a small screen the finger cannot follow the paper past the spine, only as far as the glass goes.
             let room = forward ? finger + (self.room == .wide ? width : 0) : width - finger
             let grab = min(max(Double(at.y) - Double(scene.fromFrame.middle) + Double(scene.sheet.height) / 2, 0), Double(scene.sheet.height))
-            drag = Drag(forward: forward, start: forward ? width : -width, gain: min(max(2 * width / max(room, 1), 1), 1.7), lean: (grab / Double(scene.sheet.height) * 2 - 1) * 0.3, moved: CACurrentMediaTime())
+            drag = Drag(forward: forward, start: forward ? width : -width, gain: min(max(2 * width / max(room, 1), 1), 1.7), lean: (grab / Double(scene.sheet.height) * 2 - 1) * 0.3)
             sheet.begin(scene, edge: drag!.start, grab: grab, slant: drag!.lean)
             reader.onSign()
         case .changed:
             guard let drag, let scene = sheet.scene else { return }
             let width = Double(scene.sheet.width)
-            self.drag?.moved = CACurrentMediaTime()
             let edge = min(max(drag.start + Double(moved.x) * way * drag.gain, -width), width)
             sheet.move(edge: edge, slant: drag.lean - Double(moved.y) / max(width - edge, 0.25 * width) * 0.6)
         case .ended, .cancelled, .failed:
@@ -830,7 +827,7 @@ final class PagesView: UIView, PDFViewDelegate, UIGestureRecognizerDelegate, PDF
             self.drag = nil
             let width = Double(scene.sheet.width), edge = sheet.edgeNow
             // UIKit reports the last speed even after the finger has rested.
-            let fast = CACurrentMediaTime() - drag.moved > 0.1 ? 0 : speed * drag.gain
+            let fast = self.pan.held > 0.1 ? 0 : speed * drag.gain
             let onward = drag.forward ? -fast : fast, done = abs(edge - drag.start) / (2 * width)
             let turned = onward > 350 || (done > 0.35 && onward > -350)
             let commits = pan.state == .ended && turned

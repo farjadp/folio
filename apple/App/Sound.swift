@@ -116,6 +116,10 @@ final class Sound {
     }
 
     private func start() -> Bool {
+        #if DEBUG
+        // Tests count the pages that sound. Only the tests about sound need to open the speakers.
+        if ProcessInfo.processInfo.environment["FOLIO_TEST_LIBRARY"] != nil, !SoundProbe.isOn { return false }
+        #endif
         if engine?.isRunning == true { return true }
         stop()
         do {
