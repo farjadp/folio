@@ -15,14 +15,20 @@ jobs:
       - run: swift test --package-path apple/FolioKit
   app:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ["iPad Pro 13-inch", "iPhone 17 Pro"]
     steps:
       - uses: actions/checkout@v4
-      - name: Build the app and run it on an iPad simulator
+      - name: Build the app and run it on a simulator
+        env:
+          DEVICE: ${{ matrix.device }}
         run: |
           set -o pipefail
           xcodebuild -version
-          id=$(xcrun simctl list devices available | grep -m1 "iPad Pro 13-inch" | grep -oE "[0-9A-F-]{36}")
+          id=$(xcrun simctl list devices available | grep -m1 "$DEVICE" | grep -oE "[0-9A-F-]{36}")
           xcodebuild test -project apple/Folio.xcodeproj -scheme Folio -destination "id=$id" -resultBundlePath result.xcresult | grep -E "error:|warning:|Test Case|\*\*|failed|XCTAssert" 
       - name: Collect screenshots
         if: always()
@@ -30,6 +36,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screenshots
+          name: screenshots ${{ matrix.device }}
           path: shots
           retention-days: 14
