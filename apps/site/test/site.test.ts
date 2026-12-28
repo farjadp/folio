@@ -10,13 +10,20 @@ const shape = (v: unknown): unknown => (Array.isArray(v) ? v.length : v && typeo
 
 describe("the turning page", () => {
   it("lies flat at both ends", () => {
-    expect(turn(0, 500)).toMatchObject({ edge: 500, fold: 500, front: 500, back: 0, shade: 0 });
-    const over = turn(1, 500);
-    expect(over).toMatchObject({ edge: -500, fold: 0, front: 0, back: 500 });
-    expect(over.shade).toBeCloseTo(0);
+    expect(turn(0)).toMatchObject({ angle: 0, lift: 0, edge: 1 });
+    const over = turn(1);
+    expect(over.angle).toBe(180);
+    expect(over.edge).toBeCloseTo(-1);
+    expect(over.lift).toBeCloseTo(0);
   });
-  it("never stretches: what the front loses, the back shows", () => {
-    for (let t = 0; t <= 1; t += 0.05) { const g = turn(t, 500); expect(g.front + g.back).toBeCloseTo(500); }
+  it("stands upright half way, with its edge over the spine", () => {
+    const up = turn(0.5);
+    expect(up.angle).toBe(90);
+    expect(up.lift).toBeCloseTo(1);
+    expect(up.edge).toBeCloseTo(0);
+  });
+  it("never stretches: the edge stays one page width from the spine", () => {
+    for (let t = 0; t <= 1; t += 0.05) { const g = turn(t); expect(g.edge ** 2 + g.lift ** 2).toBeCloseTo(1); }
   });
   it("rests before and after it moves", () => {
     expect(eased(0.2)).toBe(0);

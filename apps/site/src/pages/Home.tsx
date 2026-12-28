@@ -14,8 +14,8 @@ export function Home({ lang }: { lang: Lang }) {
               const Title = i === 0 ? "h1" : "h2";
               return (
                 <article key={leaf.title} className="leaf">
-                  <Title className={`font-print font-bold text-balance text-ink ${i === 0 ? "text-[2.6rem] leading-[1.25] lg:mt-[6vh] xl:text-[3.6rem]" : "text-[1.9rem] leading-[1.35] xl:text-[2.3rem]"}`}>{leaf.title}</Title>
-                  <div className={`print mt-4 grid gap-4 text-[1.2rem] text-text ${i === 0 ? "xl:tall:text-[1.45rem]" : "xl:tall:text-[1.3rem]"}`}>
+                  <Title className={`font-print font-bold text-balance text-ink ${i === 0 ? "text-[2.6rem] leading-[1.25]" : "text-[1.9rem] leading-[1.35]"}`}>{leaf.title}</Title>
+                  <div className="print mt-4 grid gap-4 text-[1.2rem] text-text">
                     {leaf.text.map((t) => <p key={t}>{t}</p>)}
                   </div>
                   {leaf.states && (
@@ -27,7 +27,7 @@ export function Home({ lang }: { lang: Lang }) {
                   )}
                   {leaf.shot && <Plate shot={leaf.shot} eager={i < 2} className="mt-6" />}
                   {leaf.actions && (
-                    <p className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+                    <p className="leaf-actions mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
                       <a href={READER} className="press">{nav.read}</a>
                       <a href={pathOf({ kind: "chapter", lang, id: "ipad" })} className="quiet-link flex min-h-11 items-center">{nav.ipad}</a>
                     </p>
@@ -36,7 +36,7 @@ export function Home({ lang }: { lang: Lang }) {
                 </article>
               );
             })}
-            <div className="cast" aria-hidden="true" /><div className="fold" aria-hidden="true" />
+            <div className="cast" aria-hidden="true" />
             <div className="stack stack-read" aria-hidden="true" /><div className="stack stack-left" aria-hidden="true" /><div className="ribbon" aria-hidden="true" />
           </div>
           <div className="book-tools items-center gap-3 pt-4 text-sm text-muted">

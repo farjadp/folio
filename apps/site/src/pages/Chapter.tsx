@@ -22,7 +22,7 @@ export function Chapter({ lang, id, contact }: { lang: Lang; id: ChapterId; cont
           {chapter.note && <p className={`${NOTE} lg:mt-5`}>{chapter.note}</p>}
         </header>
         {chapter.sections.map((s) => (
-          <section key={s.title} className={`${GRID} mt-14`}>
+          <section key={s.title} className={`${GRID} mt-12 border-t border-line pt-10`}>
             <div className="min-w-0">
               <h2 className="font-print text-[1.75rem] leading-snug font-bold text-ink">{s.title}</h2>
               <div className="print mt-3 grid gap-4 text-[1.2rem]">
@@ -32,12 +32,12 @@ export function Chapter({ lang, id, contact }: { lang: Lang; id: ChapterId; cont
               {s.code && <pre dir="ltr" className="mt-5 rounded-lg bg-bg px-4 py-3 text-start text-sm leading-8 sm:text-[0.95rem] wrap-anywhere whitespace-pre-wrap"><code>{s.code.join("\n")}</code></pre>}
               {s.after && <div className="print mt-4 grid gap-4 text-[1.2rem]">{s.after.map((t) => <p key={t}>{t}</p>)}</div>}
             </div>
-            {s.note && <p className={`${NOTE} lg:mt-12`}>{s.note}</p>}
+            {s.note && <p className={`${NOTE} lg:mt-14`}>{s.note}</p>}
             {s.shot && <Plate shot={s.shot} className={s.shot.phone ? "mt-7 max-w-64 lg:col-start-1" : "mt-7 lg:col-span-2"} />}
           </section>
         ))}
         {id === "support" && (
-          <section className={`${GRID} mt-14`}>
+          <section className={`${GRID} mt-12 border-t border-line pt-10`}>
             <div>
               <h2 className="font-print text-[1.75rem] leading-snug font-bold text-ink">{c.title}</h2>
               <p className="print mt-3 text-[1.2rem]">{contact ? <>{before}<a href={`mailto:${contact}`} className="quiet-link" dir="ltr">{contact}</a>{after}</> : c.without}</p>

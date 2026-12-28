@@ -45,7 +45,7 @@ Found on the iPad, not changed here: with colored pages at night, blue and navy 
 | Your own server: connect, devices, storage, export, erase | `/sync/connect/`, `devices/`, `storage/`, `export/`, `erase/` |
 | Web reader | `/read/`, without a language |
 
-**The book.** The HTML is ten loose sheets, one below the other. This is what a phone, a browser without JavaScript, a low window, reduced motion and very large letters get. In a wide window the sheets become five open spreads, and scrolling turns the page. Arrow keys, two buttons and Tab work too. The turn is flat paper moved with CSS transforms (`src/client/turn.ts`), not the Metal curl of the iPad.
+**The book.** The HTML is ten loose sheets, one below the other. This is what a phone, a browser without JavaScript, a very low window (under 560 px), reduced motion and very large letters get. In a wide window the sheets become five open spreads, and scrolling turns the page. Arrow keys, two buttons and Tab work too. Since 2026-12-28 the turning sheet swings about the spine in three dimensions (`src/client/turn.ts`, CSS `rotateY` with perspective) and throws a shadow; it is a stiff sheet, not the Metal curl of the iPad. The print of the book is sized from the window's height, so a low laptop screen (1366 by 650) still gets the book; `e2e/run.mjs` checks three such sizes.
 
 **Faces.** Menus, buttons and small text are in Vazirmatn, as in the reader. Persian headings and text are in Farhang 2, since 2026-12-28: the owner did not like Amiri. English ones are in Crimson Pro. Farhang is bought, so its file is not in this repository (`apps/site/src/fonts/README.md`), and a build without it uses Vazirmatn.
 

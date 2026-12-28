@@ -4,10 +4,10 @@ import { eased, turn } from "./turn";
 /** Turns the pages of the home page's book while the reader scrolls. The text itself is plain HTML and needs none of this. */
 export function startBook(track: HTMLElement) {
   const html = document.documentElement;
-  const wanted = matchMedia("(min-width: 1024px) and (min-height: 640px) and (prefers-reduced-motion: no-preference)");
+  const wanted = matchMedia("(min-width: 1024px) and (min-height: 560px) and (prefers-reduced-motion: no-preference)");
   const book = track.querySelector<HTMLElement>(".book")!;
   const leaves = [...book.querySelectorAll<HTMLElement>(".leaf")];
-  const [fold, cast, read, left] = [".fold", ".cast", ".stack-read", ".stack-left"].map((s) => book.querySelector<HTMLElement>(s)!) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
+  const [cast, read, left] = [".cast", ".stack-read", ".stack-left"].map((s) => book.querySelector<HTMLElement>(s)!) as [HTMLElement, HTMLElement, HTMLElement];
   const [prev, next] = ["[data-prev]", "[data-next]"].map((s) => track.querySelector<HTMLButtonElement>(s)!) as [HTMLButtonElement, HTMLButtonElement];
   const label = track.querySelector<HTMLElement>("[data-pages]")!;
   const lang = html.lang as Lang;
@@ -22,7 +22,6 @@ export function startBook(track: HTMLElement) {
   /** Position in spreads: 1.5 is half way between the second and the third. */
   const at = () => Math.min(last, Math.max(0, (scrollY - top()) / step()));
   const go = (spread: number, behavior: ScrollBehavior = "smooth") => scrollTo({ top: top() + Math.min(last, Math.max(0, spread)) * step(), behavior });
-  const clip = (e: HTMLElement, hidden: number) => (e.style.clipPath = side > 0 ? `inset(0 ${hidden}px 0 0)` : `inset(0 0 0 ${hidden}px)`);
 
   function draw() {
     frame = 0;
@@ -31,7 +30,8 @@ export function startBook(track: HTMLElement) {
     const place = at();
     const now = Math.min(last, Math.floor(place));
     const t = now === last ? 0 : eased(place - now);
-    const g = turn(t, w);
+    const g = turn(t);
+    const moving = t > 0;
     leaves.forEach((leaf, i) => {
       const spread = i >> 1;
       const first = i % 2 === 0;
@@ -40,12 +40,14 @@ export function startBook(track: HTMLElement) {
       const back = first && spread === now + 1;
       const seen = first ? spread <= now : spread > now;
       leaf.style.zIndex = String(back ? 50 : front ? 40 : first ? spread + 1 : last - spread + 1);
-      clip(leaf, front ? w - g.front : back ? w - g.back : seen ? 0 : w);
-      leaf.style.transform = back && t > 0 ? `translateX(${side * (g.edge + w)}px)` : "none";
+      // A page that is not in sight is cut away, not removed: screen readers and Find still reach its text.
+      leaf.style.clipPath = front || (back && moving) || seen ? "none" : "inset(0 100% 0 0)";
+      // Both faces swing about the spine and lie in one plane; each hides when its back is towards the reader.
+      leaf.style.transform = !moving ? "none" : front ? `rotateY(${-side * g.angle}deg)` : back ? `rotateY(${side * (180 - g.angle)}deg)` : "none";
+      leaf.style.setProperty("--lift", (front || back) && moving ? g.lift.toFixed(3) : "0");
     });
-    fold.style.opacity = cast.style.opacity = String(Math.min(1, g.shade * 1.6));
-    fold.style.transform = `translateX(${side * g.fold}px)`;
-    cast.style.transform = `translateX(${side * g.edge}px)`;
+    cast.style.opacity = String(g.lift);
+    cast.style.transform = `translateX(${side * g.edge * w}px)`;
     read.style.width = `${3 + (8 * place) / last}px`;
     left.style.width = `${11 - (8 * place) / last}px`;
     const shown = Math.round(now + t);
@@ -70,7 +72,7 @@ export function startBook(track: HTMLElement) {
     if (wanted.matches && leaves.some((l) => l.scrollHeight > l.clientHeight + 1)) html.classList.remove("turn");
     on = html.classList.contains("turn");
     if (on) return draw();
-    for (const e of [...leaves, fold, cast, read, left]) e.removeAttribute("style");
+    for (const e of [...leaves, cast, read, left]) e.removeAttribute("style");
   }
   const shownSpread = () => Math.round(at());
 

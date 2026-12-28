@@ -151,7 +151,7 @@ for (const [lang, next, prev, label] of [["en", "ArrowRight", "ArrowLeft", (a, b
     await page.evaluate((y) => scrollTo(0, y), step * 1.4);
     await page.waitForTimeout(80);
     const middle = await page.evaluate(() => [...document.querySelectorAll(".leaf")].map((l) => l.style.transform));
-    assert.ok(middle[4].startsWith("translateX("), "the back of the page is not on its way");
+    assert.ok(middle[4].startsWith("rotateY("), "the back of the page is not on its way");
     await page.screenshot({ path: join(OUT, `turn-${lang}.png`) });
     await says(3);
     await page.evaluate((y) => scrollTo(0, y), step * 1.6);
@@ -165,6 +165,15 @@ for (const [lang, next, prev, label] of [["en", "ArrowRight", "ArrowLeft", (a, b
     assert.deepEqual(page.problems, []);
   });
 }
+
+test("A low laptop window still gets the open book, with nothing cut off", async () => {
+  for (const lang of ["fa", "en"]) for (const [width, height] of [[1366, 650], [1280, 720], [1024, 768]]) {
+    const page = await open(`/${lang}/`, { viewport: { width, height } });
+    await page.waitForTimeout(150);
+    assert.ok(await page.evaluate(() => document.documentElement.classList.contains("turn")), `${lang} ${width} by ${height}`);
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll(".leaf")].some((l) => l.scrollHeight > l.clientHeight + 1)), false, `${lang} ${width} by ${height}`);
+  }
+});
 
 test("Reduced motion, a low window or very large letters: loose sheets, nothing cut off", async () => {
   const loose = async (page, why) => {

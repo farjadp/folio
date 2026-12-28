@@ -33,12 +33,12 @@ export function Header({ route }: { route: Extract<Route, { lang: Lang }> }) {
         <a href={`/${lang}/`} aria-label={`Folio${lang === "fa" ? "،" : ","} ${nav.home}`} className="flex min-h-11 items-center gap-3 text-ink">
           <Mark className="h-6 w-auto" /><Wordmark className="h-5 w-auto" />
         </a>
-        <nav aria-label={nav.label} className="order-last flex w-full flex-wrap gap-x-5 lg:order-none lg:ms-4 lg:w-auto lg:flex-1">
+        <nav aria-label={nav.label} className="order-last -mx-4 flex w-[calc(100%+2rem)] gap-x-4 overflow-x-auto sm:gap-x-5 px-4 [scrollbar-width:none] lg:order-none lg:mx-0 lg:ms-4 lg:w-auto lg:flex-1 lg:px-0">
           {CHAPTERS.map((id) => {
             const href = pathOf({ kind: "chapter", lang, id });
             return (
               <a key={id} href={href} aria-current={href === here ? "page" : undefined}
-                className="flex min-h-11 items-center border-b-2 border-transparent text-[0.95rem] text-text hover:border-line aria-[current]:border-brass aria-[current]:font-semibold">{nav[id]}</a>
+                className="flex min-h-11 shrink-0 items-center border-b-2 border-transparent text-[0.95rem] whitespace-nowrap text-text hover:border-line aria-[current]:border-brass aria-[current]:font-semibold">{nav[id]}</a>
             );
           })}
         </nav>

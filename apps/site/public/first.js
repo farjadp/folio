@@ -8,5 +8,5 @@
     if (location.pathname === "/" && !location.hash && (lang === "fa" || lang === "en")) location.replace("/" + lang + "/");
   } catch (e) { /* Storage is blocked: the system's theme is used and nothing is remembered. */ }
   html.classList.add("js");
-  if (matchMedia("(min-width: 1024px) and (min-height: 640px) and (prefers-reduced-motion: no-preference)").matches) html.classList.add("turn");
+  if (matchMedia("(min-width: 1024px) and (min-height: 560px) and (prefers-reduced-motion: no-preference)").matches) html.classList.add("turn");
 })();

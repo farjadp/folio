@@ -1,5 +1,5 @@
-/** Geometry of the turning page, for a book that opens from the left. Lengths are measured from the spine; `w` is the page's width. */
-export interface Turn { edge: number; fold: number; front: number; back: number; shade: number }
+/** The turning leaf of the open book: one sheet of paper that swings over the spine, like the page of a real book. */
+export interface Turn { angle: number; lift: number; edge: number }
 
 /** Each spread rests for a while at both ends of its stretch of scrolling; the paper moves in the middle of it. */
 export function eased(t: number): number {
@@ -7,9 +7,10 @@ export function eased(t: number): number {
   return x * x * (3 - 2 * x);
 }
 
-/** t = 0: the page lies on the far side. t = 1: it has gone over. */
-export function turn(t: number, w: number): Turn {
-  const edge = w * (1 - 2 * t); // The outer edge travels from one side of the book to the other.
-  const fold = (w + edge) / 2; // Paper keeps its length, so it bends half way between the edge and where the edge was.
-  return { edge, fold, front: fold, back: fold - edge, shade: Math.sin(Math.PI * Math.min(1, Math.max(0, t))) };
+/** t = 0: the sheet lies flat on the far side. t = 1: it has gone over.
+    `angle` is in degrees, `lift` is how far the sheet stands off the book (0 to 1), and `edge` is where its outer edge is, from the spine, in page widths. */
+export function turn(t: number): Turn {
+  const x = Math.min(1, Math.max(0, t));
+  const angle = 180 * x;
+  return { angle, lift: Math.sin(Math.PI * x), edge: Math.cos(Math.PI * x) };
 }
