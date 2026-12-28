@@ -253,7 +253,7 @@ struct MarginPane: View {
             VStack(spacing: 0) {
                 if let sheet { sheetHead(sheet, among: here.filter { $0.page == sheet.page }) } else { marginHead(margin, id: marginId, home) }
                 // Above the paper, where the keyboard does not cover them.
-                if prefs.advancedWriting { WritingTools(book: book, ink: reader.ink, sheetId: sheet?.id ?? marginId) }
+                if prefs.advancedWriting { WritingTools(owner: book.edition.id, ink: reader.ink, sheetId: sheet?.id ?? marginId) }
                 WritingPaper(
                     ink: reader.ink, id: sheet?.id ?? marginId, text: (sheet ?? margin)?.text ?? "",
                     hint: String(localized: sheet == nil ? "Write a reflection with the Pencil, or tap to type…" : "Continue writing on this sheet…"),
