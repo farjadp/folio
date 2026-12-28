@@ -16,6 +16,17 @@ function folioBuild(): Plugin {
     name: "folio-build",
     apply: "build",
     configResolved: (c) => void (out = c.build.outDir),
+    // macOS and Windows treat Library.tsx and library.ts as the same import. Linux does not, so CI would miss it.
+    buildStart() {
+      const seen = new Map<string, string>();
+      for (const f of readdirSync(join(import.meta.dirname, "src"), { recursive: true, encoding: "utf8" })) {
+        if (!/\.tsx?$/.test(f)) continue; // Other files are imported with their extension.
+        const key = f.replace(/\.tsx?$/, "").toLowerCase();
+        const other = seen.get(key);
+        if (other) this.error(`${other} and ${f} are the same import on macOS. Rename one.`);
+        seen.set(key, f);
+      }
+    },
     transformIndexHtml: () => [{ tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: CSP }, injectTo: "head-prepend" }],
     closeBundle() {
       const files = readdirSync(out, { recursive: true, withFileTypes: true })

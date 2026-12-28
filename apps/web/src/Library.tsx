@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { openBook, openNote } from "./App";
 import { bookData, db, deleteBook, put } from "./db";
 import { BookError } from "./epub";
-import { importBook, now } from "./library";
+import { importBook, now } from "./books";
 import { NoteBody } from "./Notes";
 import { updateSettings, useSettings, type Settings } from "./settings";
 import { date, Dialog, fa, Icon, IconButton, percent, save, toast } from "./ui";

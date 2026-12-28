@@ -4,7 +4,7 @@ import { bookData, db, put, remove } from "./db";
 import type { TocItem } from "./epub";
 import { EpubView } from "./EpubView";
 import { bookErrorText } from "./Library";
-import { newId, now } from "./library";
+import { newId, now } from "./books";
 import { byPlace, NoteBody } from "./Notes";
 import { ThemePicker } from "./Preferences";
 import { currentSettings, updateSettings, useSettings } from "./settings";

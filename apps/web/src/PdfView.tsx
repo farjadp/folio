@@ -5,7 +5,7 @@ import { getStroke } from "perfect-freehand";
 import { useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { BookError } from "./epub";
 import { changeInk } from "./db";
-import { newId, now } from "./library";
+import { newId, now } from "./books";
 import { openPdf, pageText, pdfToc, TextLayer, type PDFDocumentProxy, type PDFPageProxy } from "./pdf";
 import { fa, IconButton, save } from "./ui";
 import type { Hit, ViewProps } from "./view";
