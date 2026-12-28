@@ -171,6 +171,32 @@ public actor Library {
         }
     }
 
+    // MARK: Margins and inserted sheets
+
+    public func sheets() throws -> [MarginSheet] { try all("sheets") }
+    public func sheetInk(of editionId: String) throws -> [SheetStroke] {
+        let strokes: [SheetStroke] = try decode(database.rows("SELECT json FROM sheetInk WHERE editionId = ?", [editionId]))
+        return strokes.sorted { ($0.sheetId, $0.order) < ($1.sheetId, $1.order) }
+    }
+    /// Sheets with at least one stroke, so an empty one need not be listed.
+    public func inkedSheets() throws -> Set<String> { Set(try database.rows("SELECT DISTINCT sheetId FROM sheetInk", []).map { $0[0] }) }
+    public func save(_ sheet: MarginSheet) throws { try put("sheets", sheet.id, sheet.editionId, sheet) }
+    /// Its ink goes with it.
+    public func deleteSheet(_ id: String) throws { try database.rows("DELETE FROM sheets WHERE id = ?", [id]) }
+
+    public func changeSheetInk(add: [SheetStroke], remove: [String]) throws {
+        try database.transaction {
+            for id in remove { try database.rows("DELETE FROM sheetInk WHERE id = ?", [id]) }
+            for stroke in add { try put(stroke) }
+        }
+    }
+    private func put(_ stroke: SheetStroke) throws {
+        try database.rows("""
+        INSERT INTO sheetInk (id, editionId, sheetId, json) VALUES (?, ?, ?, ?)
+        ON CONFLICT (id) DO UPDATE SET editionId = excluded.editionId, sheetId = excluded.sheetId, json = excluded.json
+        """, [stroke.id, stroke.editionId, stroke.sheetId, encode(stroke)])
+    }
+
     private func all<T: Decodable>(_ table: String) throws -> [T] { try decode(database.rows("SELECT json FROM \(table) ORDER BY rowid", [])) }
     private func put(_ table: String, _ id: String, _ editionId: String, _ value: some Encodable) throws {
         try database.rows("""
@@ -185,7 +211,7 @@ public actor Library {
     public func backUp(to target: URL) throws {
         let data = LibraryData(
             books: try books(), positions: Array(try positions().values), bookmarks: try bookmarks(), annotations: try annotations(),
-            ink: try all("ink"), sessions: try sessions()
+            ink: try all("ink"), sessions: try sessions(), sheets: try sheets(), sheetInk: try all("sheetInk")
         )
         let json = try JSONEncoder().encode(data)
         let editions = Dictionary(data.books.map { ($0.edition.sha256, $0.edition) }, uniquingKeysWith: { a, _ in a }).values.sorted { $0.sha256 < $1.sha256 }
@@ -246,8 +272,10 @@ public actor Library {
             for r in merged.annotations { try save(r) }
             for r in merged.ink { try put("ink", r.id, r.editionId, r) }
             for r in merged.sessions ?? [] { try save(r) }
+            for r in merged.sheets ?? [] { try save(r) }
+            for r in merged.sheetInk ?? [] { try put(r) }
         }
-        return (merged.books.count, merged.annotations.count)
+        return (merged.books.count, merged.annotations.count + (merged.sheets?.count ?? 0))
     }
 
     private func temporaryFile(_ name: String) -> URL { incoming.appendingPathComponent(name) }
@@ -298,6 +326,34 @@ public actor Library {
         out.sessions = newer(data.sessions ?? [], than: try sessions()) { $0.endAt ?? "" }.map { r in
             var r = r
             r.editionId = home(r.editionId)
+            return r
+        }
+        // A margin is named after its edition, so in another copy of the book it gets another name.
+        var papers: [String: String] = [:]
+        let mine = Dictionary(try sheets().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        out.sheets = (data.sheets ?? []).compactMap { sheet in
+            var sheet = sheet
+            let isMoved = editions[sheet.editionId] != nil
+            sheet.editionId = home(sheet.editionId)
+            sheet.anchor = sheet.anchor.moved(to: sheet.editionId)
+            if isMoved, sheet.kind == .margin {
+                let id = Margin.id(editionId: sheet.editionId, page: sheet.page)
+                papers[sheet.id] = id
+                sheet.id = id
+            }
+            guard let known = mine[sheet.id] else { return sheet }
+            guard isMoved, sheet.kind == .margin else { return sheet.updatedAt > known.updatedAt ? sheet : nil }
+            // Two margins that never knew each other. Neither text may go.
+            var both = known
+            both.text = Margin.join(known.text, sheet.text)
+            guard both.text != known.text else { return nil }
+            both.updatedAt = max(known.updatedAt, sheet.updatedAt)
+            return both
+        }
+        out.sheetInk = newer(data.sheetInk ?? [], than: try all("sheetInk")) { $0.updatedAt ?? "" }.map { r in
+            var r = r
+            r.editionId = home(r.editionId)
+            r.sheetId = papers[r.sheetId] ?? r.sheetId
             return r
         }
         return out

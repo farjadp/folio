@@ -27,14 +27,19 @@ struct LibraryData: Codable {
     var ink: [InkStroke]
     /// Only the iPad app writes it.
     var sessions: [ReadingSession]?
+    /// Absent in backups made before margins. Folio 0.1.0 and the web ignore both.
+    var sheets: [MarginSheet]?
+    var sheetInk: [SheetStroke]?
 
     /// A restore must never leave notes that point at a missing book.
     func isWhole(_ manifest: BackupManifest) -> Bool {
-        let files = Set(manifest.files.map(\.sha256)), editions = Set(books.map(\.edition.id))
+        let files = Set(manifest.files.map(\.sha256)), editions = Set(books.map(\.edition.id)), papers = Set((sheets ?? []).map(\.id))
         return editions.count == books.count && Set(books.map(\.id)).count == books.count
             && books.allSatisfy { files.contains($0.edition.sha256) }
             && (positions.map(\.editionId) + bookmarks.map(\.editionId) + annotations.map(\.editionId) + ink.map(\.editionId) + (sessions ?? []).map(\.editionId))
             .allSatisfy(editions.contains)
+            && (sheets ?? []).allSatisfy { editions.contains($0.editionId) }
+            && (sheetInk ?? []).allSatisfy { editions.contains($0.editionId) && papers.contains($0.sheetId) }
     }
 }
 
