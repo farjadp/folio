@@ -286,7 +286,7 @@ struct ReaderView: View {
         Text(reader.pageLabel).font(.folio(size, max: room == .wide ? .infinity : 16)).foregroundStyle(Palette.muted).monospacedDigit().lineLimit(1)
             .accessibilityIdentifier("page")
             #if DEBUG
-            .accessibilityValue("\(TurnProbe.shared.sounds) | \(TurnProbe.shared.frames)")
+            .accessibilityValue("\(TurnProbe.shared.sounds) | \(TurnProbe.shared.frames)\(room == .wide ? "" : String(format: " zoom %.2f", TurnProbe.shared.zoom))")
             #endif
     }
 

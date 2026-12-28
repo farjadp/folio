@@ -55,7 +55,7 @@ final class NotesTests: FolioTestCase {
 
     func testInkIsDrawnUndoneAndKept() throws {
         var app = try openEnglish()
-        app.buttons["Pen"].tap()
+        takePen(app)
         let undo = app.buttons["Undo"], redo = app.buttons["Redo"]
         XCTAssertTrue(undo.waitForExistence(timeout: 5))
         XCTAssertFalse(undo.isEnabled)
@@ -76,7 +76,7 @@ final class NotesTests: FolioTestCase {
         app = try launch(language: "en")
         app.buttons["book"].firstMatch.tap()
         expect(app.staticTexts["page"], "Page 1 of 4")
-        app.buttons["Pen"].tap()
+        takePen(app)
         app.buttons["Eraser"].tap()
         // Only a stroke that came back from storage can be erased, and only then is there something to undo.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.53, dy: 0.45)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.53, dy: 0.62)))

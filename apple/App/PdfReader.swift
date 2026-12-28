@@ -90,9 +90,8 @@ final class PdfReader {
         if show == nil { turner?.stop() }
         if let sheet = document.page(at: to) {
             let work = { [weak self] in
-                self?.view?.go(to: sheet)
-                self?.turner?.land()
-                self?.turner?.settled()
+                guard let self else { return }
+                if let turner { turner.show(sheet) } else { view?.go(to: sheet) }
             }
             if let show { show(work) } else { work() }
         }
@@ -505,8 +504,17 @@ final class PagesView: UIView, PDFViewDelegate, UIGestureRecognizerDelegate, PDF
         return at
     }
 
+    /// Opens a page at the size the reader wants. PDFKit may choose a size of its own on the way, which is nobody's wish.
+    func show(_ page: PDFPage) {
+        settling = true
+        pdf.go(to: page)
+        land()
+        settling = false
+        settled()
+    }
+
     /// Puts the open page where reading starts, at the size the reader wants.
-    func land() {
+    private func land() {
         guard room != .wide, laidOut != .zero, let page = pdf.currentPage else { return }
         let index = reader.document.index(for: page), scale = rest(Opening(at: index, count: reader.count, twoUp: false))
         pdf.minScaleFactor = min(fit(Opening(at: index, count: reader.count, twoUp: false)), scale)
@@ -604,7 +612,7 @@ final class PagesView: UIView, PDFViewDelegate, UIGestureRecognizerDelegate, PDF
         restEdges()
         for sheet in reader.ink.sheets.allObjects { sheet.sharpen(zoom: pdf.scaleFactor) }
         guard room != .wide, laidOut != .zero, !settling else { return }
-        zoom = max(pdf.scaleFactor / rest(reader.opening), 0.1)
+        zoom = max(pdf.scaleFactor / rest(reader.opening), 1)
         // The pictures for the turning paper have the old size. New ones wait until the fingers are done.
         redraw?.cancel()
         redraw = Task { [weak self] in
@@ -686,6 +694,9 @@ final class PagesView: UIView, PDFViewDelegate, UIGestureRecognizerDelegate, PDF
     /// The pages lie still. Draws the neighbours, so the next turn starts without waiting.
     func settled() {
         restEdges()
+        #if DEBUG
+        TurnProbe.shared.zoom = Double(pdf.scaleFactor / rest(reader.opening))
+        #endif
         guard style == .curl, let pictures, laidOut != .zero else { return }
         let near = [reader.opening] + [reader.opening(forward: true), reader.opening(forward: false)].compactMap { $0 }
         pictures.keep(only: Set(near.flatMap(\.pages)))
@@ -768,7 +779,8 @@ final class PagesView: UIView, PDFViewDelegate, UIGestureRecognizerDelegate, PDF
             }
             let width = Double(scene.sheet.width), at = pan.location(in: self)
             let finger = (Double(at.x) - Double(scene.fromFrame.hinge)) * way
-            let room = forward ? finger + width : width - finger
+            // With one page on a small screen the finger cannot follow the paper past the spine, only as far as the glass goes.
+            let room = forward ? finger + (self.room == .wide ? width : 0) : width - finger
             let grab = min(max(Double(at.y) - Double(scene.fromFrame.middle) + Double(scene.sheet.height) / 2, 0), Double(scene.sheet.height))
             drag = Drag(forward: forward, start: forward ? width : -width, gain: min(max(2 * width / max(room, 1), 1), 1.7), lean: (grab / Double(scene.sheet.height) * 2 - 1) * 0.3, moved: CACurrentMediaTime())
             sheet.begin(scene, edge: drag!.start, grab: grab, slant: drag!.lean)
@@ -851,6 +863,11 @@ final class PagesView: UIView, PDFViewDelegate, UIGestureRecognizerDelegate, PDF
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         // Only in the middle, so a tap at the edge turns the page without waiting for a second one.
         gesture !== twice || side(touch.location(in: pdf)) == nil
+    }
+
+    /// PDFKit has two taps of its own. They go back to the whole page without telling anyone, so ours come first.
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        gesture === twice && twice.isEnabled && (other as? UITapGestureRecognizer)?.numberOfTapsRequired == 2
     }
 
     func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { !(other is PenGesture) }

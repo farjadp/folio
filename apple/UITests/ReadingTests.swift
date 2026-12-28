@@ -2,6 +2,7 @@ import XCTest
 
 final class ReadingTests: FolioTestCase {
     func testEnglishBookIsAddedReadSearchedAndResumed() throws {
+        try only(phone: false)
         var app = try launch(language: "en")
         XCTAssertTrue(app.staticTexts["Bring your first book"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["add"].isEnabled)
@@ -39,6 +40,7 @@ final class ReadingTests: FolioTestCase {
     }
 
     func testPersianBookTurnsFromLeft() throws {
+        try only(phone: false)
         let app = try launch(language: "fa", adding: ["persian", "english"])
         let book = app.buttons.matching(identifier: "book").matching(NSPredicate(format: "label CONTAINS %@", "حاشیه‌نویسی")).firstMatch
         XCTAssertTrue(book.waitForExistence(timeout: 20))
