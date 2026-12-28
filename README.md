@@ -54,7 +54,7 @@ Needs a Mac with Xcode 26. Open the project, choose an iPad simulator and press 
 open apple/Folio.xcodeproj
 ```
 
-To run it on your own iPad: connect it, choose it as the destination, and pick your team under Folio target, Signing & Capabilities. Xcode may ask for another bundle identifier.
+To run it on your own iPad: connect it, choose it as the destination, and pick your team under Folio target, Signing & Capabilities. Xcode may ask for another bundle identifier. Testers get it through TestFlight (ADR36): raise `CURRENT_PROJECT_VERSION` for every upload, archive with the Release configuration, then upload with `xcodebuild -exportArchive`.
 
 ```bash
 swift test --package-path apple/FolioKit   # contract, import and storage tests
