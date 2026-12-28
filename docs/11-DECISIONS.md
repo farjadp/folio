@@ -47,6 +47,7 @@ For every final ADR record context, alternatives, chosen option, consequences, e
 | ADR35 | Built | The sound of a page is calculated for each turn from its length and direction, so it lands with the paper and never repeats. No recording, nothing to license | `testTheSoundFollowsTheTurn`. Judged by spectrum, not yet by ear |
 | ADR36 | In progress | The iPad app reaches testers through TestFlight, internal testing only. The bundle carries a privacy manifest (UserDefaults, no tracking, nothing collected by us) and says it has no encryption of its own (SHA-256 and HTTPS only). The team is given on the command line, not in the project | Release archive for a real iPad signed; no test hooks or keys in it. Release build opened a book and turned a page on the simulator. The bundle identifier is `com.ashavid.folio`, because Apple says `app.folio.reader` is not available; it cannot change after the first upload. Store package signed for distribution and all tests passed with it. Version 0.1.0 (1) uploaded on 2026-12-28; the store name is "Folio: PDF Book Reader", because "Folio" and "Folio Reader" are taken. Not yet run on a real iPad. Before a public release, review the privacy answers for the optional AI requests |
 | ADR46 | Built from spike S03 | EPUB on the iPad is set by `WKWebView` with CSS columns, with book scripts off, no network and our own allowlist. TextKit and Readium were compared and not chosen. The paper page turn of ADR34 is kept, on pictures of the page. Freehand ink on EPUB is not built | [S03 result](#s03-result-epub-on-the-ipad-2026-12-28), `apple/Spikes/epub` |
+| ADR47 | Built | The EPUB reader on the iPad keeps a place as an offset in the text of a chapter, never as a page number. Page numbers count inside the chapter, the bar shows the percent of the whole book. The visible page is live text; a second, hidden page draws pictures of the current, next and previous opening for the turning paper. A note whose words are not found is never moved by itself: it stays in the list with a mark until the reader selects its new place. A web address in a book opens only after a question that shows it in full. The type settings are kept on the iPad, not in the backup | `apple/App/EpubReader.swift`, `EpubPages.swift`, `EpubReaderView.swift` |
 
 ### Known failure in the web tests on a Mac, 2026-12-28
 
@@ -94,7 +95,7 @@ Chosen: `WKWebView`. It is the only one of the two prototypes that shows tables,
 What failed or needs care:
 - Places first got lost on zero-width joiners, which report a false box at a line end (1 of 27 in the Persian long chapter). They are skipped now; 27 of 27.
 - In a table that crosses a page, 2 of 34 offsets were on the right page but before that page's "first letter", because cells stand side by side. Notes there open on the right page.
-- Starting the web process costs more than setting the text. The app must start it before a book is opened.
+- Starting the web process costs more than setting the text. The reader shows blank paper and a spinner until then. Starting it earlier is not built.
 - The pages are pictures only while turning. A turn needs the next page's picture ready, so a second web view prepares it.
 - A very long Persian chapter takes 0.8 s to open and up to 2.7 s after a change of font.
 - Not tested: a real iPad, iPadOS 17 to 26, memory pressure on an older iPad.
