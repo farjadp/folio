@@ -1,0 +1,119 @@
+import FolioCore
+import SwiftUI
+
+enum Theme: String, CaseIterable, Identifiable {
+    case white, light, sepia, dark
+    var id: String { rawValue }
+    var name: LocalizedStringKey {
+        switch self {
+        case .white: "White"
+        case .light: "Ivory"
+        case .sepia: "Sepia"
+        case .dark: "Night"
+        }
+    }
+}
+
+enum InterfaceFont: String, CaseIterable, Identifiable {
+    case vazirmatn, classic, system
+    var id: String { rawValue }
+    var name: LocalizedStringKey {
+        switch self {
+        case .vazirmatn: "Vazirmatn"
+        case .classic: "Classic book"
+        case .system: "iPad font"
+        }
+    }
+}
+
+enum TextSize: Double, CaseIterable, Identifiable {
+    case small = 0.9, normal = 1, large = 1.15, larger = 1.3
+    var id: Double { rawValue }
+    var name: LocalizedStringKey {
+        switch self {
+        case .small: "Small"
+        case .normal: "Normal"
+        case .large: "Large"
+        case .larger: "Larger"
+        }
+    }
+}
+
+enum Sort: String, CaseIterable, Identifiable {
+    case recent, title, author, added
+    var id: String { rawValue }
+    var name: LocalizedStringKey {
+        switch self {
+        case .recent: "Last read"
+        case .title: "Title"
+        case .author: "Author"
+        case .added: "Date added"
+        }
+    }
+}
+
+enum Ambience: String, CaseIterable, Identifiable {
+    case off, rain, brown
+    var id: String { rawValue }
+    var name: LocalizedStringKey {
+        switch self {
+        case .off: "Off"
+        case .rain: "Rain"
+        case .brown: "Soft noise"
+        }
+    }
+}
+
+/// How Folio looks and behaves on this iPad. Never leaves it, and holds no book text and no keys.
+@MainActor @Observable
+final class Preferences {
+    static let shared = Preferences()
+
+    static var testName: String? {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["FOLIO_TEST_LIBRARY"]
+        #else
+        nil
+        #endif
+    }
+
+    @ObservationIgnored private let store: UserDefaults
+
+    var theme: Theme { didSet { store.set(theme.rawValue, forKey: "theme") } }
+    /// Also gives the pages of a PDF the paper color. Only on the screen; the file stays as it is.
+    var tintsPages: Bool { didSet { store.set(tintsPages, forKey: "tintsPages") } }
+    var font: InterfaceFont { didSet { store.set(font.rawValue, forKey: "font") } }
+    var textSize: TextSize { didSet { store.set(textSize.rawValue, forKey: "textSize") } }
+    var singlePage: Bool { didSet { store.set(singlePage, forKey: "singlePage") } }
+    var sort: Sort { didSet { store.set(sort.rawValue, forKey: "sort") } }
+    var markColor: AnnotationColor { didSet { store.set(markColor.rawValue, forKey: "markColor") } }
+    var fingerDraws: Bool { didSet { store.set(fingerDraws, forKey: "fingerDraws") } }
+    var staysAwake: Bool { didSet { store.set(staysAwake, forKey: "staysAwake") } }
+    var pageSound: Bool { didSet { store.set(pageSound, forKey: "pageSound") } }
+    var ambience: Ambience { didSet { store.set(ambience.rawValue, forKey: "ambience") } }
+    var volume: Double { didSet { store.set(volume, forKey: "volume") } }
+    var keepsStatistics: Bool { didSet { store.set(keepsStatistics, forKey: "keepsStatistics") } }
+    /// Minutes a day. 0 means no goal.
+    var dailyGoal: Int { didSet { store.set(dailyGoal, forKey: "dailyGoal") } }
+
+    private init() {
+        let store = Self.testName.flatMap(UserDefaults.init(suiteName:)) ?? .standard
+        self.store = store
+        func choice<T: RawRepresentable>(_ key: String, _ fallback: T) -> T { (store.object(forKey: key) as? T.RawValue).flatMap(T.init) ?? fallback }
+        func flag(_ key: String, _ fallback: Bool) -> Bool { store.object(forKey: key) as? Bool ?? fallback }
+        theme = choice("theme", .light)
+        tintsPages = flag("tintsPages", false)
+        font = choice("font", .vazirmatn)
+        textSize = choice("textSize", .normal)
+        singlePage = flag("singlePage", false)
+        sort = choice("sort", .recent)
+        markColor = choice("markColor", .sun)
+        fingerDraws = flag("fingerDraws", !UIPencilInteraction.prefersPencilOnlyDrawing)
+        staysAwake = flag("staysAwake", false)
+        pageSound = flag("pageSound", false)
+        ambience = choice("ambience", .off)
+        volume = store.object(forKey: "volume") as? Double ?? 0.4
+        keepsStatistics = flag("keepsStatistics", true)
+        dailyGoal = store.object(forKey: "dailyGoal") as? Int ?? 0
+    }
+}

@@ -482,6 +482,24 @@
             "state": "translated",
             "value": "%lld نتیجه"
           }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld result"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld results"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -514,6 +532,2475 @@
           "stringUnit": {
             "state": "translated",
             "value": "صفحه‌های %1$lld تا %2$lld از %3$lld"
+          }
+        }
+      }
+    },
+    "%@ to your goal.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ تا هدف امروز."
+          }
+        }
+      }
+    },
+    "%lld days in a row. Your longest run is %lld.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld روز پشت سر هم. بلندترین دوره‌ات %lld روز است."
+          }
+        }
+      }
+    },
+    "%lld minutes": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld دقیقه"
+          }
+        }
+      }
+    },
+    "%@: %lld characters go to %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$lld نویسه به %3$@ فرستاده می‌شود."
+          }
+        }
+      }
+    },
+    "12 months": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "۱۲ ماه"
+          }
+        }
+      }
+    },
+    "30 days": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "۳۰ روز"
+          }
+        }
+      }
+    },
+    "7 days": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "۷ روز"
+          }
+        }
+      }
+    },
+    "Add to favorites": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افزودن به برگزیده‌ها"
+          }
+        }
+      }
+    },
+    "All": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "همه"
+          }
+        }
+      }
+    },
+    "Always send when I ask": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "همیشه با درخواست من بفرست"
+          }
+        }
+      }
+    },
+    "Answer in": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "زبان پاسخ"
+          }
+        }
+      }
+    },
+    "Answers come from": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پاسخ از"
+          }
+        }
+      }
+    },
+    "App language": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "زبان برنامه"
+          }
+        }
+      }
+    },
+    "Appearance": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ظاهر"
+          }
+        }
+      }
+    },
+    "Artificial intelligence": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هوش مصنوعی"
+          }
+        }
+      }
+    },
+    "Ask": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بپرس"
+          }
+        }
+      }
+    },
+    "Ask about": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پرسش دربارهٔ"
+          }
+        }
+      }
+    },
+    "Ask about these": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دربارهٔ این‌ها بپرس"
+          }
+        }
+      }
+    },
+    "Ask me again before sending": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پیش از فرستادن دوباره از من بپرس"
+          }
+        }
+      }
+    },
+    "Author": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نویسنده"
+          }
+        }
+      }
+    },
+    "Background": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صدای زمینه"
+          }
+        }
+      }
+    },
+    "Backup": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پشتیبان"
+          }
+        }
+      }
+    },
+    "Being read": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "در حال خواندن"
+          }
+        }
+      }
+    },
+    "Blue": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آبی"
+          }
+        }
+      }
+    },
+    "Bookmark this page": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نشانه‌گذاری این صفحه"
+          }
+        }
+      }
+    },
+    "Bookmarks": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نشانه‌ها"
+          }
+        }
+      }
+    },
+    "Books added: %lld. Notes added or updated: %lld. What you already had is still here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کتاب تازه: %lld. یادداشت تازه یا به‌روزشده: %lld. هرچه از قبل داشتی سر جایش است."
+          }
+        }
+      }
+    },
+    "Books and notes stay. This cannot be undone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کتاب‌ها و یادداشت‌ها می‌مانند. این کار برگشت ندارد."
+          }
+        }
+      }
+    },
+    "Books in the library": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کتاب‌های کتابخانه"
+          }
+        }
+      }
+    },
+    "Brass": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برنجی"
+          }
+        }
+      }
+    },
+    "Check and save": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بررسی و ذخیره"
+          }
+        }
+      }
+    },
+    "Classic book": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کلاسیک کتابی"
+          }
+        }
+      }
+    },
+    "Color the pages of a PDF too": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صفحه‌های PDF هم رنگ بگیرند"
+          }
+        }
+      }
+    },
+    "Color the pages too": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صفحه‌ها هم رنگ بگیرند"
+          }
+        }
+      }
+    },
+    "Colored pages are only a view. Your PDF does not change. At night, photos look reversed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رنگ صفحه فقط نمایش است و فایل PDF تغییر نمی‌کند. در حالت شب، عکس‌ها وارونه دیده می‌شوند."
+          }
+        }
+      }
+    },
+    "Colors": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رنگ‌ها"
+          }
+        }
+      }
+    },
+    "Copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کپی"
+          }
+        }
+      }
+    },
+    "Count my reading": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مطالعه‌ام را بشمار"
+          }
+        }
+      }
+    },
+    "Counted and kept only on this iPad.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فقط روی همین آیپد شمرده و نگه داشته می‌شود."
+          }
+        }
+      }
+    },
+    "Counting is off. Nothing new is recorded.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شمارش خاموش است و چیز تازه‌ای ثبت نمی‌شود."
+          }
+        }
+      }
+    },
+    "Daily goal": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هدف روزانه"
+          }
+        }
+      }
+    },
+    "Date added": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تاریخ افزودن"
+          }
+        }
+      }
+    },
+    "Day": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "روز"
+          }
+        }
+      }
+    },
+    "Days with reading": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "روزهای مطالعه"
+          }
+        }
+      }
+    },
+    "Delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف"
+          }
+        }
+      }
+    },
+    "Delete the key": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف کلید"
+          }
+        }
+      }
+    },
+    "Delete this key?": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این کلید حذف شود؟"
+          }
+        }
+      }
+    },
+    "Delete this note": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف این یادداشت"
+          }
+        }
+      }
+    },
+    "Delete this note?": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این یادداشت حذف شود؟"
+          }
+        }
+      }
+    },
+    "Details": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشخصات"
+          }
+        }
+      }
+    },
+    "Done": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تمام"
+          }
+        }
+      }
+    },
+    "Draw with a finger": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نوشتن با انگشت"
+          }
+        }
+      }
+    },
+    "Each question costs money on your account. Folio asks OpenAI not to store the answer for later use.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هر پرسش از حساب تو هزینه دارد. فولیو از OpenAI می‌خواهد پاسخ را برای استفادهٔ بعدی نگه ندارد."
+          }
+        }
+      }
+    },
+    "Each question costs money on your account. Opus 5.6 and Fable 5.2 work only on accounts where Anthropic keeps requests for 30 days. When a safety check stops the chosen model, Anthropic may let another Claude model answer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هر پرسش از حساب تو هزینه دارد. Opus 5.6 و Fable 5.2 فقط روی حساب‌هایی کار می‌کنند که Anthropic درخواست‌ها را ۳۰ روز نگه می‌دارد. اگر بررسی ایمنی جلوی مدل انتخابی را بگیرد، ممکن است مدل دیگری از Claude پاسخ بدهد."
+          }
+        }
+      }
+    },
+    "Edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ویرایش"
+          }
+        }
+      }
+    },
+    "English": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انگلیسی"
+          }
+        }
+      }
+    },
+    "Erase": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پاک کن"
+          }
+        }
+      }
+    },
+    "Erase all reading statistics?": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "همهٔ آمار مطالعه پاک شود؟"
+          }
+        }
+      }
+    },
+    "Erase statistics": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پاک کردن آمار"
+          }
+        }
+      }
+    },
+    "Eraser": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پاک‌کن"
+          }
+        }
+      }
+    },
+    "Explain": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "توضیح بده"
+          }
+        }
+      }
+    },
+    "Export all": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خروجی همه"
+          }
+        }
+      }
+    },
+    "Favorite": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برگزیده"
+          }
+        }
+      }
+    },
+    "Favorites": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برگزیده‌ها"
+          }
+        }
+      }
+    },
+    "File": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فایل"
+          }
+        }
+      }
+    },
+    "Finished": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تمام‌شده"
+          }
+        }
+      }
+    },
+    "Finished books": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کتاب‌های تمام‌شده"
+          }
+        }
+      }
+    },
+    "First color for highlights": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رنگ پیش‌فرض هایلایت"
+          }
+        }
+      }
+    },
+    "Focus": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تمرکز"
+          }
+        }
+      }
+    },
+    "Folio guesses the direction from the text. Change it when the guess is wrong.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فولیو جهت را از روی متن حدس می‌زند. اگر اشتباه بود، عوضش کن."
+          }
+        }
+      }
+    },
+    "Folio has no account, no server, no ads and no tracking. Books and notes stay on this iPad. The only thing that can leave it is text you send to an AI provider yourself, after you add a key and agree.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فولیو حساب کاربری، سرور، تبلیغ و ردیابی ندارد. کتاب‌ها و یادداشت‌ها روی همین آیپد می‌مانند. تنها چیزی که می‌تواند از آن بیرون برود متنی است که خودت، بعد از افزودن کلید و موافقت، برای سرویس هوش مصنوعی می‌فرستی."
+          }
+        }
+      }
+    },
+    "Font": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فونت"
+          }
+        }
+      }
+    },
+    "For later": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برای بعد"
+          }
+        }
+      }
+    },
+    "For review": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برای مرور"
+          }
+        }
+      }
+    },
+    "Go to page": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برو به صفحه"
+          }
+        }
+      }
+    },
+    "Go to the library": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برو به کتابخانه"
+          }
+        }
+      }
+    },
+    "Gold": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "طلایی"
+          }
+        }
+      }
+    },
+    "Google has free and paid keys. With a free key, Google may use what you send to improve its products. Folio asks Google not to store the conversation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "گوگل کلید رایگان و پولی دارد. با کلید رایگان، ممکن است گوگل از متن فرستاده‌شده برای بهتر کردن محصولاتش استفاده کند. فولیو از گوگل می‌خواهد گفت‌وگو را ذخیره نکند."
+          }
+        }
+      }
+    },
+    "Green": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سبز"
+          }
+        }
+      }
+    },
+    "Help from AI": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کمک هوش مصنوعی"
+          }
+        }
+      }
+    },
+    "Highlight": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هایلایت"
+          }
+        }
+      }
+    },
+    "Hold a word on the page and drag to select. Then highlight it or write a note.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انگشتت را روی یک واژه نگه دار و بکش تا انتخاب شود. بعد هایلایت کن یا یادداشت بنویس."
+          }
+        }
+      }
+    },
+    "Hours": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ساعت"
+          }
+        }
+      }
+    },
+    "Ivory": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عاجی"
+          }
+        }
+      }
+    },
+    "Keep for review": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نگه دار برای مرور"
+          }
+        }
+      }
+    },
+    "Keep the screen on while reading": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صفحه هنگام خواندن خاموش نشود"
+          }
+        }
+      }
+    },
+    "Kept in the Keychain of this iPad only. It is not in backups, not in iCloud and never shown again. Checking it sends no text and costs nothing.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فقط در Keychain همین آیپد می‌ماند. در پشتیبان و iCloud نیست و دیگر نشان داده نمی‌شود. بررسی کلید هیچ متنی نمی‌فرستد و هزینه ندارد."
+          }
+        }
+      }
+    },
+    "Key": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کلید"
+          }
+        }
+      }
+    },
+    "Key saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کلید ذخیره شده"
+          }
+        }
+      }
+    },
+    "Large": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بزرگ"
+          }
+        }
+      }
+    },
+    "Larger": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بزرگ‌تر"
+          }
+        }
+      }
+    },
+    "Last read": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آخرین خوانده‌شده"
+          }
+        }
+      }
+    },
+    "Leave focus": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خروج از تمرکز"
+          }
+        }
+      }
+    },
+    "Left to right, like English": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "چپ به راست، مثل انگلیسی"
+          }
+        }
+      }
+    },
+    "Library on this iPad": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حجم کتابخانه روی این آیپد"
+          }
+        }
+      }
+    },
+    "Line width": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ضخامت خط"
+          }
+        }
+      }
+    },
+    "Make a backup": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ساخت پشتیبان"
+          }
+        }
+      }
+    },
+    "Make a key on the provider's site": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ساختن کلید در سایت سرویس"
+          }
+        }
+      }
+    },
+    "Markdown": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مارک‌داون"
+          }
+        }
+      }
+    },
+    "Marker": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ماژیک"
+          }
+        }
+      }
+    },
+    "Minutes": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دقیقه"
+          }
+        }
+      }
+    },
+    "Model": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مدل"
+          }
+        }
+      }
+    },
+    "Navy": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سرمه‌ای"
+          }
+        }
+      }
+    },
+    "Night": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شب"
+          }
+        }
+      }
+    },
+    "No key": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بدون کلید"
+          }
+        }
+      }
+    },
+    "No note matches.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "یادداشتی با این جستجو نیست."
+          }
+        }
+      }
+    },
+    "No notes yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هنوز یادداشتی نیست"
+          }
+        }
+      }
+    },
+    "None": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ندارد"
+          }
+        }
+      }
+    },
+    "Normal": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "معمولی"
+          }
+        }
+      }
+    },
+    "Note": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "یادداشت"
+          }
+        }
+      }
+    },
+    "Notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "یادداشت‌ها"
+          }
+        }
+      }
+    },
+    "Notes and highlights": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "یادداشت‌ها و هایلایت‌ها"
+          }
+        }
+      }
+    },
+    "Nothing was restored": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "چیزی بازگردانده نشد"
+          }
+        }
+      }
+    },
+    "Off": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خاموش"
+          }
+        }
+      }
+    },
+    "Off by default. With a key of your own, you can explain, translate, summarize or ask about selected text, a page, a chapter or your notes. Look for the sparkles button. Reading never needs it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پیش‌فرض خاموش است. با کلید خودت می‌توانی دربارهٔ متن انتخابی، یک صفحه، یک فصل یا یادداشت‌هایت توضیح، ترجمه یا خلاصه بگیری یا سؤال کنی. دنبال دکمهٔ ستاره‌ها بگرد. خواندن هیچ‌وقت به آن نیاز ندارد."
+          }
+        }
+      }
+    },
+    "One file with your books, notes, handwriting and statistics. It also opens in the web version. It is not encrypted, and API keys are never in it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "یک فایل با کتاب‌ها، یادداشت‌ها، دست‌نوشته‌ها و آمار. در نسخهٔ وب هم باز می‌شود. رمزگذاری نشده و کلیدهای API هرگز در آن نیستند."
+          }
+        }
+      }
+    },
+    "One page at a time": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تک‌صفحه‌ای"
+          }
+        }
+      }
+    },
+    "Order": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ترتیب"
+          }
+        }
+      }
+    },
+    "Pages turn": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جهت ورق خوردن"
+          }
+        }
+      }
+    },
+    "Pages turned": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صفحه‌های ورق‌خورده"
+          }
+        }
+      }
+    },
+    "Paper": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کاغذ"
+          }
+        }
+      }
+    },
+    "Paste a new key to replace the old one": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کلید تازه را برای جایگزینی بچسبان"
+          }
+        }
+      }
+    },
+    "Paste your key here": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کلیدت را این‌جا بچسبان"
+          }
+        }
+      }
+    },
+    "Pen": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قلم"
+          }
+        }
+      }
+    },
+    "Period": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بازه"
+          }
+        }
+      }
+    },
+    "Persian": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فارسی"
+          }
+        }
+      }
+    },
+    "Place": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جای کتاب"
+          }
+        }
+      }
+    },
+    "Privacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حریم خصوصی"
+          }
+        }
+      }
+    },
+    "Rain": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "باران"
+          }
+        }
+      }
+    },
+    "Read for a while and your time, pages and days appear here. They are counted on this iPad and never sent anywhere.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کمی بخوان تا زمان، صفحه‌ها و روزهایت این‌جا بیاید. همه روی همین آیپد شمرده می‌شود و هیچ‌جا فرستاده نمی‌شود."
+          }
+        }
+      }
+    },
+    "Redo": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انجام دوباره"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف"
+          }
+        }
+      }
+    },
+    "Remove bookmark": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برداشتن نشانه"
+          }
+        }
+      }
+    },
+    "Remove from favorites": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برداشتن از برگزیده‌ها"
+          }
+        }
+      }
+    },
+    "Remove this book?": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این کتاب حذف شود؟"
+          }
+        }
+      }
+    },
+    "Restore from a backup": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بازگرداندن از پشتیبان"
+          }
+        }
+      }
+    },
+    "Right to left, like Persian": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "راست به چپ، مثل فارسی"
+          }
+        }
+      }
+    },
+    "Same as the app": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "همان زبان برنامه"
+          }
+        }
+      }
+    },
+    "Save": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ذخیره"
+          }
+        }
+      }
+    },
+    "Search notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جستجو در یادداشت‌ها"
+          }
+        }
+      }
+    },
+    "See statistics": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دیدن آمار"
+          }
+        }
+      }
+    },
+    "Selected text": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متن انتخاب‌شده"
+          }
+        }
+      }
+    },
+    "Send": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بفرست"
+          }
+        }
+      }
+    },
+    "Send this text to %@?": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این متن برای %@ فرستاده شود؟"
+          }
+        }
+      }
+    },
+    "Send this time": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "همین یک بار بفرست"
+          }
+        }
+      }
+    },
+    "Sepia": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سپیا"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنظیمات"
+          }
+        }
+      }
+    },
+    "Show": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نمایش"
+          }
+        }
+      }
+    },
+    "Size": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حجم"
+          }
+        }
+      }
+    },
+    "Small": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کوچک"
+          }
+        }
+      }
+    },
+    "Soft noise": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نویز ملایم"
+          }
+        }
+      }
+    },
+    "Sound": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صدا"
+          }
+        }
+      }
+    },
+    "Sound of turning pages": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صدای ورق خوردن"
+          }
+        }
+      }
+    },
+    "Statistics": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آمار"
+          }
+        }
+      }
+    },
+    "Stop": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "توقف"
+          }
+        }
+      }
+    },
+    "Summarize": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خلاصه کن"
+          }
+        }
+      }
+    },
+    "Terracotta": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آجری"
+          }
+        }
+      }
+    },
+    "Test the saved key": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آزمایش کلید ذخیره‌شده"
+          }
+        }
+      }
+    },
+    "Text size": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اندازهٔ نوشته"
+          }
+        }
+      }
+    },
+    "The answer stopped before its end. Ask again for the rest.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پاسخ پیش از پایان قطع شد. برای بقیه دوباره بپرس."
+          }
+        }
+      }
+    },
+    "The answer was empty. Ask again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پاسخ خالی بود. دوباره بپرس."
+          }
+        }
+      }
+    },
+    "The background plays only while a book is open.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صدای زمینه فقط وقتی کتابی باز است پخش می‌شود."
+          }
+        }
+      }
+    },
+    "The backup is damaged. Your library was not changed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پشتیبان آسیب دیده است. کتابخانه‌ات تغییری نکرد."
+          }
+        }
+      }
+    },
+    "The backup is restored": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پشتیبان بازگردانده شد"
+          }
+        }
+      }
+    },
+    "The backup was made by a newer Folio. Update Folio first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این پشتیبان با نسخهٔ تازه‌تری از فولیو ساخته شده. اول فولیو را به‌روز کن."
+          }
+        }
+      }
+    },
+    "The backup was not made": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پشتیبان ساخته نشد"
+          }
+        }
+      }
+    },
+    "The book was not removed": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کتاب حذف نشد"
+          }
+        }
+      }
+    },
+    "The device may be out of space. Free some space, then make the change again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شاید جای خالی دستگاه تمام شده باشد. کمی جا باز کن و تغییر را دوباره انجام بده."
+          }
+        }
+      }
+    },
+    "The iPad could not open its Keychain. Unlock the iPad and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آیپد نتوانست Keychain را باز کند. قفل آیپد را باز کن و دوباره امتحان کن."
+          }
+        }
+      }
+    },
+    "The key is deleted from this iPad. To stop it everywhere, delete it on the provider's site too.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کلید از این آیپد حذف شد. برای این‌که همه‌جا از کار بیفتد، در سایت سرویس هم حذفش کن."
+          }
+        }
+      }
+    },
+    "The key is saved, but it could not be checked now. Test it when you are online.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کلید ذخیره شد، ولی الان نشد بررسی‌اش کرد. وقتی آنلاین بودی آزمایشش کن."
+          }
+        }
+      }
+    },
+    "The key works and is saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کلید کار می‌کند و ذخیره شد."
+          }
+        }
+      }
+    },
+    "The key works.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کلید کار می‌کند."
+          }
+        }
+      }
+    },
+    "The model declined to answer. Ask in another way, or choose another provider.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مدل پاسخ نداد. جور دیگری بپرس یا سرویس دیگری انتخاب کن."
+          }
+        }
+      }
+    },
+    "The open pages": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صفحه‌های باز"
+          }
+        }
+      }
+    },
+    "The provider did not accept this key. Make a new one and add it in Settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سرویس این کلید را نپذیرفت. کلید تازه‌ای بساز و در تنظیمات وارد کن."
+          }
+        }
+      }
+    },
+    "The provider had a problem. Try again later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سرویس مشکلی داشت. بعداً دوباره امتحان کن."
+          }
+        }
+      }
+    },
+    "The provider is busy or your limit is reached. Try again in a minute.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سرویس شلوغ است یا به سقف استفاده رسیده‌ای. یک دقیقه بعد دوباره امتحان کن."
+          }
+        }
+      }
+    },
+    "The text above and the title of the book leave this iPad and go to %@ with your own key. Their terms and prices apply. Folio sends nothing by itself.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متن بالا و عنوان کتاب با کلید خودت از این آیپد به %@ فرستاده می‌شود و قوانین و هزینهٔ همان سرویس را دارد. فولیو خودش هیچ‌چیز نمی‌فرستد."
+          }
+        }
+      }
+    },
+    "There is no book here yet. Hold a book to change its place.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هنوز کتابی این‌جا نیست. برای تغییر جای یک کتاب، انگشتت را روی آن نگه دار."
+          }
+        }
+      }
+    },
+    "There is no connection. Your book and notes work without it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اینترنت وصل نیست. کتاب و یادداشت‌هایت بدون آن کار می‌کنند."
+          }
+        }
+      }
+    },
+    "There is no text here to send. A scanned page is only a picture.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این‌جا متنی برای فرستادن نیست. صفحهٔ اسکن‌شده فقط یک تصویر است."
+          }
+        }
+      }
+    },
+    "These change menus, notes and answers. The letters inside a PDF are fixed by its publisher; zoom with two fingers to enlarge them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این‌ها منوها، یادداشت‌ها و پاسخ‌ها را عوض می‌کنند. حروف داخل PDF را ناشر ثابت کرده است؛ برای بزرگ دیدن با دو انگشت زوم کن."
+          }
+        }
+      }
+    },
+    "Thick": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ضخیم"
+          }
+        }
+      }
+    },
+    "Thin": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نازک"
+          }
+        }
+      }
+    },
+    "This PDF has no table of contents.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این PDF فهرست ندارد."
+          }
+        }
+      }
+    },
+    "This account has no credit left. Add credit on the provider's site.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اعتبار این حساب تمام شده. در سایت سرویس شارژش کن."
+          }
+        }
+      }
+    },
+    "This chapter": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این فصل"
+          }
+        }
+      }
+    },
+    "This is not a Folio backup.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این فایل پشتیبان فولیو نیست."
+          }
+        }
+      }
+    },
+    "This model is not available to your account. Choose another one in Settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این مدل برای حساب تو در دسترس نیست. در تنظیمات مدل دیگری انتخاب کن."
+          }
+        }
+      }
+    },
+    "This page": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این صفحه"
+          }
+        }
+      }
+    },
+    "This text is too long for the model. Ask about fewer pages.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این متن برای مدل زیادی بلند است. دربارهٔ صفحه‌های کمتری بپرس."
+          }
+        }
+      }
+    },
+    "Time": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "زمان"
+          }
+        }
+      }
+    },
+    "Time in each book": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "زمان هر کتاب"
+          }
+        }
+      }
+    },
+    "Title": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عنوان"
+          }
+        }
+      }
+    },
+    "Today you read for %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "امروز %@ خواندی."
+          }
+        }
+      }
+    },
+    "Total time": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کل زمان"
+          }
+        }
+      }
+    },
+    "Translate": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ترجمه کن"
+          }
+        }
+      }
+    },
+    "Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دوباره امتحان کن."
+          }
+        }
+      }
+    },
+    "Turn on": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "روشن کن"
+          }
+        }
+      }
+    },
+    "Underline": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "زیرخط"
+          }
+        }
+      }
+    },
+    "Undo": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "واگرد"
+          }
+        }
+      }
+    },
+    "Vazirmatn": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وزیرمتن"
+          }
+        }
+      }
+    },
+    "Version": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسخه"
+          }
+        }
+      }
+    },
+    "Volume": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بلندی صدا"
+          }
+        }
+      }
+    },
+    "Waiting for the answer…": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "در انتظار پاسخ…"
+          }
+        }
+      }
+    },
+    "When finger drawing is off, only Apple Pencil draws and a finger still turns the page. The language of Folio is chosen in the iPad's own settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وقتی نوشتن با انگشت خاموش است، فقط Apple Pencil می‌نویسد و انگشت همچنان ورق می‌زند. زبان فولیو در تنظیمات خود آیپد انتخاب می‌شود."
+          }
+        }
+      }
+    },
+    "While reading, hold a word and drag to select a sentence. Then highlight it or write beside it. Everything gathers here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هنگام خواندن، انگشتت را روی یک واژه نگه دار و بکش تا جمله انتخاب شود. بعد هایلایت کن یا کنارش بنویس. همه این‌جا جمع می‌شود."
+          }
+        }
+      }
+    },
+    "White": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سفید"
+          }
+        }
+      }
+    },
+    "With my words": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "با نوشتهٔ من"
+          }
+        }
+      }
+    },
+    "Writing…": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "در حال نوشتن…"
+          }
+        }
+      }
+    },
+    "Written by %@. It can be wrong: check the page.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نوشتهٔ %@ است و ممکن است اشتباه باشد: صفحه را نگاه کن."
+          }
+        }
+      }
+    },
+    "You have not read today yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "امروز هنوز نخوانده‌ای."
+          }
+        }
+      }
+    },
+    "Your goal of %@ is reached.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "به هدف %@ رسیدی."
+          }
+        }
+      }
+    },
+    "Your last change was not saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آخرین تغییرت ذخیره نشد"
+          }
+        }
+      }
+    },
+    "Your notes in this book": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "یادداشت‌هایت در این کتاب"
+          }
+        }
+      }
+    },
+    "Your own words": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نوشتهٔ خودت"
+          }
+        }
+      }
+    },
+    "Your question": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سؤال تو"
+          }
+        }
+      }
+    },
+    "[page %lld]": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[صفحهٔ %lld]"
+          }
+        }
+      }
+    },
+    "about %@ left": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حدود %@ مانده"
+          }
+        }
+      }
+    },
+    "iPad font": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فونت آیپد"
+          }
+        }
+      }
+    },
+    "“%@” goes away with its %lld notes, its bookmarks and its handwriting. The file you added it from is not touched. This cannot be undone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%1$@» همراه %2$lld یادداشت، نشانه‌ها و دست‌نوشته‌هایش حذف می‌شود. به فایلی که از آن افزودی کاری نداریم. این کار برگشت ندارد."
+          }
+        }
+      }
+    },
+    "": {
+      "extractionState": "manual",
+      "shouldTranslate": false
+    },
+    "%@ · %@": {
+      "extractionState": "manual",
+      "shouldTranslate": false
+    },
+    "%@%@%@": {
+      "extractionState": "manual",
+      "shouldTranslate": false
+    },
+    "%@: %@": {
+      "extractionState": "manual",
+      "shouldTranslate": false
+    },
+    "While you read": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هنگام خواندن"
           }
         }
       }

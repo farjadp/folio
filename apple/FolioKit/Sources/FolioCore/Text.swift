@@ -161,3 +161,8 @@ public func bookTitle(_ title: String, fileName: String) -> String {
     let useless = own.firstMatch(of: #/^(about:|https?:|file:|data:)/#.ignoresCase()) != nil || own.lowercased() == "untitled"
     return own.isEmpty || useless ? fileName.replacing(#/\.(pdf|epub)$/#.ignoresCase(), with: "") : own
 }
+
+/// Persian and Arabic letters stored in their drawn shapes, back to plain letters. For text that is quoted, copied or exported.
+public func plainArabic(_ s: String) -> String {
+    s.replacing(#/[\u{FB50}-\u{FDFF}\u{FE70}-\u{FEFC}]+/#) { String($0.output).precomposedStringWithCompatibilityMapping }
+}

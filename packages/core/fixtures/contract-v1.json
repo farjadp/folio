@@ -22,6 +22,10 @@
     { "text": "الف دو ب دو ج", "start": 0, "end": 2, "quote": "دو", "prefix": "x", "suffix": "y", "progression": 0.9, "expect": { "start": 9, "status": "needsReview" } },
     { "text": "چیزی دیگر", "start": 0, "end": 2, "quote": "دو", "prefix": "", "suffix": "", "progression": 0, "expect": { "start": 0, "status": "needsReview" } }
   ],
+  "plain": [
+    { "text": "ﻓﺼﻞ", "expect": "فصل" },
+    { "text": "اﻃﻼﻋﺎت و text", "expect": "اطلاعات و text" }
+  ],
   "title": [
     {"title":"Margins","file":"a.pdf","expect":"Margins"},
     {"title":"about:blank","file":"scan.pdf","expect":"scan"},

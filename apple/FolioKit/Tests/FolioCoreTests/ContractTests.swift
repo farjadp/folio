@@ -10,9 +10,10 @@ private struct Contract: Decodable {
         let text: String, start: Int, end: Int, quote: String, prefix: String, suffix: String, progression: Double
         let expect: Expected
     }
+    struct Plain: Decodable { let text: String; let expect: String }
     struct Title: Decodable { let title: String; let file: String; let expect: String }
     struct Markdown: Decodable { let book: Book; let notes: [Annotation]; let expect: String }
-    let rotation: [Rotated], search: [Search], anchor: [Anchor], title: [Title], markdown: Markdown
+    let rotation: [Rotated], search: [Search], anchor: [Anchor], title: [Title], plain: [Plain], markdown: Markdown
 
     static func load() throws -> Contract {
         var root = URL(fileURLWithPath: #filePath)
@@ -53,6 +54,10 @@ final class ContractTests: XCTestCase {
             XCTAssertEqual(r.start, c.expect.start, c.text)
             XCTAssertEqual(r.status.rawValue, c.expect.status, c.text)
         }
+    }
+
+    func testPlainLetters() throws {
+        for c in try Contract.load().plain { XCTAssertEqual(plainArabic(c.text), c.expect) }
     }
 
     func testBookTitles() throws {

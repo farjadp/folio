@@ -7,6 +7,15 @@ public struct AIClient: Sendable {
 
     public init() { self.init(configuration: .ephemeral) }
 
+    #if DEBUG
+    /// For tests: every request is answered inside the app.
+    public init(answeringWith fake: URLProtocol.Type) {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [fake]
+        self.init(configuration: configuration)
+    }
+    #endif
+
     init(configuration: URLSessionConfiguration) {
         configuration.httpCookieStorage = nil
         configuration.urlCache = nil

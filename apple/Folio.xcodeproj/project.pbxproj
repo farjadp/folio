@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		F01100000000000000000001 /* FolioCore in Frameworks */ = {isa = PBXBuildFile; productRef = F01200000000000000000001 /* FolioCore */; };
 		F01100000000000000000002 /* FolioLibrary in Frameworks */ = {isa = PBXBuildFile; productRef = F01200000000000000000002 /* FolioLibrary */; };
+		F01100000000000000000003 /* FolioAI in Frameworks */ = {isa = PBXBuildFile; productRef = F01200000000000000000003 /* FolioAI */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -39,6 +40,7 @@
 			files = (
 				F01100000000000000000001 /* FolioCore in Frameworks */,
 				F01100000000000000000002 /* FolioLibrary in Frameworks */,
+				F01100000000000000000003 /* FolioAI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -93,6 +95,7 @@
 			packageProductDependencies = (
 				F01200000000000000000001 /* FolioCore */,
 				F01200000000000000000002 /* FolioLibrary */,
+				F01200000000000000000003 /* FolioAI */,
 			);
 			productName = Folio;
 			productReference = F01500000000000000000001 /* Folio.app */;
@@ -346,6 +349,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F01D00000000000000000001 /* XCLocalSwiftPackageReference "FolioKit" */;
 			productName = FolioLibrary;
+		};
+		F01200000000000000000003 /* FolioAI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F01D00000000000000000001 /* XCLocalSwiftPackageReference "FolioKit" */;
+			productName = FolioAI;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

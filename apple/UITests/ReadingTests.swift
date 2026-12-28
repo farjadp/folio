@@ -1,35 +1,6 @@
 import XCTest
 
-final class ReadingTests: XCTestCase {
-    private let library = UUID().uuidString
-
-    override func setUp() {
-        continueAfterFailure = false
-        XCUIDevice.shared.orientation = .landscapeLeft
-    }
-
-    private func launch(language: String, adding names: [String] = []) throws -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", language == "fa" ? "fa_IR" : "en_CA"]
-        let bundle = Bundle(for: Self.self)
-        let paths = try names.map { try XCTUnwrap(bundle.path(forResource: $0, ofType: "pdf")) }
-        app.launchEnvironment = ["FOLIO_TEST_LIBRARY": library, "FOLIO_TEST_IMPORT": paths.joined(separator: "|")]
-        app.launch()
-        return app
-    }
-
-    private func keep(_ name: String) {
-        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        shot.name = name
-        shot.lifetime = .keepAlways
-        add(shot)
-    }
-
-    private func expect(_ element: XCUIElement, _ label: String, line: UInt = #line) {
-        let match = expectation(for: NSPredicate(format: "label == %@", label), evaluatedWith: element)
-        XCTAssertEqual(XCTWaiter.wait(for: [match], timeout: 8), .completed, "expected \(label), saw \(element.label)", line: line)
-    }
-
+final class ReadingTests: FolioTestCase {
     func testEnglishBookIsAddedReadSearchedAndResumed() throws {
         var app = try launch(language: "en")
         XCTAssertTrue(app.staticTexts["Bring your first book"].waitForExistence(timeout: 15))

@@ -20,6 +20,9 @@ describe("shared contract cases", () => {
   it.each(contract.anchor)("anchors in $text", (c) => {
     expect(resolveTextAnchor(c.text, c)).toMatchObject(c.expect);
   });
+  it.each(contract.plain)("writes $expect in plain letters", (c) => {
+    expect(plainArabic(c.text)).toBe(c.expect);
+  });
   it.each(contract.title)("names $file", (c) => {
     expect(bookTitle(c.title, c.file)).toBe(c.expect);
   });
