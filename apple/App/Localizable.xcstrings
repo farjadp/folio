@@ -3180,6 +3180,17 @@
           }
         }
       }
+    },
+    "Add several files": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افزودن چند فایل"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct LibraryView: View {
     @Environment(AppModel.self) private var model
     @State private var picking = false
+    @State private var severalFiles = false
     @State private var dropping = false
     @State private var query = ""
     @State private var canPaste = false
@@ -77,7 +78,7 @@ struct LibraryView: View {
         .overlay {
             if dropping { RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.brass, lineWidth: 3).padding(12).allowsHitTesting(false) }
         }
-        .onDrop(of: [.pdf, .data], isTargeted: $dropping) { providers in
+        .onDrop(of: BookFiles.selectable, isTargeted: $dropping) { providers in
             model.receive(providers)
             return !providers.isEmpty
         }
@@ -91,11 +92,16 @@ struct LibraryView: View {
         } message: { book in
             Text("“\(book.title)” goes away with its \(model.notes(of: book).count) notes, its bookmarks and its handwriting. The file you added it from is not touched. This cannot be undone.")
         }
-        // Every file can be chosen. With only PDF here, a PDF without its extension is gray and nobody says why.
-        .fileImporter(isPresented: $picking, allowedContentTypes: [.pdf, .epub, .data], allowsMultipleSelection: true, onCompletion: model.picked)
+        // With one file, a tap adds it. With several, a tap only marks a file and "Open" must follow, which is easy to miss.
+        .fileImporter(isPresented: $picking, allowedContentTypes: BookFiles.selectable, allowsMultipleSelection: severalFiles, onCompletion: model.picked)
     }
 
-    private func lookForCopy() { canPaste = UIPasteboard.general.contains(pasteboardTypes: [UTType.pdf.identifier]) }
+    private func pick(several: Bool) {
+        severalFiles = several
+        picking = true
+    }
+
+    private func lookForCopy() { canPaste = UIPasteboard.general.contains(pasteboardTypes: BookFiles.accepted.map(\.identifier)) }
 
     private var shelves: some View {
         HStack(spacing: 6) {
@@ -152,15 +158,16 @@ struct LibraryView: View {
     }
 
     private var addButton: some View {
-        Button("Add PDF", systemImage: "plus") { picking = true }
+        Button("Add PDF", systemImage: "plus") { pick(several: false) }
             .buttonStyle(MainButton())
+            .contextMenu { Button("Add several files", systemImage: "plus.square.on.square") { pick(several: true) } }
         .disabled(!model.isReady)
         .accessibilityIdentifier("add")
     }
 
     /// Only there when a PDF was copied in another app. Looking at the kind of content does not read it, so the system asks nothing.
     @ViewBuilder private var pasteButton: some View {
-        if canPaste { PasteButton(supportedContentTypes: [.pdf], payloadAction: model.receive).tint(Palette.button).disabled(!model.isReady) }
+        if canPaste { PasteButton(supportedContentTypes: BookFiles.accepted, payloadAction: model.receive).tint(Palette.button).disabled(!model.isReady) }
     }
 
     private var empty: some View {
