@@ -1,4 +1,4 @@
-import type { Clock, Edition, SheetAsset, SyncData, SyncType } from "@folio/core";
+import type { Clock, Edition, SheetAsset, SyncData, SyncRecord, SyncType } from "@folio/core";
 
 /** "annotation/<id>". Names a row on this device; the server sees Entry.name. */
 export type LocalKey = string;
@@ -17,14 +17,16 @@ export interface Entry {
   id: string;
   /** Name on the server. */
   name: string;
+  /** Its book, by edition, or its notebook. */
   edition: string;
-  /** The sheet it lies on. */
+  /** The sheet or notebook page it lies on. */
   sheet?: string;
   clock: Clock;
   rev: number;
   at: string;
   by: string;
   deleted?: true;
+  within?: SyncRecord["within"];
   /** Server version this row was last equal to or made from. 0: the server does not have it. */
   version: number;
   /** Has something the server does not. */
@@ -33,9 +35,12 @@ export interface Entry {
   sent: boolean;
   /** Fingerprint of the row when sync last looked. A different one now means the reader edited it. */
   print: string;
-  /** A row that waits for its book or sheet or for an app that can show it, or the details of a deleted book or sheet. */
+  /**
+   * A row that waits for its book, notebook, sheet or page, or for an app that can show it. In a deleted entry, what may
+   * still come back: details of a book, notebook, sheet or page, or a row that went `within` its notebook or page.
+   */
   data?: RowData;
-  /** Books and sheets only: the last version shared with the server. */
+  /** Books, notebooks, sheets and pages only: the last version shared with the server. */
   base?: RowData;
 }
 
@@ -81,8 +86,8 @@ export interface Snapshot {
   entries: Map<LocalKey, Entry>;
   rows: Row[];
   /**
-   * Rows the reader deleted, written by the app in the same transaction as the delete. For a book or a sheet, that
-   * alone is enough. A row that is only missing counts as lost and is fetched again; it is never deleted elsewhere.
+   * Rows the reader deleted, written by the app in the same transaction as the delete. For a book, a notebook, a
+   * sheet or a page, that alone is enough. A row that is only missing counts as lost and is fetched again; it is never deleted elsewhere.
    */
   deletions: LocalKey[];
   uploaded: Set<string>;
@@ -96,7 +101,7 @@ export interface LibraryStore {
   state(): Promise<SyncState | undefined>;
   /** One consistent read. */
   load(): Promise<Snapshot>;
-  /** All or nothing, durable, in one transaction. False, and nothing written, when a row differs from `was`. */
+  /** All or nothing, durable, in one transaction, in the given order: a book before what is in it. False, and nothing written, when a row differs from `was`. */
   commit(batch: Batch): Promise<boolean>;
 }
 

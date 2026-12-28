@@ -1,8 +1,8 @@
-import { fileKey, libraryKeys, recordKey, sealRecord, type Annotation, type Book, type LibraryKeys, type MarginSheet, type ReadingPosition, type SheetAsset, type SheetItem, type SheetStroke, type SyncType } from "@folio/core";
+import { fileKey, libraryKeys, recordKey, sealRecord, type Annotation, type Book, type LibraryKeys, type MarginSheet, type Notebook, type NotebookPage, type NotebookPlace, type ReadingPosition, type SheetAsset, type SheetItem, type SheetStroke, type SyncType } from "@folio/core";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { SyncEngine } from "./engine";
 import { RemoteError } from "./remote";
-import { makeBook, makeItem, makeNote, makePosition, makeSheet, makeSheetStroke, makeStroke, MemoryLibrary, MemoryServer, minute, WITHOUT_SHEETS } from "./testing";
+import { makeBook, makeItem, makeNote, makeNotebook, makePage, makePosition, makeSheet, makeSheetStroke, makeStroke, MemoryLibrary, MemoryServer, minute, WITHOUT_SHEETS } from "./testing";
 
 let keys: LibraryKeys;
 beforeAll(async () => void (keys = await libraryKeys("a".repeat(16), crypto.getRandomValues(new Uint8Array(32)))));
@@ -448,6 +448,198 @@ describe("margins and sheets", () => {
       for (const k of inside(a)) expect(a.library.get("sheet", k.sheetId), `seed ${seed}`).toBeDefined();
       expect([...old.library.entries.values()].filter((e) => e.dirty), `seed ${seed}`).toEqual([]);
     }
+  });
+});
+
+describe("notebooks", () => {
+  const books = (d: Device) => d.library.all<Notebook>("notebook").map((n) => `${n.title}${n.deletedAt ? " (bin)" : ""}`).sort();
+  const pages = (d: Device) => d.library.all<NotebookPage>("notebookPage").map((p) => p.text).sort();
+  const strokes = (d: Device) => d.library.all<SheetStroke>("notebookInk").map((s) => s.id).sort();
+  const edit = (d: Device, extra: Partial<Notebook>) => d.library.put("notebook", { ...d.library.get<Notebook>("notebook", "n1")!, ...extra });
+  const write = (d: Device, id: string, extra: Partial<NotebookPage>) => d.library.put("notebookPage", { ...d.library.get<NotebookPage>("notebookPage", id)!, ...extra });
+  const BIN = { deletedAt: minute(1), updatedAt: minute(1) };
+  async function withNotebook() {
+    const [ipad, phone] = [device("ipad"), device("phone")];
+    ipad.library.put("notebook", makeNotebook("n1"));
+    ipad.library.put("notebookPage", makePage("p1", "n1", "first"));
+    ipad.library.put("notebookPage", makePage("p2", "n1", "second", { order: 2 }));
+    ipad.library.put("notebookPlace", { notebookId: "n1", pageId: "p1", updatedAt: minute(0) });
+    ipad.library.put("notebookInk", makeSheetStroke("k1", "n1", "p1"));
+    ipad.library.put("notebookItem", makeItem("t1", "n1", "p1", { text: "box" }));
+    await settle(ipad, phone);
+    return { ipad, phone };
+  }
+
+  it("arrive whole, without a book, in any order, and a parent is written before what is in it", async () => {
+    const { ipad } = await withNotebook();
+    edit(ipad, { title: "renamed last" });
+    await settle(ipad);
+    server.pageSize = 1;
+    const third = device("third");
+    const seen = new Set<string>();
+    third.library.beforeCommit = (b) => {
+      for (const r of b.rows ?? []) {
+        const { notebookId, sheetId } = r.data as { notebookId?: string; sheetId?: string };
+        if (notebookId) expect(seen).toContain(`notebook/${notebookId}`);
+        if (sheetId) expect(seen).toContain(`notebookPage/${sheetId}`);
+        seen.add(`${r.type}/${r.id}`);
+      }
+    };
+    await third.sync();
+    expect(seen.size).toBe(6);
+    expect(third.library.picture()).toBe(ipad.library.picture());
+  });
+  it("join a new name, a new order and a page put away with what was typed meanwhile", async () => {
+    const { ipad, phone } = await withNotebook();
+    edit(ipad, { title: "German", updatedAt: minute(3) });
+    edit(phone, { order: -1, archived: true, updatedAt: minute(4) });
+    write(ipad, "p1", { text: "first, and more", updatedAt: minute(3) });
+    write(phone, "p1", { order: 1.5, folded: true, updatedAt: minute(4) });
+    phone.library.put("notebookPlace", { notebookId: "n1", pageId: "p2", updatedAt: minute(4) });
+    await settle(ipad, phone);
+    expect(ipad.library.get("notebook", "n1")).toMatchObject({ title: "German", order: -1, archived: true });
+    expect(ipad.library.get("notebookPage", "p1")).toMatchObject({ text: "first, and more", order: 1.5, folded: true });
+    expect(ipad.library.get<NotebookPlace>("notebookPlace", "n1")!.pageId).toBe("p2");
+    expect(pages(ipad)).toHaveLength(2);
+  });
+  it("keep both texts of a page and of a text box", async () => {
+    const { ipad, phone } = await withNotebook();
+    write(ipad, "p1", { text: "from the iPad", updatedAt: minute(3) });
+    write(phone, "p1", { text: "from the iPhone", updatedAt: minute(4) });
+    ipad.library.put("notebookItem", makeItem("t1", "n1", "p1", { text: "box A", updatedAt: minute(3) }));
+    phone.library.put("notebookItem", makeItem("t1", "n1", "p1", { text: "box B", updatedAt: minute(4) }));
+    await settle(ipad, phone);
+    expect(pages(ipad)).toEqual(["from the iPad", "from the iPhone", "second"]);
+    expect(ipad.library.all<SheetItem>("notebookItem").map((i) => i.text).sort()).toEqual(["box A", "box B"]);
+  });
+  it("go to the bin and come back, with everything in them", async () => {
+    const { ipad, phone } = await withNotebook();
+    edit(ipad, BIN);
+    await settle(ipad, phone);
+    expect([books(phone), pages(phone), strokes(phone)]).toEqual([["n1 (bin)"], ["first", "second"], ["k1"]]);
+    edit(phone, { deletedAt: undefined, updatedAt: minute(2) });
+    await settle(phone, ipad);
+    expect(books(ipad)).toEqual(["n1"]);
+    // Erased for good: everywhere, with all that was in it.
+    edit(ipad, BIN);
+    await settle(ipad, phone);
+    phone.library.remove("notebook", "n1");
+    await settle(phone, ipad);
+    expect(ipad.library.rows.size).toBe(0);
+    expect([...ipad.library.entries.values()].filter((e) => e.data && e.type !== "notebook" && e.type !== "notebookPage")).toEqual([]);
+  });
+  it("leave the bin for writing that the deleting device had not seen, whoever syncs first", async () => {
+    for (const first of ["deleted", "written"]) {
+      const { ipad, phone } = await withNotebook();
+      edit(ipad, BIN);
+      phone.library.put("notebookInk", makeSheetStroke("k2", "n1", "p2"));
+      await settle(...(first === "deleted" ? [ipad, phone] : [phone, ipad]));
+      expect([books(ipad), strokes(ipad)], first).toEqual([["n1"], ["k1", "k2"]]);
+      // Opening it is not writing.
+      edit(ipad, BIN);
+      phone.library.put("notebookPlace", { notebookId: "n1", pageId: "p2", updatedAt: minute(9) });
+      await settle(...(first === "deleted" ? [ipad, phone] : [phone, ipad]));
+      expect(books(ipad), first).toEqual(["n1 (bin)"]);
+      server = new MemoryServer();
+      await server.create(keys.keyId, "sealed");
+    }
+  });
+  it("return whole when one device erased them and another had brought them back", async () => {
+    for (const first of ["erased", "back", "interrupted"]) {
+      const { ipad, phone } = await withNotebook();
+      const whole = phone.library.picture();
+      edit(ipad, BIN);
+      await settle(ipad, phone);
+      ipad.library.remove("notebook", "n1");
+      if (first === "interrupted") {
+        // Only what was in it is gone from the server, and the phone looks at that moment.
+        server.before = () => void (server.records.size && [...ipad.library.entries.values()].filter((e) => e.deleted && !e.dirty).length >= 2 && oops());
+        const push = server.push;
+        server.push = (library, changes) => push(library, changes.slice(0, 2));
+        await ipad.sync().catch(() => undefined);
+        server.push = push;
+        server.before = undefined;
+        await phone.sync();
+        expect(books(phone)).toEqual(["n1 (bin)"]);
+      }
+      edit(phone, { deletedAt: undefined, updatedAt: minute(0) });
+      await settle(...(first === "back" ? [phone, ipad] : [ipad, phone]));
+      expect(ipad.library.picture(), first).toBe(whole);
+      server = new MemoryServer();
+      await server.create(keys.keyId, "sealed");
+    }
+  });
+  it("return, and not into the bin, for words unseen by the device that erased them", async () => {
+    const { ipad, phone } = await withNotebook();
+    edit(ipad, BIN);
+    await settle(ipad, phone);
+    write(phone, "p2", { text: "written in the bin", updatedAt: minute(5) });
+    ipad.library.remove("notebook", "n1");
+    await settle(ipad, phone);
+    expect([books(ipad), pages(ipad), strokes(ipad)]).toEqual([["n1"], ["first", "written in the bin"], ["k1"]]);
+    // The same for one page.
+    ipad.library.remove("notebookPage", "p1");
+    phone.library.put("notebookItem", makeItem("t2", "n1", "p1", { text: "unseen" }));
+    await settle(ipad, phone);
+    expect([pages(ipad), strokes(ipad)]).toEqual([["first", "written in the bin"], ["k1"]]);
+  });
+  it("wait beside an app that cannot show them, and a lost row is not a delete", async () => {
+    const { ipad, phone } = await withNotebook();
+    const old = device("old", WITHOUT_SHEETS);
+    await settle(old);
+    expect([old.library.rows.size, old.library.entries.size]).toEqual([0, 6]);
+    phone.library.rows.clear();
+    await settle(phone, ipad);
+    expect([books(phone), pages(phone), strokes(phone)]).toEqual([["n1"], ["first", "second"], ["k1"]]);
+  });
+  it("lose no typed word in random work on three devices, one of which cannot show them", async () => {
+    let erased = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      server = new MemoryServer();
+      server.pageSize = 3;
+      await server.create(keys.keyId, "sealed");
+      const next = random(seed);
+      const pick = <T>(xs: T[]) => xs[Math.floor(next() * xs.length)]!;
+      const [a, b, old] = [device("A"), device("B"), device("C", WITHOUT_SHEETS)];
+      a.library.put("notebook", makeNotebook("n1"));
+      const text = (d: Device) => [...d.library.all<NotebookPage>("notebookPage"), ...d.library.all<SheetItem>("notebookItem")].map((x) => x.text).join(" ").split(" ").filter(Boolean);
+      const alive = new Set<string>();
+      for (let step = 0; step < 50; step++) {
+        clock += 1000;
+        const d = pick([a, b, old]);
+        const here = d.library.all<NotebookPage>("notebookPage");
+        const book = d.library.get<Notebook>("notebook", "n1");
+        const now = { updatedAt: new Date(clock).toISOString() };
+        const action = next();
+        const word = `w${step}`;
+        if (action < 0.3 && book) {
+          if (here.length < 2) d.library.put("notebookPage", makePage(`p${step}`, "n1", word, now));
+          else if (next() < 0.5) {
+            const p = pick(here);
+            write(d, p.id, { text: `${p.text} ${word}`.trim(), ...now });
+          }
+          else d.library.put("notebookItem", makeItem(`t${step}`, "n1", pick(here).id, { text: word, ...now }));
+          for (const w of text(d)) alive.add(w);
+        } else if (action < 0.36 && here.length) write(d, pick(here).id, { order: step, folded: next() < 0.5, ...now });
+        else if (action < 0.42 && book) edit(d, { deletedAt: book.deletedAt ? undefined : now.updatedAt, ...now });
+        else if (action < 0.47 && book?.deletedAt) {
+          for (const w of text(d)) alive.delete(w);
+          d.library.remove("notebook", "n1");
+          erased++;
+        } else {
+          const fail = () => void (next() < 0.12 && oops());
+          server.before = fail;
+          server.after = fail;
+          await d.sync().catch((e: unknown) => expect(e).toBeInstanceOf(RemoteError));
+          server.before = server.after = undefined;
+        }
+      }
+      for (let i = 0; i < 5; i++) for (const d of [a, b, old]) await d.sync();
+      expect(b.library.picture(), `seed ${seed}`).toBe(a.library.picture());
+      expect([...alive].filter((w) => !text(a).includes(w)), `lost, seed ${seed}`).toEqual([]);
+      for (const d of [a, b, old]) expect([...d.library.entries.values()].filter((e) => e.dirty), `seed ${seed}`).toEqual([]);
+    }
+    expect(erased).toBeGreaterThan(50);
   });
 });
 

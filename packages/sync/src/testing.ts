@@ -1,5 +1,5 @@
 /** In-memory parts for tests, here and in the extension. Not exported from the package index. */
-import { canonical, type Annotation, type Book, type Edition, type InkStroke, type MarginSheet, type SheetAsset, type SheetItem, type SheetStroke, type SyncType } from "@folio/core";
+import { canonical, type Annotation, type Book, type Edition, type InkStroke, type MarginSheet, type Notebook, type NotebookPage, type SheetAsset, type SheetItem, type SheetStroke, type SyncType } from "@folio/core";
 import { RemoteError, type Change, type LibraryInfo, type RecordRemote } from "./remote";
 import { localKey, type Batch, type Entry, type FileStore, type LibraryStore, type LocalKey, type RowData, type SecretStore, type Snapshot, type SyncState } from "./store";
 
@@ -20,16 +20,19 @@ export class MemoryLibrary implements LibraryStore {
   beforeCommit?: (batch: Batch) => void;
 
   put(type: SyncType, data: RowData) {
-    const id = type === "position" ? (data as { editionId: string }).editionId : (data as { id: string }).id;
+    const { id: own, notebookId, editionId } = data as { id?: string; notebookId?: string; editionId?: string };
+    const id = own ?? notebookId ?? editionId!;
     this.rows.set(localKey(type, id), { type, id, data: copy(data) });
   }
-  /** What the app does: removes the row and says so. A book and a sheet take their rows with them. */
+  /** What the app does: removes the row and says so. A book, a notebook, a sheet and a page take their rows with them. */
   remove(type: SyncType, id: string) {
     const k = localKey(type, id);
     const row = this.rows.get(k);
     this.rows.delete(k);
     this.deletions.add(k);
-    if (type === "sheet") for (const [c, r] of this.rows) if ((r.data as { sheetId?: string }).sheetId === id) this.rows.delete(c);
+    if (type === "sheet" || type === "notebookPage") for (const [c, r] of this.rows) if ((r.data as { sheetId?: string }).sheetId === id) this.rows.delete(c);
+    if (type === "notebook")
+      for (const [c, r] of this.rows) if (r.type.startsWith("notebook") && [(r.data as NotebookPage).notebookId, (r.data as SheetItem).editionId].includes(id)) this.rows.delete(c);
     if (type !== "book" || !row) return;
     const edition = (row.data as Book).edition.id;
     for (const [c, r] of this.rows) if ((r.data as { editionId?: string }).editionId === edition) this.rows.delete(c);
@@ -160,6 +163,12 @@ export const makeSheetStroke = (id: string, edition: string, sheetId: string, or
 });
 export const makeItem = (id: string, edition: string, sheetId: string, extra: Partial<SheetItem> = {}): SheetItem => ({
   id, editionId: edition, sheetId, kind: "text", x: 0.5, y: 0.25, w: 0.5, h: 0.125, rotation: 0, order: 0, createdAt: minute(0), updatedAt: minute(0), ...extra,
+});
+export const makeNotebook = (id: string, extra: Partial<Notebook> = {}): Notebook => ({
+  id, title: id, cover: "navy", paperStyle: "ruled", direction: "rtl", order: 1, archived: false, createdAt: minute(0), updatedAt: minute(0), ...extra,
+});
+export const makePage = (id: string, notebookId: string, text = "", extra: Partial<NotebookPage> = {}): NotebookPage => ({
+  id, notebookId, order: 1, paperStyle: "ruled", text, folded: false, createdAt: minute(0), updatedAt: minute(0), ...extra,
 });
 export const makePosition = (edition: string, page: number, at: number) => ({
   editionId: edition, locator: place(edition, page), progress: page / 100, label: String(page), updatedAt: minute(at),

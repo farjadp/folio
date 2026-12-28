@@ -18,8 +18,8 @@ export function addSyncStores(db: IDBDatabase): void {
 }
 
 /**
- * Call in the same transaction that deletes the row (add "syncDeletions" to its stores). For a book or a sheet, that
- * alone is enough. Harmless while sync is off.
+ * Call in the same transaction that deletes the row (add "syncDeletions" to its stores). For a book, a notebook, a
+ * sheet or a page, that alone is enough. Harmless while sync is off.
  */
 export const markDeleted = (tx: IDBTransaction, type: SyncType, id: string) => void tx.objectStore(DELETIONS).put(1, `${type}/${id}`);
 
@@ -37,7 +37,7 @@ const finished = (tx: IDBTransaction) =>
 /** For the website and the extension. `open` returns the library's open database. */
 export function idbLibrary(open: () => Promise<IDBDatabase>): LibraryStore {
   return {
-    // The web reader cannot show margins and sheets yet. They stay beside the library and are never lost.
+    // The web reader cannot show margins, sheets and notebooks yet. They stay beside the library and are never lost.
     kinds: KINDS,
     state: async () => result((await open()).transaction(META).objectStore(META).get("state")),
 

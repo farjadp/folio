@@ -8,7 +8,7 @@ import { hashFile } from "../src/files";
 import { acceptBooks, offerBook } from "../src/handoff";
 import { remote } from "../src/remote";
 import { Sender } from "../src/sender";
-import { makeBook, makeItem, makeNote, makeSheet, MemoryFiles, MemoryLibrary, MemorySecrets, WITHOUT_SHEETS } from "../src/testing";
+import { makeBook, makeItem, makeNote, makeNotebook, makePage, makeSheet, MemoryFiles, MemoryLibrary, MemorySecrets, WITHOUT_SHEETS } from "../src/testing";
 import { startServer, type Server } from "./server";
 
 /** The real client against the real server, both on this computer. */
@@ -396,6 +396,24 @@ describe("pictures on a sheet", () => {
     network = (r) => void asked.push(r);
     await other.sync.syncNow();
     expect(asked.filter((r) => r.includes("files/"))).toEqual([]);
+  });
+  it("are shared with a notebook, and stay while the notebook is in the bin", async () => {
+    const { d, code } = await withPicture();
+    d.library.put("notebook", makeNotebook("n1"));
+    d.library.put("notebookPage", makePage("q1", "n1"));
+    d.library.put("notebookItem", makeItem("i1", "n1", "q1", { kind: "image", asset }));
+    await d.sync.syncNow();
+    expect(await pictures()).toBe(1);
+    d.library.remove("sheet", "s1");
+    d.library.put("notebook", makeNotebook("n1", { deletedAt: new Date(clock).toISOString() }));
+    await d.sync.syncNow();
+    clock += 31 * DAY;
+    const other = await second(code);
+    expect([await pictures(), other.files.images.size]).toEqual([1, 1]);
+    d.library.remove("notebook", "n1");
+    await d.sync.syncNow();
+    await second(code);
+    expect(await pictures()).toBe(0);
   });
   it("can come after their item, and a damaged one keeps no other away", async () => {
     const { d, code } = await withPicture();
