@@ -132,8 +132,16 @@ function mergeBook(winner: Book, loser: Book, base: Book): Book {
 }
 
 /**
+ * Two clocks can be concurrent only because a third device merged one version again. When the author of `one` had read
+ * the very edit that `other` holds, and then replaced or deleted it, that is no conflict. If in doubt: false. A book can
+ * hold fields of both sides, so there it is always in doubt.
+ */
+const hadRead = (one: SyncRecord, other: SyncRecord) => one.type !== "book" && (one.clock[other.by] ?? 0) >= other.clock[other.by]!;
+
+/**
  * Joins two versions of one record. Pure, the same for (a, b) and (b, a), and safe to repeat.
  * - One was made knowing the other: it wins.
+ * - One side had read the edit that the other holds (see hadRead): it wins, without a copy.
  * - Deleted on one side, edited on the other without knowing: the edit stays.
  * - Annotation or bookmark edited on both: the later one stays and the other becomes a conflict copy.
  * - Position or moved stroke: the later one stays. Book: see mergeBook; `base` is the last version both sides had.
@@ -144,9 +152,12 @@ export function mergeRecords<T extends SyncType>(a: SyncRecord<T>, b: SyncRecord
   if (order === "after") return { record: a, copies: [] };
   if (order === "before") return { record: b, copies: [] };
   let [winner, loser] = compareEdits(a, b) >= 0 ? [a, b] : [b, a];
-  if (winner.deleted && !loser.deleted) [winner, loser] = [loser, winner];
+  const winnerRead = order === "concurrent" && hadRead(winner, loser);
+  const loserRead = order === "concurrent" && hadRead(loser, winner);
+  if (loserRead && !winnerRead) [winner, loser] = [loser, winner];
+  else if (winner.deleted && !loser.deleted && winnerRead === loserRead) [winner, loser] = [loser, winner];
   const record: SyncRecord<T> = { ...winner, clock: joinClocks(a.clock, b.clock), rev: Math.max(a.rev, b.rev) };
-  if (loser.deleted || content(a) === content(b)) return { record, copies: [] };
+  if (winnerRead || loserRead || winner.deleted || loser.deleted || content(a) === content(b)) return { record, copies: [] };
   if (a.type === "book" && base) record.data = mergeBook(winner.data as Book, loser.data as Book, base) as SyncData[T];
   return { record, copies: a.type === "annotation" || a.type === "bookmark" ? [conflictCopy(loser)] : [] };
 }
