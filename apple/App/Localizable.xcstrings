@@ -2994,17 +2994,6 @@
         }
       }
     },
-    "The page sounds once, when it really turns. The silent switch of the iPad mutes everything. The background plays only while a book is open.": {
-      "extractionState": "manual",
-      "localizations": {
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "صدای ورق فقط یک بار و وقتی صفحه واقعاً برمی‌گردد پخش می‌شود. حالت بی‌صدای آیپد همه را قطع می‌کند. صدای زمینه فقط وقتی کتابی باز است پخش می‌شود."
-          }
-        }
-      }
-    },
     "Page turning": {
       "extractionState": "manual",
       "localizations": {
@@ -3045,6 +3034,61 @@
           "stringUnit": {
             "state": "translated",
             "value": "فوری"
+          }
+        }
+      }
+    },
+    "The page sounds once, when it really turns. Silent Mode mutes Folio; it is the bell in Control Center. The background plays only while a book is open.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صفحه فقط وقتی واقعاً ورق می‌خورد یک بار صدا می‌دهد. حالت بی‌صدای آیپد (نشان زنگ در مرکز کنترل) صدای Folio را قطع می‌کند. صدای پس‌زمینه فقط وقتی کتابی باز است پخش می‌شود."
+          }
+        }
+      }
+    },
+    "Play a page": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پخش نمونهٔ صدای ورق"
+          }
+        }
+      }
+    },
+    "The iPad did not allow sound now. Another app may be using it, for example a call.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آیپد الان اجازهٔ پخش صدا نداد. شاید برنامهٔ دیگری از صدا استفاده می‌کند، مثلاً یک تماس."
+          }
+        }
+      }
+    },
+    "The volume of the iPad is at zero. Raise it with the volume buttons.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صدای آیپد روی صفر است. با دکمه‌های صدا آن را زیاد کنید."
+          }
+        }
+      }
+    },
+    "If you heard nothing, open Control Center and turn off Silent Mode (the bell), then check the volume and your headphones.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اگر چیزی نشنیدید، مرکز کنترل را باز کنید و حالت بی‌صدا (نشان زنگ) را خاموش کنید. بعد بلندی صدا و هدفون را بررسی کنید."
           }
         }
       }
