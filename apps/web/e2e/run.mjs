@@ -93,11 +93,20 @@ const select = async (page, words, root) => {
   return box;
 };
 const rows = (page, store) =>
-  page.evaluate((s) => new Promise((ok) => {
+  page.evaluate((s) => new Promise((ok, no) => {
     const r = indexedDB.open("folio");
+    const stuck = setTimeout(() => no(new Error(`IndexedDB did not answer for ${s}: ${r.readyState}`)), 8000);
+    r.onerror = () => no(r.error);
+    // The app has not made its database yet. Opening it here would create an empty one, so back out.
+    r.onupgradeneeded = () => { r.transaction.abort(); clearTimeout(stuck); ok([]); };
     r.onsuccess = () => {
-      const q = r.result.transaction(s).objectStore(s).getAll();
-      q.onsuccess = () => { r.result.close(); ok(q.result); };
+      try {
+        const q = r.result.transaction(s).objectStore(s).getAll();
+        q.onsuccess = () => { clearTimeout(stuck); r.result.close(); ok(q.result); };
+        q.onerror = () => no(q.error);
+      } catch (e) {
+        no(e);
+      }
     };
   }), store);
 const foot = (page) => page.locator(".reader-foot").innerText();
@@ -110,7 +119,14 @@ const clean = (page) => {
 const results = [];
 const queue = [];
 const only = process.argv[2];
-const test = (name, run) => (!only || name.includes(only)) && queue.push([name, run]);
+/** Playwright does not time these waits itself. Name the one that got stuck. */
+const within = (promise, what) => {
+  let timer;
+  return Promise.race([promise, new Promise((_, no) => { timer = setTimeout(() => no(new Error(`stuck: ${what}`)), 10_000); })]).finally(() => clearTimeout(timer));
+};
+// node e2e/run.mjs Backup 20   runs one test many times, to catch a flaky one.
+const times = Number(process.argv[3] ?? 1);
+const test = (name, run) => { if (!only || name.includes(only)) for (let i = 0; i < times; i++) queue.push([name, run]); };
 async function worker() {
   for (let next = queue.shift(); next; next = queue.shift()) {
     const [name, run] = next;
@@ -471,7 +487,7 @@ test("Backup restores into an empty browser; damaged backup changes nothing", as
   await one.waitForTimeout(150);
   await one.goto(URL_ + "#/settings");
   const [file] = await Promise.all([one.waitForEvent("download"), button(one, "ساختن پشتیبان").click()]);
-  const bytes = readFileSync(await file.path());
+  const bytes = readFileSync(await within(file.path(), "backup download"));
   const want = { books: await rows(one, "books"), annotations: await rows(one, "annotations"), ink: await rows(one, "ink"), positions: await rows(one, "positions") };
 
   const two = await open();
@@ -488,14 +504,14 @@ test("Backup restores into an empty browser; damaged backup changes nothing", as
   for (const k of Object.keys(want)) assert.deepEqual(await rows(two, k), want[k], k);
   // The original file came back byte for byte.
   const hash = createHash("sha256").update(F.pdfEn.buffer).digest("hex");
-  const stored = await two.evaluate((h) => new Promise((ok) => {
+  const stored = await within(two.evaluate((h) => new Promise((ok) => {
     indexedDB.open("folio").onsuccess = (e) => {
       e.target.result.transaction("files").objectStore("files").get(h).onsuccess = async (q) => {
         const d = await crypto.subtle.digest("SHA-256", await q.target.result.arrayBuffer());
         ok([...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join(""));
       };
     };
-  }), hash);
+  }), hash), "stored original");
   assert.equal(stored, hash);
   await two.getByTestId("restore").setInputFiles({ name: "x.folio", mimeType: "application/zip", buffer: bytes });
   await two.waitForTimeout(500);
