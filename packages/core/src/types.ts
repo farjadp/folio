@@ -182,6 +182,55 @@ export interface SheetAsset {
   sizeBytes: number;
 }
 
+/**
+ * A notebook of the reader's own, which belongs to no book. First written by the iPad app, database version 5.
+ * It travels in a backup as the optional tables `notebooks`, `notebookPages`, `notebookPlaces`, `notebookInk` and `notebookItems`.
+ * Older code ignores all five. A notebook is never an Edition and never a MarginSheet: older code would call a sheet without its book damaged.
+ */
+export interface Notebook {
+  id: string;
+  title: string;
+  /** Neutral name of a colour: "navy", "sage", "clay", "brass", "plum" or "slate". Show an unknown one as navy and keep its name. */
+  cover: string;
+  /** Style of new pages. See MarginSheet.paperStyle. */
+  paperStyle: string;
+  /** On which side the notebook opens. The reader can change it. The text on a page finds its own direction. */
+  direction: Direction;
+  /** The reader's own order, lowest first, then createdAt, then id. May be a fraction, see orderBetween(). */
+  order: number;
+  archived: boolean;
+  /** Set when the reader deleted it. It can be brought back for NOTEBOOK_KEPT_DAYS; then it goes, with its pages. */
+  deletedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** One page of a Notebook. The paper is that of a MarginSheet: the same units, and it grows downwards. */
+export interface NotebookPage {
+  id: string;
+  notebookId: string;
+  /** Lowest first, then createdAt, then id. May be a fraction, so putting a page between two others changes one record. */
+  order: number;
+  title?: string;
+  paperStyle: string;
+  text: string;
+  /** Put away by the reader. Nothing is deleted. */
+  folded: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** The last page and the last use. Apart from the notebook, so opening one never looks newer than a change of its name. */
+export interface NotebookPlace {
+  notebookId: string;
+  pageId: string;
+  updatedAt: string;
+}
+
+/** SheetStroke and SheetItem on a page of a notebook: `editionId` is the id of the notebook and `sheetId` the id of the page. */
+export type NotebookStroke = SheetStroke;
+export type NotebookItem = SheetItem;
+
 /** A word saved for LingOS. Contract only: no client creates it yet (card K05). */
 export interface VocabularyCapture {
   id: string;
