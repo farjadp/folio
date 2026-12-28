@@ -5,6 +5,7 @@ import {
 import { unzipSync, Zip, ZipPassThrough } from "fflate";
 import { addBook, db, readAll, writeAll } from "./db";
 import { BookError, Epub } from "./epub";
+import { fa } from "./ui";
 
 export const now = () => new Date().toISOString();
 export const newId = () => crypto.randomUUID();
@@ -18,19 +19,20 @@ export type ImportResult = { kind: "added"; book: Book } | { kind: "duplicate"; 
 const RTL_LANG = /^(fa|ar|he|ur|ps|ckb|yi|dv|sd|ug)\b/i;
 
 /** Reads and checks the whole book before anything is saved. The bytes are stored exactly as received. */
-export async function importBook(file: File): Promise<ImportResult> {
+export async function importBook(file: File, keepSecondCopy = false): Promise<ImportResult> {
   const data = new Uint8Array(await file.arrayBuffer());
   const hash = await sha256(data);
-  const same = (await (await db()).getAll("books")).find((b) => b.edition.sha256 === hash);
-  if (same) return { kind: "duplicate", book: same };
+  const same = (await (await db()).getAll("books")).filter((b) => b.edition.sha256 === hash);
+  if (same[0] && !keepSecondCopy) return { kind: "duplicate", book: same[0] };
 
   const isPdf = new TextDecoder("latin1").decode(data.subarray(0, 1024)).includes("%PDF-");
   const isZip = data[0] === 0x50 && data[1] === 0x4b;
   if (!isPdf && !isZip) throw new BookError("unsupported");
   const meta = isPdf ? await readPdfMeta(data.slice()) : await readEpubMeta(data);
   const at = now();
+  const title = meta.title || file.name.replace(/\.(pdf|epub)$/i, "");
   const book: Book = {
-    id: newId(), title: meta.title || file.name.replace(/\.(pdf|epub)$/i, ""), author: meta.author, direction: meta.direction,
+    id: newId(), title: title + (same.length ? ` (نسخهٔ ${fa(same.length + 1)})` : ""), author: meta.author, direction: meta.direction,
     ...(meta.language && { language: meta.language }), ...(meta.cover && { cover: meta.cover }),
     status: "reading", favorite: false, createdAt: at, updatedAt: at,
     edition: { id: newId(), format: isPdf ? "pdf" : "epub", fileName: file.name, sha256: hash, sizeBytes: data.length, importedAt: at },
@@ -85,7 +87,8 @@ export async function createBackup(): Promise<Blob> {
   const json = encoder.encode(JSON.stringify(data));
   const manifest: Manifest = {
     format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: now(), dataSha256: await sha256(json),
-    files: data.books.map((b) => ({ sha256: b.edition.sha256, sizeBytes: b.edition.sizeBytes })),
+    // Two copies of one book share one file.
+    files: [...new Map(data.books.map((b) => [b.edition.sha256, { sha256: b.edition.sha256, sizeBytes: b.edition.sizeBytes }])).values()],
   };
   const parts: BlobPart[] = [];
   let failure: Error | null = null;
@@ -136,11 +139,16 @@ export async function restoreBackup(file: Blob): Promise<{ books: number; notes:
 
 function merge(here: LibraryData, incoming: LibraryData): LibraryData {
   // The same file imported separately on two devices has two ids. Notes move to the copy already here.
+  // Each copy here takes at most one incoming copy, so a deliberate second copy stays separate.
   const editions = new Map<string, string>();
+  const taken = new Set(incoming.books.map((b) => b.edition.id));
   const books = incoming.books.filter((b) => {
-    const mine = here.books.find((h) => h.edition.sha256 === b.edition.sha256);
-    if (mine) editions.set(b.edition.id, mine.edition.id);
-    return !mine;
+    if (here.books.some((h) => h.edition.id === b.edition.id)) return false;
+    const mine = here.books.find((h) => h.edition.sha256 === b.edition.sha256 && !taken.has(h.edition.id));
+    if (!mine) return true;
+    taken.add(mine.edition.id);
+    editions.set(b.edition.id, mine.edition.id);
+    return false;
   });
   const move = <T extends { editionId: string; locator?: { editionId: string } }>(r: T): T => {
     const editionId = editions.get(r.editionId) ?? r.editionId;

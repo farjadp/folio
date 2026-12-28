@@ -7,9 +7,11 @@ export interface Settings {
   /** 0 keeps the book's own value. */
   lineHeight: number;
   font: "book" | "vazirmatn" | "serif";
+  /** Space around EPUB text. */
+  margin: "narrow" | "normal" | "wide";
   hideNotes: boolean;
 }
-const DEFAULTS: Settings = { theme: "light", fontSize: 20, lineHeight: 0, font: "book", hideNotes: false };
+const DEFAULTS: Settings = { theme: "light", fontSize: 20, lineHeight: 0, font: "book", margin: "normal", hideNotes: false };
 const KEY = "folio-settings";
 
 let current: Settings = (() => {

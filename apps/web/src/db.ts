@@ -40,6 +40,12 @@ export async function remove(table: Table, id: string) {
   await Promise.all([tx.store.delete(id), tx.done]);
 }
 
+/** One transaction, so a moved stroke is never lost between the old place and the new one. */
+export async function changeInk(add: InkStroke[], dropIds: string[]) {
+  const tx = (await db()).transaction("ink", "readwrite", strict);
+  await Promise.all([...dropIds.map((id) => tx.store.delete(id)), ...add.map((s) => tx.store.put(s)), tx.done]);
+}
+
 export async function addBook(book: Book, file: Blob) {
   const tx = (await db()).transaction(["books", "files"], "readwrite", strict);
   await Promise.all([tx.objectStore("files").put(file, book.edition.sha256), tx.objectStore("books").put(book), tx.done]);
@@ -47,11 +53,10 @@ export async function addBook(book: Book, file: Blob) {
 
 export async function deleteBook(book: Book) {
   const tx = (await db()).transaction(ALL, "readwrite", strict);
-  const work: Promise<unknown>[] = [
-    tx.objectStore("books").delete(book.id),
-    tx.objectStore("files").delete(book.edition.sha256),
-    tx.objectStore("positions").delete(book.edition.id),
-  ];
+  // A second copy of the same file shares the stored bytes.
+  const shared = (await tx.objectStore("books").getAll()).some((b) => b.id !== book.id && b.edition.sha256 === book.edition.sha256);
+  const work: Promise<unknown>[] = [tx.objectStore("books").delete(book.id), tx.objectStore("positions").delete(book.edition.id)];
+  if (!shared) work.push(tx.objectStore("files").delete(book.edition.sha256));
   for (const name of ["bookmarks", "annotations", "ink"] as const) {
     const store = tx.objectStore(name);
     for (const key of await store.index("edition").getAllKeys(book.edition.id)) work.push(store.delete(key));

@@ -14,5 +14,5 @@
 
 - Start: re-read the Notion master page, its comments and the Build Board. Compare the feature register with the board's Covers column. Record the date and result on card Q01.
 - Take one card, set it In progress. Set it Verified only when every acceptance line has evidence; otherwise In review, with the gap written down.
-- `packages/core` is the contract. A change to a stored shape needs a version number, a migration and a new fixture, on every platform.
+- `packages/core` is the contract. A change to a stored shape needs a version number, a migration and a new fixture, on every platform. A new optional field that old code can ignore needs only a comment in `types.ts`.
 - Book files are hostile input. Keep the EPUB allowlist in `apps/web/src/epub.ts` and the CSP in `apps/web/vite.config.ts` closed by default.

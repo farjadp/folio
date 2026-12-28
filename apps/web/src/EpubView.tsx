@@ -322,7 +322,7 @@ export function EpubView({ ref, book, file, start, annotations, settings, onRead
     const rect = rectAt(chapter.text, anchor.current);
     show(chapter, rect ? pageOfRect(rect) : page.current, true);
   });
-  useLayoutEffect(() => relayout(), [settings.fontSize, settings.lineHeight, settings.font]);
+  useLayoutEffect(() => relayout(), [settings.fontSize, settings.lineHeight, settings.font, settings.margin]);
   useEffect(() => {
     const o = new ResizeObserver(() => relayout());
     o.observe(viewport.current!);
@@ -368,7 +368,10 @@ export function EpubView({ ref, book, file, start, annotations, settings, onRead
   const click = useCallback(
     (e: React.MouseEvent) => {
       const link = (e.target as Element).closest<HTMLElement>("[data-internal],[data-external]");
-      if (link) return follow(link);
+      if (link) {
+        e.preventDefault();
+        return follow(link);
+      }
       if (!chapter || settings.hideNotes || !getSelection()?.isCollapsed) return;
       const hit = annotations.find((a) => {
         if (a.locator.kind !== "epub" || a.locator.href !== epub!.spine[chapter.index]!.href) return false;
@@ -376,13 +379,15 @@ export function EpubView({ ref, book, file, start, annotations, settings, onRead
         const rects = r.status === "exact" ? chapter.text.range(r.start, r.end)?.getClientRects() : undefined;
         return [...(rects ?? [])].some((b) => e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom);
       });
-      if (hit) onOpenAnnotation(hit.id);
+      if (!hit) return;
+      e.preventDefault();
+      onOpenAnnotation(hit.id);
     },
     [chapter, annotations, settings.hideNotes, epub],
   );
 
   return (
-    <div className="epub-page" onClick={click} onKeyDown={(e) => e.key === "Enter" && follow(e.target as HTMLElement)}>
+    <div className="epub-page" data-margin={settings.margin} onClick={click} onKeyDown={(e) => e.key === "Enter" && follow(e.target as HTMLElement)}>
       <div className="epub-viewport" ref={viewport} dir={book.direction}>
         <div className="epub-columns" ref={columns} dir={book.direction} data-testid="epub" />
       </div>

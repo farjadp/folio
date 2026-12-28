@@ -36,6 +36,7 @@ export function Library() {
   const [busy, setBusy] = useState("");
   const [dragging, setDragging] = useState(false);
   const [editing, setEditing] = useState<Book>();
+  const [twins, setTwins] = useState<{ file: File; book: Book }[]>([]);
   const input = useRef<HTMLInputElement>(null);
 
   const refresh = async () => {
@@ -50,12 +51,12 @@ export function Library() {
     });
   }, []);
 
-  const bring = async (files: Iterable<File>) => {
+  const bring = async (files: Iterable<File>, keepSecondCopy = false) => {
     for (const file of files) {
       setBusy(file.name);
       try {
-        const r = await importBook(file);
-        if (r.kind === "duplicate") toast(`«${r.book.title}» قبلاً در کتابخانه هست. نسخهٔ دوم ساخته نشد.`, { action: { label: "باز کردن", run: () => openBook(r.book.id) } });
+        const r = await importBook(file, keepSecondCopy);
+        if (r.kind === "duplicate") setTwins((l) => [...l, { file, book: r.book }]);
         else toast(`«${r.book.title}» اضافه شد.`, { action: { label: "خواندن", run: () => openBook(r.book.id) } });
       } catch (e) {
         const full = (e as Error).name === "QuotaExceededError";
@@ -88,6 +89,7 @@ export function Library() {
     </>
   );
 
+  const twin = twins[0];
   return (
     <div
       className={dragging ? "library dragging" : "library"}
@@ -95,6 +97,15 @@ export function Library() {
       onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setDragging(false)}
       onDrop={(e) => { e.preventDefault(); setDragging(false); void bring([...e.dataTransfer.files]); }}
     >
+      {twin && (
+        <Dialog key={twins.length} title="این فایل تکراری است" onClose={() => setTwins((l) => l.slice(1))}>
+          <p>«<bdi>{twin.book.title}</bdi>» قبلاً در کتابخانه هست. نسخهٔ دوم، یادداشت‌ها و جای خواندن جدای خودش را دارد.</p>
+          <div className="row">
+            <button type="button" className="primary" autoFocus onClick={() => openBook(twin.book.id)}>باز کردن همان کتاب</button>
+            <button type="button" onClick={(e) => { e.currentTarget.closest("dialog")!.close(); void bring([twin.file], true); }}>نگه داشتن نسخهٔ دوم</button>
+          </div>
+        </Dialog>
+      )}
       {books && !books.length ? (
         <section className="empty">
           <img src="./favicon.svg" alt="" width="96" height="96" />

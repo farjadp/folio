@@ -1,25 +1,25 @@
-/* The only place with color values. Base palette: branding/Folio-Kit/Web/colors.css.
-   Still open: the Engineering Pack lists another palette (see docs/11-DECISIONS.md, web section). */
+/* App colors. Source: the owner's Stitch export, folio_design_system.md (2026-12-28). Same values as docs/05-UI-UX.md.
+   The logo keeps the Brand Kit colors. Ink and PDF marks have their own colors because the page is always white paper. */
 :root {
-  --folio-ink: #081d49;
-  --folio-sun: #efac32;
-  --folio-page: #fff6e2;
-  --folio-paper: #fffaf3;
+  --navy: #192d42;
+  --brass: #b39b68;
+  --ivory: #f8f4eb;
 
-  --bg: var(--folio-paper);
-  --sheet: #fffdf9;
-  --raised: var(--folio-page);
-  --text: var(--folio-ink);
-  --muted: #56607a;
-  --line: #e6dcc6;
-  --accent: var(--folio-sun);
-  --button: var(--folio-ink);
-  --on-button: var(--folio-page);
-  --danger: #9c2f1c;
-  --hl-sun: #fbd98b;
-  --hl-sage: #c5ddbd;
-  --hl-clay: #f3c3b0;
-  --hl-sky: #bfd6ee;
+  --bg: var(--ivory);
+  --sheet: #fefcf8;
+  --raised: #f4f0e7;
+  --text: #35332f;
+  --muted: #615e59;
+  --line: #e6e2d9;
+  --accent: var(--brass);
+  --button: var(--navy);
+  --on-button: var(--ivory);
+  /* Terracotta, darker: #a65e48 is only 4.4:1 on ivory. */
+  --danger: #8f4c38;
+  --hl-sun: #fbdfa7;
+  --hl-sage: #d3dbc6;
+  --hl-clay: #f3cfc3;
+  --hl-sky: #d6e3ff;
   --ui: "Vazirmatn Variable", system-ui, sans-serif;
   --serif: Georgia, "Noto Naskh Arabic", "Times New Roman", serif;
   color-scheme: light;
@@ -27,31 +27,30 @@
 :root[data-theme="white"] {
   --bg: #ffffff;
   --sheet: #ffffff;
-  --raised: #f3f4f7;
-  --line: #dfe2ea;
+  --raised: #f4f4f2;
+  --line: #e2e1dd;
 }
 :root[data-theme="sepia"] {
-  --bg: #f3e6cb;
-  --sheet: #f8eed8;
-  --raised: #ecdcba;
-  --text: #3b2c17;
-  --muted: #6b5836;
-  --line: #d8c499;
-  --button: #3b2c17;
+  --bg: #efe3cd;
+  --sheet: #f5ebd8;
+  --raised: #e8d9bd;
+  --text: #3b2f1d;
+  --muted: #655338;
+  --line: #d6c6a4;
 }
 :root[data-theme="dark"] {
-  --bg: #0b1428;
-  --sheet: #101b33;
-  --raised: #182543;
-  --text: #ece4d2;
-  --muted: #a3abbd;
-  --line: #2a3858;
-  --button: var(--folio-sun);
-  --on-button: var(--folio-ink);
-  --danger: #f09a83;
-  --hl-sun: #6d5113;
-  --hl-sage: #35563a;
-  --hl-clay: #71392a;
-  --hl-sky: #2c4c75;
+  --bg: #071d31;
+  --sheet: #0d2438;
+  --raised: #192d42;
+  --text: #ece6d9;
+  --muted: #c9c6be;
+  --line: #35485e;
+  --button: var(--brass);
+  --on-button: #071d31;
+  --danger: #eda995;
+  --hl-sun: #56441a;
+  --hl-sage: #3d4f3a;
+  --hl-clay: #6b3a2b;
+  --hl-sky: #254778;
   color-scheme: dark;
 }

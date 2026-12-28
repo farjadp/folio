@@ -467,7 +467,10 @@ test("Import: duplicate, damaged, locked and foreign files", async () => {
     assert.equal((await rows(page, "books")).length, 1);
     assert.equal((await rows(page, "files")).length, 1);
   };
-  await refuse({ ...F.fa, name: "renamed.epub" }, "قبلاً در کتابخانه هست");
+  await page.getByTestId("import").setInputFiles({ ...F.fa, name: "renamed.epub" });
+  await page.getByRole("dialog", { name: "این فایل تکراری است" }).waitFor();
+  await button(page, "بستن").click();
+  assert.equal((await rows(page, "books")).length, 1, "closing the question must not add a copy");
   await refuse(F.broken, "سالم نیست");
   await refuse(F.brokenEpub, "سالم نیست");
   await refuse(F.drm, "DRM");
@@ -520,6 +523,157 @@ test("Backup restores into an empty browser; damaged backup changes nothing", as
   assert.equal(await two.locator(".mark.underline").count(), 1);
   assert.equal(await two.locator(".ink path").count(), 2);
   clean(two);
+});
+
+test("LIB-05: a second copy is kept on purpose, with its own notes", async () => {
+  const page = await open();
+  await add(page, F.fa);
+  await page.getByTestId("import").setInputFiles(F.fa);
+  await button(page, "نگه داشتن نسخهٔ دوم").click();
+  await page.locator(".toast", { hasText: "اضافه شد" }).last().waitFor();
+  await page.getByRole("button", { name: "خواندن آیین خواندن (نسخهٔ ۲)" }).waitFor();
+  assert.equal((await rows(page, "files")).length, 1, "the same bytes are stored once");
+  await read(page, "آیین خواندن (نسخهٔ ۲)");
+  await select(page, "جملهٔ نشان‌دار آغاز", ".book-doc");
+  await button(page, "هایلایت سبز").click();
+  await page.waitForTimeout(150);
+  const books = await rows(page, "books");
+  const second = books.find((b) => b.title.includes("۲"));
+  assert.deepEqual((await rows(page, "annotations")).map((a) => a.editionId), [second.edition.id]);
+
+  await page.goto(URL_ + "#/settings");
+  const [file] = await Promise.all([page.waitForEvent("download"), button(page, "ساختن پشتیبان").click()]);
+  const backup = { name: "x.folio", mimeType: "application/zip", buffer: readFileSync(await within(file.path(), "backup download")) };
+  const two = await open();
+  await add(two, F.fa); // Same book, other id: takes one of the two copies.
+  await two.goto(URL_ + "#/settings");
+  for (let i = 1; i <= 2; i++) {
+    await two.getByTestId("restore").setInputFiles(backup);
+    await two.getByText("بازگردانی تمام شد").nth(i - 1).waitFor();
+    assert.equal((await rows(two, "books")).length, 2, `restore ${i} changed the number of copies`);
+    assert.equal((await rows(two, "annotations")).length, 1);
+  }
+
+  await page.goto(URL_ + "#/");
+  await button(page, "مشخصات آیین خواندن").click();
+  await button(page, "حذف کتاب").click();
+  await button(page, "حذف برای همیشه").click();
+  await page.waitForTimeout(200);
+  const left = await rows(page, "books");
+  assert.equal(left.length, 1);
+  assert.equal((await rows(page, "files")).length, 1, "deleting one copy took the file from the other");
+  await read(page, left[0].title);
+  clean(page);
+  clean(two);
+});
+
+test("INK-01: strokes are chosen and moved, with undo, on a turned page too", async () => {
+  const page = await open();
+  await add(page, F.pdfEn);
+  await read(page, "Margins");
+  const at = async (x, y) => { const b = await page.locator(".sheet").boundingBox(); return [b.x + b.width * x, b.y + b.height * y]; };
+  const drag = async (...points) => {
+    await page.mouse.move(...(await at(...points[0]))); await page.mouse.down();
+    for (const p of points.slice(1)) await page.mouse.move(...(await at(...p)), { steps: 6 });
+    await page.mouse.up(); await page.waitForTimeout(150);
+  };
+  const first = async () => (await rows(page, "ink")).sort((a, b) => a.order - b.order).map((s) => s.points[0].slice(0, 2));
+  const near = (a, b, why) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.01, `${why}: ${a} / ${b}`);
+  await button(page, "قلم").click();
+  await drag([0.2, 0.6], [0.4, 0.6]);
+  await drag([0.2, 0.65], [0.4, 0.65]);
+  await drag([0.2, 0.9], [0.4, 0.9]);
+  const before = await first();
+  await button(page, "انتخاب و جابه‌جایی خط‌ها").click();
+  await drag([0.15, 0.56], [0.45, 0.56], [0.45, 0.7], [0.15, 0.7]);
+  await page.getByTestId("ink-frame").waitFor();
+  await page.screenshot({ path: OUT + "ink-select.png" });
+  await drag([0.3, 0.62], [0.5, 0.42]);
+  let after = await first();
+  near(after[0], [before[0][0] + 0.2, before[0][1] - 0.2], "first stroke");
+  near(after[1], [before[1][0] + 0.2, before[1][1] - 0.2], "second stroke");
+  assert.deepEqual(after[2], before[2], "a stroke outside the loop moved");
+  await button(page, "برگرداندن").click();
+  await page.waitForTimeout(150);
+  assert.deepEqual(await first(), before, "undo");
+  await button(page, "انجام دوباره").click();
+  await page.waitForTimeout(150);
+  assert.deepEqual(await first(), after, "redo");
+  // A tap picks one stroke. It cannot be pushed off the page.
+  await page.mouse.click(...(await at(0.3, 0.9)));
+  await drag([0.3, 0.9], [0.3, 0.999], [0.99, 0.999]);
+  const all = (await rows(page, "ink")).flatMap((s) => s.points);
+  assert.equal((await rows(page, "ink")).length, 3);
+  assert.ok(all.every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1), "ink left the page");
+  assert.notDeepEqual((await first())[2], before[2], "tap and drag did not move the stroke");
+  // On a page turned 90 degrees, the stroke follows the hand on the screen.
+  await button(page, "چرخاندن صفحه").click();
+  await page.waitForTimeout(400);
+  after = await first();
+  const [px, py] = [after[0][0] + 0.05, after[0][1]];
+  await page.mouse.click(...(await at(1 - py, px)));
+  await drag([1 - py, px], [1 - py - 0.1, px + 0.05]);
+  near((await first())[0], [after[0][0] + 0.05, after[0][1] + 0.1], "turned page");
+  await page.reload();
+  await page.waitForTimeout(700);
+  assert.equal(await page.locator(".ink path[fill]").count(), 4);
+  clean(page);
+});
+
+test("READ-02, READ-04: margins keep the place; full screen hides tools and one tap shows them", async () => {
+  const page = await open({ hasTouch: true });
+  await add(page, F.en, F.pdfEn);
+  await read(page, "The Quiet Page");
+  await page.keyboard.press("ArrowRight");
+  await page.waitForTimeout(150);
+  const place = async () => (await rows(page, "positions"))[0].locator.start;
+  const start = await place();
+  await button(page, "نمایش").click();
+  const width = () => page.locator(".epub-viewport").evaluate((e) => e.clientWidth);
+  const widths = [];
+  for (const v of ["narrow", "normal", "wide"]) {
+    await page.getByLabel("حاشیهٔ صفحه").selectOption(v);
+    await page.waitForTimeout(200);
+    widths.push(await width());
+    assert.equal(await place(), start, `position moved with ${v} margins`);
+  }
+  assert.ok(widths[0] > widths[1] && widths[1] > widths[2], `margins: ${widths}`);
+  await button(page, "بستن پنل").click();
+  await button(page, "تمام‌صفحه").click();
+  const bar = page.locator(".reader-bar");
+  await bar.waitFor({ state: "hidden" });
+  await page.waitForFunction(() => document.fullscreenElement);
+  await page.waitForTimeout(300);
+  assert.equal(await place(), start, "position moved in full screen");
+  await page.screenshot({ path: OUT + "full.png" });
+  const size = await width();
+  const tap = async (root) => { const b = await page.locator(root).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height * 0.8); };
+  await tap(".epub-page");
+  await bar.waitFor();
+  assert.equal(await width(), size, "showing the tools moved the text");
+  await tap(".epub-page");
+  await bar.waitFor({ state: "hidden" });
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Escape");
+  await bar.waitFor();
+  await page.waitForFunction(() => !document.fullscreenElement);
+  await read(page, "Margins");
+  await button(page, "تمام‌صفحه").click();
+  await page.locator(".pdf-tools").waitFor({ state: "hidden" });
+  await page.waitForTimeout(300);
+  await tap(".sheet");
+  await page.locator(".pdf-tools").waitFor();
+  await page.screenshot({ path: OUT + "full-pdf.png" });
+  await button(page, "قلم").click();
+  const spot = await page.locator(".sheet").boundingBox();
+  for (const state of ["hidden", "visible"]) {
+    await page.touchscreen.tap(spot.x + spot.width / 2, spot.y + spot.height * 0.7);
+    await page.locator(".pdf-tools").waitFor({ state });
+  }
+  assert.equal((await rows(page, "ink")).length, 0, "a finger tap drew ink");
+  await button(page, "خروج از تمام‌صفحه").click();
+  await page.waitForFunction(() => !document.fullscreenElement);
+  clean(page);
 });
 
 test("Failed save is reported and can be retried", async () => {

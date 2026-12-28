@@ -135,4 +135,6 @@ export interface InkStroke {
   /** Draw order inside the page. */
   order: number;
   createdAt: string;
+  /** Set when the stroke was moved after it was drawn. */
+  updatedAt?: string;
 }

@@ -33,10 +33,14 @@ For every final ADR record context, alternatives, chosen option, consequences, e
 
 ### Conflicts between sources, owner decision needed
 
-1. Palette: Brand Kit and PRD (`#081D49`, `#EFAC32`, `#FFF6E2`, `#FFFAF3`) against the Notion page and `05-UI-UX.md` (`#192D42`, `#B39B68`, `#F8F4EB`). The web app uses the Brand Kit; all colors are in `apps/web/src/tokens.css`, except ink and PDF marks.
+1. Palette: **decided 2026-12-28.** The owner pointed to the Stitch design, whose values match the Notion page and `05-UI-UX.md` (`#192D42`, `#B39B68`, `#F8F4EB`, `#A65E48`, `#35332F`). The app uses these. The logo keeps the Brand Kit colors (`#081D49`, `#EFAC32`), so two navies sit side by side. The PRD color table is out of date.
 2. EPUB ink is P0 in Notion, but the PRD says it is not a V1 promise. It waits for S03.
 3. Release scope: the PRD's V1 is much smaller than all Notion P0 items.
 4. PRD goal 5 saves for review in V1, while review itself comes later. The app only stores a flag.
 5. Duplicate detection, VoiceOver and export are P1 in Notion but V1 acceptance in the PRD.
 6. The browser extension has no purpose in any document.
 7. Tagline: "Read. Think. Write. Remember." or "Read. Reflect. Remember."
+
+### Notes from the Stitch export (16 screens, received 2026-12-28)
+
+The export is not in this repository. Its screens use a navy rail, a two-page spread, a writable margin, Crimson Pro, Raleway and Caveat. The web app has only the colors so far. The export has no Persian interface, no phone screens and no empty or error states. Terracotta text on ivory measures 4.4:1, below the 4.5:1 needed for small text, so warnings use a darker tone.

@@ -8,7 +8,7 @@ import { newId, now } from "./library";
 import { byPlace, NoteBody } from "./Notes";
 import { ThemePicker } from "./Preferences";
 import { updateSettings, useSettings } from "./settings";
-import { date, Dialog, fa, Icon, IconButton, percent, save, toast } from "./ui";
+import { clearToasts, date, Dialog, fa, Icon, IconButton, percent, save, toast } from "./ui";
 import type { Hit, Position, Selected, ViewHandle, ViewProps } from "./view";
 
 const PdfView = lazy(() => import("./PdfView").then((m) => ({ default: m.PdfView })));
@@ -36,6 +36,9 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
   const [panel, setPanel] = useState<Panel>();
   const [editing, setEditing] = useState<string>();
   const [lost, setLost] = useState<string[]>([]);
+  /** Full screen: the page alone. One tap shows or hides the tools. */
+  const [full, setFull] = useState(false);
+  const [bars, setBars] = useState(false);
   const settings = useSettings();
   const view = useRef<ViewHandle>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -107,6 +110,37 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
     }
   };
 
+  const enterFull = () => {
+    setFull(true);
+    setBars(false);
+    setPanel(undefined);
+    // iPhone has no full screen for pages; hiding the tools still works there.
+    void document.documentElement.requestFullscreen?.().catch(() => undefined);
+    toast("برای دیدن یا پنهان کردن ابزارها، یک بار روی صفحه بزن.");
+  };
+  const leaveFull = () => {
+    setFull(false);
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  };
+  useEffect(() => {
+    const f = () => !document.fullscreenElement && setFull(false);
+    document.addEventListener("fullscreenchange", f);
+    return () => {
+      document.removeEventListener("fullscreenchange", f);
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    };
+  }, []);
+  const pointer = useRef("");
+  const tap = (e: React.MouseEvent) => {
+    const el = e.target as Element;
+    // Links, notes, buttons, selected text and the pen keep their own meaning.
+    if (!full || e.defaultPrevented || el.closest("button, .pdf-tools") || !getSelection()?.isCollapsed) return;
+    // A finger never writes, so it can always bring the tools back.
+    if (pointer.current !== "touch" && el.closest(pointer.current === "pen" ? ".sheet" : ".sheet:not([data-tool='none'])")) return;
+    clearToasts();
+    setBars((b) => !b);
+  };
+
   const rtl = loaded?.book.direction === "rtl";
   const keys = useEffectEvent((e: KeyboardEvent) => {
     if ((e.target as Element).closest("input, textarea, select, dialog") || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -115,7 +149,7 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
     else if (e.key === "ArrowRight") rtl ? v?.prev() : v?.next();
     else if (e.key === "PageDown" || (e.key === " " && !(e.target as Element).closest("button"))) v?.next();
     else if (e.key === "PageUp") v?.prev();
-    else if (e.key === "Escape") setPanel(undefined);
+    else if (e.key === "Escape") panel ? setPanel(undefined) : leaveFull();
     else return;
     e.preventDefault();
   });
@@ -164,7 +198,7 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
   const toggle = (p: Panel) => setPanel(panel === p ? undefined : p);
 
   return (
-    <div className="reader">
+    <div className={`reader${full ? " full" : ""}${full && !bars ? " bare" : ""}`}>
       <header className="reader-bar">
         <a className="icon-btn" href="#/" aria-label="برگشت به کتابخانه" title="برگشت به کتابخانه"><Icon name="back" /></a>
         <h1 className="title"><bdi>{book.title}</bdi></h1>
@@ -173,9 +207,10 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
         <IconButton icon="notes" label="یادداشت‌های این کتاب" active={panel === "notes"} onClick={() => toggle("notes")} />
         <IconButton icon="type" label="نمایش" active={panel === "type"} onClick={() => toggle("type")} />
         <IconButton icon="bookmark" label={marked ? "برداشتن نشانه" : "نشانه گذاشتن"} active={!!marked} fill={!!marked} onClick={toggleBookmark} />
+        <IconButton icon={full ? "shrink" : "expand"} label={full ? "خروج از تمام‌صفحه" : "تمام‌صفحه"} onClick={full ? leaveFull : enterFull} />
       </header>
       <div className="reader-body">
-        <div className="stage" ref={stage} onTouchStart={touchStart} onTouchEnd={touchEnd}>
+        <div className="stage" ref={stage} onTouchStart={touchStart} onTouchEnd={touchEnd} onClick={tap} onPointerDownCapture={(e) => (pointer.current = e.pointerType)}>
           <button type="button" className="turn" aria-label={rtl ? "صفحهٔ قبل" : "صفحهٔ بعد"} onClick={() => (rtl ? view.current?.prev() : view.current?.next())}><Icon name="right" /></button>
           {book.edition.format === "epub"
             ? <EpubView {...shared} />
@@ -230,6 +265,11 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
                     <label>فاصلهٔ خط‌ها
                       <select value={settings.lineHeight} onChange={(e) => updateSettings({ lineHeight: Number(e.target.value) })}>
                         <option value={0}>مثل کتاب</option><option value={1.6}>جمع</option><option value={1.9}>معمولی</option><option value={2.3}>باز</option>
+                      </select>
+                    </label>
+                    <label>حاشیهٔ صفحه
+                      <select value={settings.margin} onChange={(e) => updateSettings({ margin: e.target.value as typeof settings.margin })}>
+                        <option value="narrow">باریک</option><option value="normal">معمولی</option><option value="wide">باز</option>
                       </select>
                     </label>
                     <label>قلم
