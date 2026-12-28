@@ -9,7 +9,7 @@ public struct DatabaseError: Error, CustomStringConvertible {
 /// A thin layer over the system SQLite. Not thread-safe: only the Library actor uses it.
 final class Database {
     /// Raise this and add a step in `migrate` for every change of a stored shape.
-    static let version: Int32 = 3
+    static let version: Int32 = 4
     /// Tables of records that belong to one book and go away with it, made in version 2.
     static let perBook = ["bookmarks", "annotations", "ink", "sessions"]
     private var db: OpaquePointer?
@@ -57,6 +57,15 @@ final class Database {
                   sheetId TEXT NOT NULL REFERENCES sheets (id) ON DELETE CASCADE, json TEXT NOT NULL) STRICT;
                 CREATE INDEX sheetInk_edition ON sheetInk (editionId);
                 CREATE INDEX sheetInk_sheet ON sheetInk (sheetId);
+                """)
+            }
+            if found < 4 {
+                try execute("""
+                CREATE TABLE sheetItems (
+                  id TEXT PRIMARY KEY, editionId TEXT NOT NULL REFERENCES books (editionId) ON DELETE CASCADE,
+                  sheetId TEXT NOT NULL REFERENCES sheets (id) ON DELETE CASCADE, json TEXT NOT NULL) STRICT;
+                CREATE INDEX sheetItems_edition ON sheetItems (editionId);
+                CREATE INDEX sheetItems_sheet ON sheetItems (sheetId);
                 """)
             }
             try execute("PRAGMA user_version = \(Self.version)")

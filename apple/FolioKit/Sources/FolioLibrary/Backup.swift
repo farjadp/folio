@@ -30,6 +30,8 @@ struct LibraryData: Codable {
     /// Absent in backups made before margins. Folio 0.1.0 and the web ignore both.
     var sheets: [MarginSheet]?
     var sheetInk: [SheetStroke]?
+    /// Pictures lie beside it as pictures/<sha256>. They are not in the manifest, so older code does not look for them.
+    var sheetItems: [SheetItem]?
 
     /// A restore must never leave notes that point at a missing book.
     func isWhole(_ manifest: BackupManifest) -> Bool {
@@ -40,6 +42,11 @@ struct LibraryData: Codable {
             .allSatisfy(editions.contains)
             && (sheets ?? []).allSatisfy { editions.contains($0.editionId) }
             && (sheetInk ?? []).allSatisfy { editions.contains($0.editionId) && papers.contains($0.sheetId) }
+            && (sheetItems ?? []).allSatisfy {
+                // The checksum becomes the name of a file.
+                editions.contains($0.editionId) && papers.contains($0.sheetId) && ($0.kind != "image" || $0.asset != nil)
+                    && ($0.asset.map { $0.sha256.wholeMatch(of: #/[0-9a-f]{64}/#) != nil } ?? true)
+            }
     }
 }
 

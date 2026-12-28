@@ -9,10 +9,10 @@ private struct Fixture: Decodable {
 }
 
 final class MarginsTests: XCTestCase {
-    private func data() throws -> Data {
+    private func data(_ name: String = "margins-v1") throws -> Data {
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0 ..< 5 { root.deleteLastPathComponent() }
-        return try Data(contentsOf: root.appendingPathComponent("packages/core/fixtures/margins-v1.json"))
+        return try Data(contentsOf: root.appendingPathComponent("packages/core/fixtures/\(name).json"))
     }
 
     func testPagesNamesAndJoinedTexts() throws {
@@ -38,6 +38,18 @@ final class MarginsTests: XCTestCase {
         // A style from later is shown plain, and its name stays.
         XCTAssertEqual(f.sheets[2].paper, .plain)
         XCTAssertEqual(f.sheets[2].paperStyle, "grid")
+    }
+
+    func testItemsKeepEveryFieldAndKindsFromLater() throws {
+        struct Placed: Codable { let sheets: [MarginSheet], sheetItems: [SheetItem] }
+        let file = try data("items-v1"), raw = try XCTUnwrap(JSONSerialization.jsonObject(with: file) as? NSDictionary)
+        let placed = try JSONDecoder().decode(Placed.self, from: file)
+        XCTAssertEqual(try JSONSerialization.jsonObject(with: JSONEncoder().encode(placed)) as? NSDictionary, raw)
+        XCTAssertNil(SheetItem.Kind(rawValue: placed.sheetItems[3].kind))
+        XCTAssertEqual(placed.sheetItems.sorted(by: SheetItem.byOrder).map(\.id), ["p1", "t1", "s1", "u1"])
+        var turned = placed.sheetItems[1]
+        turned.rotation = 90
+        XCTAssertEqual(turned.bottom, turned.y + turned.w / 2, accuracy: 1e-9)
     }
 
     func testOldCodeCannotTakeSheetInkForPageInk() throws {

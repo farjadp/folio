@@ -69,7 +69,7 @@ final class MarginLibraryTests: XCTestCase {
         try await library.changeSheetInk(add: [stroke(paper, "k")], remove: [])
 
         let raw = try RawDatabase(file)
-        XCTAssertEqual(try raw.rows("PRAGMA user_version"), [["3"]])
+        XCTAssertEqual(try raw.rows("PRAGMA user_version"), [["4"]])
         XCTAssertEqual(try raw.rows("PRAGMA integrity_check"), [["ok"]])
         for table in tables { XCTAssertEqual(try raw.rows("SELECT * FROM \(table) ORDER BY 1"), before[table], table) }
     }
@@ -176,7 +176,7 @@ final class MarginLibraryTests: XCTestCase {
 }
 
 /// Reads a database without Folio's own code, so nothing is moved to a new version by looking at it.
-private final class RawDatabase {
+final class RawDatabase {
     private var db: OpaquePointer?
     init(_ url: URL) throws { guard sqlite3_open_v2(url.path, &db, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK else { throw LibraryError.unreadable } }
     deinit { sqlite3_close_v2(db) }

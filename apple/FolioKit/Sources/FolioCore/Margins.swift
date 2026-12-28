@@ -84,6 +84,84 @@ public struct SheetStroke: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
+/// Something placed on a sheet, under its ink. The Swift side of SheetItem.
+public struct SheetItem: Codable, Hashable, Identifiable, Sendable {
+    public enum Kind: String, Sendable { case text, image, sticker }
+    public enum Align: String, Codable, CaseIterable, Sendable { case start, center, end }
+
+    public var id: String
+    public var editionId: String
+    public var sheetId: String
+    /// Kept as text, so a kind from a newer Folio is not lost.
+    public var kind: String
+    /// Centre and size, fractions of the paper width.
+    public var x: Double
+    public var y: Double
+    public var w: Double
+    public var h: Double
+    /// Degrees, clockwise.
+    public var rotation: Double
+    public var order: Int
+    public var text: String?
+    /// "hand", "book" or "plain", never the name of a font file.
+    public var font: String?
+    public var size: Double?
+    public var color: String?
+    public var align: Align?
+    public var asset: SheetAsset?
+    public var createdAt: String
+    public var updatedAt: String
+
+    public init(
+        id: String, editionId: String, sheetId: String, kind: Kind, x: Double, y: Double, w: Double, h: Double, rotation: Double = 0, order: Int, text: String? = nil,
+        font: String? = nil, size: Double? = nil, color: String? = nil, align: Align? = nil, asset: SheetAsset? = nil, createdAt: String, updatedAt: String
+    ) {
+        self.id = id
+        self.editionId = editionId
+        self.sheetId = sheetId
+        self.kind = kind.rawValue
+        self.x = x
+        self.y = y
+        self.w = w
+        self.h = h
+        self.rotation = rotation
+        self.order = order
+        self.text = text
+        self.font = font
+        self.size = size
+        self.color = color
+        self.align = align
+        self.asset = asset
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+
+    /// The lowest point, also when it is turned.
+    public var bottom: Double {
+        let a = rotation * .pi / 180
+        return y + (abs(w * sin(a)) + abs(h * cos(a))) / 2
+    }
+
+    public static func byOrder(_ a: SheetItem, _ b: SheetItem) -> Bool { (a.order, a.createdAt, a.id) < (b.order, b.createdAt, b.id) }
+}
+
+/// A picture on a sheet. Its file is named after its checksum.
+public struct SheetAsset: Codable, Hashable, Sendable {
+    public var sha256: String
+    public var type: String
+    public var width: Int
+    public var height: Int
+    public var sizeBytes: Int
+
+    public init(sha256: String, type: String, width: Int, height: Int, sizeBytes: Int) {
+        self.sha256 = sha256
+        self.type = type
+        self.width = width
+        self.height = height
+        self.sizeBytes = sizeBytes
+    }
+}
+
 public enum Margin {
     /// First page of the printed opening that a page lies in, however many pages are shown now.
     public static func page(of index: Int) -> Int { Spread.start(of: index, twoUp: true) }
