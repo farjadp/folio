@@ -1,0 +1,146 @@
+import Foundation
+
+// The Swift side of packages/core/src/types.ts. Field names and meanings must stay the same there and here.
+
+public enum Direction: String, Codable, Sendable { case rtl, ltr }
+public enum BookStatus: String, Codable, Sendable { case reading, finished, later }
+public enum BookFormat: String, Codable, Sendable { case pdf, epub }
+
+public struct Edition: Codable, Hashable, Sendable {
+    public var id: String
+    public var format: BookFormat
+    public var fileName: String
+    public var sha256: String
+    public var sizeBytes: Int
+    public var importedAt: String
+
+    public init(id: String, format: BookFormat, fileName: String, sha256: String, sizeBytes: Int, importedAt: String) {
+        self.id = id
+        self.format = format
+        self.fileName = fileName
+        self.sha256 = sha256
+        self.sizeBytes = sizeBytes
+        self.importedAt = importedAt
+    }
+}
+
+public struct Book: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var title: String
+    public var author: String
+    public var language: String?
+    public var direction: Direction
+    public var status: BookStatus
+    public var favorite: Bool
+    /// Small data URL.
+    public var cover: String?
+    public var edition: Edition
+    public var createdAt: String
+    public var updatedAt: String
+
+    public init(
+        id: String, title: String, author: String, language: String? = nil, direction: Direction, status: BookStatus = .reading,
+        favorite: Bool = false, cover: String? = nil, edition: Edition, createdAt: String, updatedAt: String
+    ) {
+        self.id = id
+        self.title = title
+        self.author = author
+        self.language = language
+        self.direction = direction
+        self.status = status
+        self.favorite = favorite
+        self.cover = cover
+        self.edition = edition
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+}
+
+public struct PdfLocator: Codable, Hashable, Sendable {
+    public var editionId: String
+    /// Zero-based. The page label shown to the reader is not a locator.
+    public var pageIndex: Int
+    /// x, y, width, height in 0...1 of the unrotated crop box, origin top-left.
+    public var rects: [[Double]]?
+    public var quote: String?
+
+    public init(editionId: String, pageIndex: Int, rects: [[Double]]? = nil, quote: String? = nil) {
+        self.editionId = editionId
+        self.pageIndex = pageIndex
+        self.rects = rects
+        self.quote = quote
+    }
+}
+
+public struct EpubLocator: Codable, Hashable, Sendable {
+    public var editionId: String
+    public var href: String
+    /// UTF-16 offsets into the document text.
+    public var start: Int
+    public var end: Int
+    public var quote: String
+    public var prefix: String
+    public var suffix: String
+    public var progression: Double
+
+    public init(editionId: String, href: String, start: Int, end: Int, quote: String, prefix: String, suffix: String, progression: Double) {
+        self.editionId = editionId
+        self.href = href
+        self.start = start
+        self.end = end
+        self.quote = quote
+        self.prefix = prefix
+        self.suffix = suffix
+        self.progression = progression
+    }
+}
+
+public enum Locator: Codable, Hashable, Sendable {
+    case pdf(PdfLocator)
+    case epub(EpubLocator)
+
+    public static let version = 1
+    private enum Key: String, CodingKey { case v, kind }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        let v = try c.decode(Int.self, forKey: .v)
+        guard v == Self.version else {
+            throw DecodingError.dataCorruptedError(forKey: .v, in: c, debugDescription: "locator version \(v)")
+        }
+        switch try c.decode(BookFormat.self, forKey: .kind) {
+        case .pdf: self = .pdf(try PdfLocator(from: decoder))
+        case .epub: self = .epub(try EpubLocator(from: decoder))
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Key.self)
+        try c.encode(Self.version, forKey: .v)
+        switch self {
+        case .pdf(let l):
+            try c.encode(BookFormat.pdf, forKey: .kind)
+            try l.encode(to: encoder)
+        case .epub(let l):
+            try c.encode(BookFormat.epub, forKey: .kind)
+            try l.encode(to: encoder)
+        }
+    }
+}
+
+public struct ReadingPosition: Codable, Hashable, Sendable {
+    public var editionId: String
+    public var locator: Locator
+    /// 0...1 of the whole book.
+    public var progress: Double
+    public var label: String
+    public var updatedAt: String
+
+    public init(editionId: String, locator: Locator, progress: Double, label: String, updatedAt: String) {
+        self.editionId = editionId
+        self.locator = locator
+        self.progress = progress
+        self.label = label
+        self.updatedAt = updatedAt
+    }
+}

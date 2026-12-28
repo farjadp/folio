@@ -1,0 +1,75 @@
+import Foundation
+import SQLite3
+
+public struct DatabaseError: Error, CustomStringConvertible {
+    public let code: Int32
+    public let description: String
+}
+
+/// A thin layer over the system SQLite. Not thread-safe: only the Library actor uses it.
+final class Database {
+    /// Raise this and add a step in `migrate` for every change of a stored shape.
+    static let version: Int32 = 1
+    private var db: OpaquePointer?
+
+    init(url: URL) throws {
+        try check(sqlite3_open_v2(url.path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil))
+        try execute("PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON;")
+        try migrate()
+    }
+
+    deinit { sqlite3_close_v2(db) }
+
+    private func migrate() throws {
+        let found = try Int32(rows("PRAGMA user_version", []).first?.first ?? "0") ?? 0
+        guard found <= Self.version else { throw LibraryError.newerData }
+        guard found < Self.version else { return }
+        try transaction {
+            if found < 1 {
+                // The record itself is contract JSON; the columns beside it only exist to find it.
+                try execute("""
+                CREATE TABLE books (id TEXT PRIMARY KEY, editionId TEXT NOT NULL UNIQUE, sha256 TEXT NOT NULL, json TEXT NOT NULL) STRICT;
+                CREATE INDEX books_sha ON books (sha256);
+                CREATE TABLE positions (
+                  editionId TEXT PRIMARY KEY REFERENCES books (editionId) ON DELETE CASCADE,
+                  updatedAt TEXT NOT NULL, json TEXT NOT NULL) STRICT;
+                """)
+            }
+            try execute("PRAGMA user_version = \(Self.version)")
+        }
+    }
+
+    func transaction(_ work: () throws -> Void) throws {
+        try execute("BEGIN IMMEDIATE")
+        do {
+            try work()
+            try execute("COMMIT")
+        } catch {
+            try? execute("ROLLBACK")
+            throw error
+        }
+    }
+
+    func execute(_ sql: String) throws { try check(sqlite3_exec(db, sql, nil, nil, nil)) }
+
+    @discardableResult
+    func rows(_ sql: String, _ values: [String]) throws -> [[String]] {
+        var statement: OpaquePointer?
+        try check(sqlite3_prepare_v2(db, sql, -1, &statement, nil))
+        defer { sqlite3_finalize(statement) }
+        let copy = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        for (i, value) in values.enumerated() { try check(sqlite3_bind_text(statement, Int32(i + 1), value, -1, copy)) }
+        var out: [[String]] = []
+        while true {
+            let code = sqlite3_step(statement)
+            if code == SQLITE_DONE { return out }
+            guard code == SQLITE_ROW else { throw failure(code) }
+            out.append((0 ..< sqlite3_column_count(statement)).map { i in sqlite3_column_text(statement, i).map { String(cString: $0) } ?? "" })
+        }
+    }
+
+    private func check(_ code: Int32) throws { if code != SQLITE_OK { throw failure(code) } }
+    private func failure(_ code: Int32) -> DatabaseError {
+        DatabaseError(code: code, description: db.flatMap { sqlite3_errmsg($0) }.map { String(cString: $0) } ?? "SQLite \(code)")
+    }
+}

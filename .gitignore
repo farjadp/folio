@@ -4,3 +4,7 @@ apps/web/public/pdfjs
 .DS_Store
 *.log
 apps/web/e2e/out
+.build
+xcuserdata
+DerivedData
+*.xcresult

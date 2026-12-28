@@ -1,0 +1,38 @@
+name: ipad
+on:
+  push:
+    paths: ["apple/**", "packages/core/fixtures/**", ".github/workflows/ipad.yml"]
+  pull_request:
+    paths: ["apple/**", "packages/core/fixtures/**", ".github/workflows/ipad.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: ipad-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  package:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path apple/FolioKit
+  app:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the app and run it on an iPad simulator
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          id=$(xcrun simctl list devices available | grep -m1 "iPad Pro 13-inch" | grep -oE "[0-9A-F-]{36}")
+          xcodebuild test -project apple/Folio.xcodeproj -scheme Folio -destination "id=$id" -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO | grep -E "error:|warning:|Test Case|\*\*|failed|XCTAssert" 
+      - name: Collect screenshots
+        if: always()
+        run: xcrun xcresulttool export attachments --path result.xcresult --output-path shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots
+          retention-days: 14

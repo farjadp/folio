@@ -1,0 +1,523 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Library": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کتابخانه"
+          }
+        }
+      }
+    },
+    "Reading": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "در حال خواندن"
+          }
+        }
+      }
+    },
+    "Read it": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خواندن"
+          }
+        }
+      }
+    },
+    "OK": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "باشد"
+          }
+        }
+      }
+    },
+    "Close": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بستن"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لغو"
+          }
+        }
+      }
+    },
+    "Your library needs a newer Folio": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کتابخانهٔ تو به Folio جدیدتری نیاز دارد"
+          }
+        }
+      }
+    },
+    "It was saved by a newer version. Nothing was changed. Update Folio to open it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "با نسخهٔ جدیدتری ذخیره شده است. چیزی تغییر نکرد. برای باز کردن آن، Folio را به‌روز کن."
+          }
+        }
+      }
+    },
+    "Your library could not be opened": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کتابخانه باز نشد"
+          }
+        }
+      }
+    },
+    "Nothing was changed. Close Folio and open it again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "چیزی تغییر نکرد. Folio را ببند و دوباره باز کن."
+          }
+        }
+      }
+    },
+    "Your place was not saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جای تو در کتاب ذخیره نشد"
+          }
+        }
+      }
+    },
+    "The device may be out of space. Free some space, then turn the page once.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شاید فضای دستگاه پر است. کمی فضا خالی کن و بعد یک صفحه ورق بزن."
+          }
+        }
+      }
+    },
+    "You already have this book": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این کتاب را از قبل داری"
+          }
+        }
+      }
+    },
+    "The same file is in your library.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "همین فایل در کتابخانهٔ توست."
+          }
+        }
+      }
+    },
+    "This file was not added": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این فایل اضافه نشد"
+          }
+        }
+      }
+    },
+    "Folio for iPad opens PDF for now. EPUB works in the web version and comes here next.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folio آیپد فعلاً فقط PDF باز می‌کند. EPUB در نسخهٔ وب کار می‌کند و قدم بعدی اینجاست."
+          }
+        }
+      }
+    },
+    "It is not a PDF.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این فایل PDF نیست."
+          }
+        }
+      }
+    },
+    "The PDF is damaged and cannot be read.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این PDF آسیب دیده و خوانده نمی‌شود."
+          }
+        }
+      }
+    },
+    "This PDF has a password. Save a copy without it and add that copy.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این PDF رمز دارد. یک نسخهٔ بدون رمز ذخیره کن و آن را اضافه کن."
+          }
+        }
+      }
+    },
+    "The device is out of space.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فضای دستگاه پر است."
+          }
+        }
+      }
+    },
+    "The file could not be read. If it is in iCloud Drive, download it first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فایل خوانده نشد. اگر در iCloud Drive است، اول آن را دانلود کن."
+          }
+        }
+      }
+    },
+    "Something went wrong while saving. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هنگام ذخیره مشکلی پیش آمد. دوباره امتحان کن."
+          }
+        }
+      }
+    },
+    "No book has this title or author.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کتابی با این عنوان یا نویسنده نیست."
+          }
+        }
+      }
+    },
+    "Your library": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کتابخانهٔ تو"
+          }
+        }
+      }
+    },
+    "Search title or author": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جستجوی عنوان یا نویسنده"
+          }
+        }
+      }
+    },
+    "Add PDF": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افزودن PDF"
+          }
+        }
+      }
+    },
+    "Bring your first book": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اولین کتابت را بیاور"
+          }
+        }
+      }
+    },
+    "Choose a PDF from Files, or drag it here. Folio keeps its own copy on this iPad and never changes your file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "یک PDF از Files انتخاب کن یا آن را اینجا بکش. Folio نسخهٔ خودش را روی همین آیپد نگه می‌دارد و فایل تو را هرگز تغییر نمی‌دهد."
+          }
+        }
+      }
+    },
+    "Adding the book…": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "در حال افزودن کتاب…"
+          }
+        }
+      }
+    },
+    "Read": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خوانده‌شده"
+          }
+        }
+      }
+    },
+    "Not started": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شروع نشده"
+          }
+        }
+      }
+    },
+    "Open this link?": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این پیوند باز شود؟"
+          }
+        }
+      }
+    },
+    "Open in browser": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "باز کردن در مرورگر"
+          }
+        }
+      }
+    },
+    "Stay in the book": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ماندن در کتاب"
+          }
+        }
+      }
+    },
+    "This book could not be opened": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این کتاب باز نشد"
+          }
+        }
+      }
+    },
+    "Its file is missing or damaged. Your other books are safe.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فایل آن نیست یا آسیب دیده است. بقیهٔ کتاب‌هایت سالم‌اند."
+          }
+        }
+      }
+    },
+    "Contents": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فهرست"
+          }
+        }
+      }
+    },
+    "Search in the book": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جستجو در کتاب"
+          }
+        }
+      }
+    },
+    "Next page": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صفحهٔ بعد"
+          }
+        }
+      }
+    },
+    "Previous page": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صفحهٔ قبل"
+          }
+        }
+      }
+    },
+    "Page": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صفحه"
+          }
+        }
+      }
+    },
+    "Word or phrase": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "واژه یا عبارت"
+          }
+        }
+      }
+    },
+    "Nothing found. A scanned book has no text to search.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "چیزی پیدا نشد. کتاب اسکن‌شده متنی برای جستجو ندارد."
+          }
+        }
+      }
+    },
+    "%lld results": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld نتیجه"
+          }
+        }
+      }
+    },
+    "Page %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صفحهٔ %lld"
+          }
+        }
+      }
+    },
+    "Page %lld of %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صفحهٔ %1$lld از %2$lld"
+          }
+        }
+      }
+    },
+    "Pages %lld–%lld of %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صفحه‌های %1$lld تا %2$lld از %3$lld"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
