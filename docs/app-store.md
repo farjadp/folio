@@ -62,13 +62,14 @@ AI is optional and off by default. It needs the user's own API key from Anthropi
 - App Information: subtitle, Books as the first category and Productivity as the second.
 - Age rating: 4+. Every answer is "No" or "None": the app ships no content and has no browser, chat, sharing between people, ads or purchases.
 - Price: free. Countries: 174, all except China mainland. Mac and Apple Vision Pro are off because they are not tested.
+- App Privacy, saved but not published: Other User Content, for app functionality, linked to identity, not used for tracking. The owner decided on 2026-12-28 to declare the optional AI. It is "linked" because the text goes to the provider with the reader's own key, so the provider can connect it to that account.
 
 The screenshots are from the code of build 2, on iPhone 18 Pro Max and iPad Pro 13 simulators, with public domain books. In that copy only, a long press selects a whole sentence; in the app it selects a word and the reader drags the handles. The iPhone pictures are resized to 1206 x 2622.
 
 ## Still open
 
 1. Privacy policy URL and support URL: the site is not online yet.
-2. App Privacy answers: the owner must decide how to describe the optional AI. Recommended: Other User Content, for app functionality, not used for tracking.
+2. App Privacy: publish the saved answers, after the privacy policy URL is there and matches them.
 3. Content Rights: a legal statement by the owner.
 4. Contact name, phone and email for App Review.
 5. The final build. Its version must be 1.0 (`MARKETING_VERSION` is 0.1.0 now) and it must be tested on a real iPhone.
