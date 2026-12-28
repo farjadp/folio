@@ -59,6 +59,8 @@ final class EpubReader {
     @ObservationIgnored var onMove: (ReadingPosition) -> Void = { _ in }
     @ObservationIgnored var onTurn: (Int) -> Void = { _ in }
     @ObservationIgnored var onSign: () -> Void = {}
+    /// A tap in the middle of the page on a small screen.
+    @ObservationIgnored var onMiddle: () -> Void = {}
 
     @ObservationIgnored let front: EpubPage
     @ObservationIgnored let pictures: EpubPictures
@@ -421,11 +423,14 @@ final class EpubReader {
 
     // MARK: Touch
 
-    func tap(at point: CGPoint) async {
+    /// True when the tap hit nothing and closed nothing.
+    func tap(at point: CGPoint) async -> Bool {
         onSign()
-        guard picked == nil, isSettled else { return }
+        guard picked == nil, isSettled else { return false }
         switch await front.hit(point) {
-        case .none: break
+        case .none:
+            if footnote == nil { return true }
+            footnote = nil
         case .mark(let id): tapped = id
         case .web(let url): link = url
         case .place(let href, let fragment, let isNote):
@@ -433,11 +438,12 @@ final class EpubReader {
                 let words = await front.passage(href: href, fragment: fragment)
                 if !words.isEmpty {
                     footnote = Footnote(text: words, href: href, fragment: fragment)
-                    return
+                    return false
                 }
             }
             go(to: href, fragment: fragment)
         }
+        return false
     }
 }
 

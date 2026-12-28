@@ -31,7 +31,7 @@ final class ImportTests: FolioTestCase {
         let files = try [file("notes.pdf", Data("hello".utf8)), locked(), file("novel.epub", Data([0x50, 0x4B, 3, 4])), file("no extension", book("english"))]
         let app = try launch(language: "en", extra: ["FOLIO_TEST_IMPORT": files.joined(separator: "|")])
         XCTAssertTrue(app.alerts["Some files were not added"].waitForExistence(timeout: 20))
-        for (name, reason) in [("notes.pdf", "not a PDF"), ("locked.pdf", "has a password"), ("novel.epub", "EPUB works in the web version")] {
+        for (name, reason) in [("notes.pdf", "not a PDF"), ("locked.pdf", "has a password"), ("novel.epub", "damaged")] {
             let line = message(app, containing: name).label
             XCTAssertTrue(line.contains(reason), line)
         }
@@ -86,7 +86,7 @@ final class ImportTests: FolioTestCase {
         XCTAssertTrue(app.alerts["You already have this book"].waitForExistence(timeout: 20))
         app.alerts.buttons["Read it"].tap()
         XCTAssertTrue(app.staticTexts["page"].waitForExistence(timeout: 10))
-        app.buttons["Library"].tap()
+        leave(for: "Library", app)
         XCTAssertTrue(app.buttons["book"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons.matching(identifier: "book").count, 1)
     }

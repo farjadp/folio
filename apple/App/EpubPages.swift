@@ -120,9 +120,10 @@ struct EpubPages: UIViewRepresentable {
     let theme: Theme
     let settings: EpubSettings.Values
     let singlePage: Bool
+    let isSmall: Bool
 
     func makeUIView(context _: Context) -> EpubPagesView { EpubPagesView(reader: reader) }
-    func updateUIView(_ view: EpubPagesView, context _: Context) { view.apply(theme: theme, settings: settings, singlePage: singlePage) }
+    func updateUIView(_ view: EpubPagesView, context _: Context) { view.apply(theme: theme, settings: settings, singlePage: singlePage, isSmall: isSmall) }
 }
 
 /// Knows how long the finger lay still, before it moved and before it let go. Measured by the touches themselves,
@@ -165,6 +166,7 @@ final class EpubPagesView: UIView, UIGestureRecognizerDelegate {
     private var theme = Theme.light
     private var settings = EpubSettings.Values()
     private var singlePage = false
+    private var isSmall = false
     private var paperFrame = CGRect.zero
 
     init(reader: EpubReader) {
@@ -200,10 +202,11 @@ final class EpubPagesView: UIView, UIGestureRecognizerDelegate {
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
-    func apply(theme: Theme, settings: EpubSettings.Values, singlePage: Bool) {
+    func apply(theme: Theme, settings: EpubSettings.Values, singlePage: Bool, isSmall: Bool) {
         self.theme = theme
         self.settings = settings
         self.singlePage = singlePage
+        self.isSmall = isSmall
         let colors = Paper.of(theme), paper = UIColor(colors.sheet), desk = UIColor(colors.desk)
         backgroundColor = desk
         covering.backgroundColor = paper
@@ -218,15 +221,15 @@ final class EpubPagesView: UIView, UIGestureRecognizerDelegate {
         edges.frame = bounds
         sheet?.frame = bounds
         guard bounds.width > 80, bounds.height > 120 else { return }
-        let em = settings.size, margin = settings.margin.points
+        let em = settings.size, margin = isSmall ? (settings.margin.points / 2).rounded() : settings.margin.points
         // Room for the thickness of the paper beside it.
-        let room = bounds.width - 32
+        let room = bounds.width - (isSmall ? 12 : 32)
         // Two pages when each has a line worth reading, as on the web.
         let two = !singlePage && bounds.width > bounds.height && (room - 4 * margin) / 2 >= 14 * em
         let widest = 40 * em + 2 * margin
         var width = min(room, widest * (two ? 2 : 1)).rounded(.down)
         if two { width -= width.truncatingRemainder(dividingBy: 2) }
-        paperFrame = CGRect(x: ((bounds.width - width) / 2).rounded(), y: 12, width: width, height: (bounds.height - 24).rounded(.down))
+        paperFrame = CGRect(x: ((bounds.width - width) / 2).rounded(), y: isSmall ? 6 : 12, width: width, height: (bounds.height - (isSmall ? 12 : 24)).rounded(.down))
         let isNew = reader.front.view.frame.size != paperFrame.size
         for view in [reader.pictures.page.view, reader.front.view, covering] as [UIView] { view.frame = paperFrame }
         if isNew { stop() }
@@ -280,8 +283,12 @@ final class EpubPagesView: UIView, UIGestureRecognizerDelegate {
     }
 
     @objc private func tapped(_ tap: UITapGestureRecognizer) {
-        let point = tap.location(in: reader.front.view)
-        Task { await reader.tap(at: point) }
+        let point = tap.location(in: reader.front.view), across = tap.location(in: self).x / max(bounds.width, 1)
+        Task {
+            guard await reader.tap(at: point), isSmall else { return }
+            // The same places as on a PDF: an outer edge turns, the middle hides the bars.
+            if across < 0.2 { turn(forward: reader.isRTL) } else if across > 0.8 { turn(forward: !reader.isRTL) } else { reader.onMiddle() }
+        }
     }
 
     func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool { true }

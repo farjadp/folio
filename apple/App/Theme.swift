@@ -201,6 +201,15 @@ struct ScreenHeader<Action: View>: View {
     }
 }
 
+/// Closes a sheet that a small screen shows instead of a panel.
+struct CloseButton: View {
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) { Image(systemName: "xmark").font(.system(size: 16, weight: .medium)).foregroundStyle(Palette.ink).frame(width: 44, height: 44).contentShape(.rect) }
+            .buttonStyle(.plain).padding(.top, 14).padding(.trailing, 10).accessibilityLabel("Close")
+    }
+}
+
 struct ColorDots: View {
     @Binding var color: AnnotationColor
 

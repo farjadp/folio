@@ -26,14 +26,13 @@ final class EpubReadingTests: FolioTestCase {
         let match = expectation(for: NSPredicate(format: "label BEGINSWITH %@", start), evaluatedWith: label)
         XCTAssertEqual(XCTWaiter.wait(for: [match], timeout: timeout), .completed, "expected \(start), saw \(label.label)", line: line)
     }
-    private func sounds(_ app: XCUIApplication) -> String { (app.staticTexts["page"].value as? String ?? "").components(separatedBy: " ")[0] }
-    private func rest() { Thread.sleep(forTimeInterval: 1.2) }
     private func drag(_ app: XCUIApplication, from: CGFloat, to: CGFloat, hold: TimeInterval = 0, speed: XCUIGestureVelocity = 700) {
         app.coordinate(withNormalizedOffset: CGVector(dx: from, dy: 0.72))
             .press(forDuration: 0.03, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: to, dy: 0.66)), withVelocity: speed, thenHoldForDuration: hold)
     }
 
     func testReadTurnAndComeBack() throws {
+        try only(phone: false)
         var app = try open("en", "english")
         page(app, "Part 1, page 1 of")
         rest()
@@ -96,6 +95,7 @@ final class EpubReadingTests: FolioTestCase {
     }
 
     func testPersianReadsFromTheRight() throws {
+        try only(phone: false)
         let app = try open("fa", "persian")
         page(app, "بخش ۱، صفحهٔ ۱ از")
         rest()
@@ -125,6 +125,109 @@ final class EpubReadingTests: FolioTestCase {
         keep("e7-persian-night-portrait")
     }
 
+    private func at(_ app: XCUIApplication, _ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+
+    /// The same bars and touches as a PDF has on a small screen.
+    func testOnASmallScreen() throws {
+        try only(phone: true)
+        let app = try open("en", "english")
+        page(app, "Part 1, page 1 of")
+        rest()
+        keep("e60-small")
+        XCTAssertFalse(app.buttons["Statistics"].exists, "an open book has the whole screen")
+        app.buttons["Next page"].tap()
+        page(app, "Part 1, page 2 of")
+        rest()
+        XCTAssertEqual(sounds(app), "1")
+        at(app, 0.95, 0.5).tap()
+        page(app, "Part 1, page 3 of")
+        rest()
+        at(app, 0.05, 0.5).tap()
+        page(app, "Part 1, page 2 of")
+        rest()
+        drag(app, from: 0.8, to: 0.2)
+        page(app, "Part 1, page 3 of")
+        rest()
+        at(app, 0.5, 0.5).tap()
+        XCTAssertTrue(app.buttons["Leave focus"].waitForExistence(timeout: 5))
+        rest()
+        keep("e61-small-focus")
+        at(app, 0.5, 0.5).tap()
+        XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 5))
+        page(app, "Part 1, page 3 of")
+
+        app.buttons["Contents"].tap()
+        app.buttons["Chapter 3"].firstMatch.tap()
+        page(app, "Part 3, page 1 of")
+        XCTAssertTrue(app.buttons["Close"].waitForNonExistence(timeout: 5), "the chapter is on the page, so the sheet goes away")
+        app.buttons["Search in the book"].tap()
+        let query = app.textFields["query"]
+        XCTAssertTrue(query.waitForExistence(timeout: 10))
+        query.tap()
+        query.typeText("marked sentence of chapter 5")
+        let hit = app.buttons["hit"].firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 30))
+        keep("e62-small-search")
+        hit.tap()
+        page(app, "Part 5, page 1 of")
+        XCTAssertTrue(query.waitForNonExistence(timeout: 5))
+        app.buttons["Back to where you were"].tap()
+        page(app, "Part 3, page 1 of")
+        rest()
+
+        selectWord(app)
+        rest()
+        keep("e63-small-selection")
+        app.buttons["Note"].firstMatch.tap()
+        let field = app.descendants(matching: .any)["personal"]
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        field.tap()
+        field.typeText("A thought on the phone")
+        app.buttons["Save"].tap()
+        app.buttons["Notes"].tap()
+        XCTAssertTrue(app.staticTexts["A thought on the phone"].waitForExistence(timeout: 10))
+        rest()
+        keep("e64-small-notes")
+        app.buttons["Close"].tap()
+
+        app.buttons["Appearance"].tap()
+        XCTAssertTrue(app.buttons["Larger text"].waitForExistence(timeout: 5))
+        rest()
+        keep("e65-small-appearance")
+        app.buttons["Larger text"].tap()
+        app.buttons["Close"].tap()
+        page(app, "Part 3, page 1 of")
+        leave(for: "Notes", app)
+        XCTAssertTrue(app.staticTexts["A thought on the phone"].waitForExistence(timeout: 10))
+        app.buttons["Go to page"].firstMatch.tap()
+        page(app, "Part 3, page 1 of")
+    }
+
+    func testPersianOnASmallScreenAndOnItsSide() throws {
+        try only(phone: true)
+        let app = try open("fa", "persian")
+        page(app, "بخش ۱، صفحهٔ ۱ از")
+        rest()
+        keep("e66-small-persian")
+        drag(app, from: 0.2, to: 0.8)
+        page(app, "بخش ۱، صفحهٔ ۲ از")
+        rest()
+        at(app, 0.05, 0.5).tap()
+        page(app, "بخش ۱، صفحهٔ ۳ از")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        rest()
+        rest()
+        page(app, "بخش ۱")
+        keep("e67-low-persian")
+        for name in ["فهرست", "یادداشت‌ها", "ظاهر"] {
+            app.buttons[name].firstMatch.tap()
+            rest()
+            keep("e68-low-\(name)")
+            app.buttons["بستن"].firstMatch.tap()
+            rest()
+        }
+    }
+
     private func selectWord(_ app: XCUIApplication, line: UInt = #line) {
         for y in [0.5, 0.45, 0.55, 0.4] {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: y)).press(forDuration: 1.0)
@@ -134,6 +237,7 @@ final class EpubReadingTests: FolioTestCase {
     }
 
     func testNotesBookmarksAndSearch() throws {
+        try only(phone: false)
         var app = try open("en", "english")
         selectWord(app)
         rest()
@@ -221,6 +325,7 @@ final class EpubReadingTests: FolioTestCase {
 
     /// The first place was written by the web reader, see packages/core/fixtures/epub-text-v1.json. The words of the second are not in the book.
     func testANoteFromTheWebAndALostOne() throws {
+        try only(phone: false)
         let places = """
         [{"editionId":"","href":"OEBPS/text/c2.xhtml","start":2576,"end":2616,"quote":" with no stamp and three different kinds","prefix":"t kinds of ink. A letter arrived","suffix":" of ink. A letter arrived with n","progression":0.30995066778967634},
          {"editionId":"","href":"OEBPS/text/c0.xhtml","start":40,"end":70,"quote":"Words of an earlier edition","prefix":"before that was gone","suffix":"after that is gone","progression":0.01}]
@@ -258,6 +363,7 @@ final class EpubReadingTests: FolioTestCase {
     }
 
     func testTheTypeChangesAndThePlaceStays() throws {
+        try only(phone: false)
         let app = try open("en", "english")
         app.buttons["Contents"].tap()
         app.buttons["Chapter 3"].firstMatch.tap()

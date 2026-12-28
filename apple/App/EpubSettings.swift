@@ -78,10 +78,29 @@ extension EpubLook.Face {
 
 /// Paper and type, beside the page so every change is seen at once.
 struct EpubAppearance: View {
+    /// On a small screen it is a sheet of its own, which may be too low for everything.
+    var isSmall = false
+    @Environment(\.dismiss) private var dismiss
+
     var body: some View {
+        Group {
+            if isSmall {
+                ScrollView { choices.padding(.top, 36) }
+                    .overlay(alignment: .topTrailing) { CloseButton { dismiss() } }
+                    .presentationDetents([.height(500), .large])
+            } else {
+                choices.frame(width: 360)
+            }
+        }
+        .presentationBackground(Palette.ivory)
+        .presentationCompactAdaptation(.sheet)
+        .preferredColorScheme(Preferences.shared.theme == .dark ? .dark : .light)
+    }
+
+    private var choices: some View {
         @Bindable var prefs = Preferences.shared
         @Bindable var settings = EpubSettings.shared
-        VStack(alignment: .leading, spacing: 18) {
+        return VStack(alignment: .leading, spacing: 18) {
             row("Paper") { Picker("Paper", selection: $prefs.theme) { ForEach(Theme.allCases) { Text($0.name).tag($0) } }.pickerStyle(.segmented) }
             row("Text size") {
                 HStack(spacing: 12) {
@@ -97,14 +116,10 @@ struct EpubAppearance: View {
             }
             row("Line spacing") { Picker("Line spacing", selection: $settings.values.spacing) { ForEach(EpubSettings.Spacing.allCases) { Text($0.name).tag($0) } }.pickerStyle(.segmented) }
             row("Margins") { Picker("Margins", selection: $settings.values.margin) { ForEach(EpubSettings.Margin.allCases) { Text($0.name).tag($0) } }.pickerStyle(.segmented) }
-            Toggle("One page at a time", isOn: $prefs.singlePage).font(.folio(15))
+            if !isSmall { Toggle("One page at a time", isOn: $prefs.singlePage).font(.folio(15)) }
         }
         .foregroundStyle(Palette.text)
         .padding(20)
-        .frame(width: 360)
-        .presentationBackground(Palette.ivory)
-        .presentationCompactAdaptation(.sheet)
-        .preferredColorScheme(prefs.theme == .dark ? .dark : .light)
     }
 
     private func row(_ name: LocalizedStringKey, @ViewBuilder _ content: () -> some View) -> some View {

@@ -49,7 +49,7 @@ final class SoundTests: FolioTestCase {
         app.activate()
         Thread.sleep(forTimeInterval: 2)
         turnAndListen(app, "after background")
-        app.buttons["Library"].tap()
+        leave(for: "Library", app)
         app.buttons["book"].firstMatch.tap()
         turnAndListen(app, "after closing and opening the book")
     }
@@ -73,7 +73,7 @@ final class SoundTests: FolioTestCase {
 
     func testASampleCanBeHeardFromTheSettings() throws {
         let app = try openWithSound()
-        app.buttons["Settings"].tap()
+        leave(for: "Settings", app)
         let sample = app.buttons["sample"]
         find(sample, in: app)
         sample.tap()

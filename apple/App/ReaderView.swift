@@ -263,10 +263,7 @@ struct ReaderView: View {
 
     @ViewBuilder private func panelSheet(_ reader: PdfReader) -> some View {
         let content = panelContent(reader).padding(.top, 8)
-            .overlay(alignment: .topTrailing) {
-                Button { panel = nil } label: { Image(systemName: "xmark").font(.system(size: 16, weight: .medium)).foregroundStyle(Palette.ink).frame(width: 44, height: 44).contentShape(.rect) }
-                    .buttonStyle(.plain).padding(.top, 14).padding(.trailing, 10).accessibilityLabel("Close")
-            }
+            .overlay(alignment: .topTrailing) { CloseButton { panel = nil } }
             .background(Palette.ivory)
             .presentationBackground(Palette.ivory)
             .presentationDragIndicator(.visible)
