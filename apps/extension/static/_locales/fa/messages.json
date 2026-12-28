@@ -1,0 +1,5 @@
+{
+  "name": { "message": "Folio: ذخیره در کتابخانه" },
+  "description": { "message": "با یک کلیک، PDF یا EPUB بازشده در برگه مهروموم‌شده به کتابخانهٔ Folio خودتان می‌رود." },
+  "button": { "message": "فرستادن به Folio" }
+}

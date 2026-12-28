@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_name__",
+  "description": "__MSG_description__",
+  "version": "0.1.0",
+  "default_locale": "en",
+  "minimum_chrome_version": "127",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_popup": "popup.html", "default_title": "__MSG_button__" },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "options_ui": { "page": "settings.html", "open_in_tab": true },
+  "permissions": ["activeTab", "alarms", "contextMenus", "scripting", "storage", "unlimitedStorage"],
+  "optional_host_permissions": ["https://*/*", "http://*/*", "file:///*"],
+  "incognito": "not_allowed",
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src https: http: file:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  }
+}

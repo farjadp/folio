@@ -1,0 +1,138 @@
+import type { Problem } from "@folio/sync";
+
+export type Language = "fa" | "en";
+const LANGUAGE = "language";
+/** The reader's choice, or Persian when the browser speaks it at all. */
+export async function language(): Promise<Language> {
+  const chosen = (await chrome.storage.local.get(LANGUAGE))[LANGUAGE];
+  if (chosen === "fa" || chosen === "en") return chosen;
+  return navigator.languages.some((l) => /^fa\b/i.test(l)) ? "fa" : "en";
+}
+export const setLanguage = (l: Language) => chrome.storage.local.set({ [LANGUAGE]: l });
+
+const digits = (s: string) => s.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]!);
+const kb = (bytes: number) => String(Math.max(1, Math.round(bytes / 1000)));
+const mb = (bytes: number) => (bytes / 1_000_000).toFixed(1);
+
+const en = {
+  dir: "ltr" as "ltr" | "rtl",
+  menu: "Send this book to Folio",
+  size: (b: number) => (b < 100_000 ? `${kb(b)} KB` : `${mb(b)} MB`),
+  percent: (n: number) => `${n}%`,
+  count: (n: number) => String(n),
+  look: "Looking at this tab",
+  fetching: "Getting the file",
+  sending: "Sending to your library",
+  closeHint: "You can close this window. It goes on by itself.",
+  sent: ["Sent to your library", "It waits on your server, sealed, until a device with Folio picks it up."],
+  already: ["You sent this one before", "This same file has already gone from this browser to your library."],
+  notConnected: ["No server is connected", "The book is kept in this browser. It goes as soon as you connect, or you can save the file and add it to Folio by hand."],
+  removed: ["This browser was disconnected", "The add code was removed in Folio, or the server was emptied. The book is kept here. Connect with a new code, or save the file."],
+  notABook: ["No PDF or EPUB here", "Open the book itself in the tab, then press the button. For a link to a book, right-click it and choose “Send this book to Folio”."],
+  tooLarge: ["This file is too large", "Folio takes books up to 500 MB."],
+  noAccess: ["The site did not give the file", "Open the file itself in a tab, sign in if the site asks, and press the button there."],
+  fileSwitch: ["Files on this computer are closed to extensions", "In the browser's page for this extension, turn on “Allow access to file URLs”. Then press the button again."],
+  fileAsk: ["This file is on your computer", "The browser wants a separate yes for that. Folio reads this one file and then gives the access back."],
+  siteAsk: ["This page made the file itself", "The browser wants a yes for this site before Folio may read it. Folio gives the access back right after."],
+  pageFile: ["The browser does not hand out this file", "The page that made it is gone. Save it with the download button above the document, open the saved file, and press the button there."],
+  offline: ["The download broke off", "Check the connection and try again."],
+  stopped: ["The work was interrupted", "Nothing was sent. Try again."],
+  waiting: "Kept here, not sent yet",
+  why: {
+    offline: "The server cannot be reached. The book goes by itself when the connection is back.",
+    busy: "The server is busy. The book goes by itself in a few minutes.",
+    dayLimit: "The server's free work for today is used up. The book goes after midnight UTC.",
+    filesFull: "The server is full. The book goes when a device has picked up the waiting books, or when you make room.",
+    noFiles: "This server has no place for book files yet (R2 is off). The book goes when you turn it on.",
+    other: "The server did not take the book. Folio tries again by itself.",
+  } as Partial<Record<Problem, string>> & { other: string },
+  readFile: "Read this file", retry: "Try again", again: "Send again", save: "Save the file", connect: "Connect", openSwitch: "Open that page", settings: "Settings",
+  waitingCount: (n: number) => (n === 1 ? "1 book is waiting" : `${n} books are waiting`),
+  settingsTitle: "Folio in the browser",
+  lead: "One press sends the PDF or EPUB in the tab to your library.",
+  server: "Your server",
+  codeLabel: "Add code",
+  codeHelp: "In Folio on a connected device: Settings, Your own server, Add a browser extension. Paste the code here.",
+  connecting: "Connecting…",
+  connectedTo: "Connected to",
+  mayOnly: "This browser may only add books. It cannot see your library or your notes.",
+  answers: {
+    notACode: "This is not an add code. It starts with the address of your server and has #add. in it.",
+    libraryCode: "This is the connection code of your whole library. Do not give it to a browser extension. Make an add code in Folio.",
+    removed: "The server does not know this code. It may have been removed. Make a new one in Folio.",
+    unreachable: "The server did not answer. Nothing was saved. Check the address and the connection.",
+    busy: "The server cannot answer now. Try again in a few minutes.",
+    noFiles: "Connected, but this server has no place for book files yet (R2 is off). Books wait in this browser until you turn it on.",
+  },
+  disconnect: "Disconnect",
+  disconnectAsk: "Books that no device has picked up yet are deleted from the server. Books in Folio stay.",
+  disconnectYes: "Disconnect and delete them", cancel: "Cancel",
+  disconnected: "Disconnected.",
+  disconnectedHere: "Removed from this browser, but the server did not answer. Remove this extension in Folio's list of devices too.",
+  waitingTitle: "Waiting books",
+  waitingHelp: "They are kept in this browser and not encrypted here.",
+  remove: "Remove", language: "Language",
+  nothingRead: "The extension reads a tab only when you press its button. It keeps no statistics and sends nothing to anyone but your server.",
+};
+export type Texts = typeof en;
+const fa: Texts = {
+  dir: "rtl",
+  menu: "فرستادن این کتاب به Folio",
+  size: (b) => (b < 100_000 ? `${digits(kb(b))} کیلوبایت` : `${digits(mb(b)).replace(".", "٫")} مگابایت`),
+  percent: (n) => `${digits(String(n))}٪`,
+  count: (n) => digits(String(n)),
+  look: "نگاهی به این برگه",
+  fetching: "در حال گرفتن فایل",
+  sending: "در حال فرستادن به کتابخانه",
+  closeHint: "می‌توانید این پنجره را ببندید. کار ادامه پیدا می‌کند.",
+  sent: ["به کتابخانه فرستاده شد", "کتاب مهروموم‌شده روی سرور شما می‌ماند تا دستگاهی که Folio دارد آن را بردارد."],
+  already: ["این کتاب را قبلاً فرستاده‌اید", "همین فایل پیش‌تر از این مرورگر به کتابخانه رفته است."],
+  notConnected: ["هنوز به سروری وصل نیستید", "کتاب در همین مرورگر نگه داشته شد. بعد از اتصال خودش فرستاده می‌شود. می‌توانید فایل را هم ذخیره کنید و دستی به Folio بدهید."],
+  removed: ["اتصال این مرورگر برداشته شده", "کد افزودن در Folio حذف شده یا سرور خالی شده است. کتاب همین‌جا مانده. با کد تازه وصل شوید یا فایل را ذخیره کنید."],
+  notABook: ["اینجا PDF یا EPUB نیست", "خود کتاب را در برگه باز کنید و دکمه را بزنید. اگر پیوند کتاب را دارید، روی آن راست‌کلیک کنید و «فرستادن این کتاب به Folio» را بزنید."],
+  tooLarge: ["این فایل زیادی بزرگ است", "Folio کتاب‌های تا ۵۰۰ مگابایت را می‌پذیرد."],
+  noAccess: ["سایت فایل را نداد", "خود فایل را در یک برگه باز کنید، اگر سایت خواست وارد شوید، و همان‌جا دکمه را بزنید."],
+  fileSwitch: ["افزونه‌ها به فایل‌های این رایانه دسترسی ندارند", "در صفحهٔ این افزونه در مرورگر، کلید «Allow access to file URLs» را روشن کنید. بعد دوباره دکمه را بزنید."],
+  fileAsk: ["این فایل روی رایانهٔ شماست", "مرورگر برای خواندنش یک اجازهٔ جدا می‌خواهد. Folio همین یک فایل را می‌خواند و اجازه را پس می‌دهد."],
+  siteAsk: ["این فایل را خود صفحه ساخته", "مرورگر برای خواندنش اجازهٔ شما را برای این سایت می‌خواهد. Folio بعد از خواندن اجازه را پس می‌دهد."],
+  pageFile: ["مرورگر این فایل را به افزونه نمی‌دهد", "صفحه‌ای که آن را ساخته بود بسته شده. با دکمهٔ دانلود بالای سند ذخیره‌اش کنید، فایل ذخیره‌شده را باز کنید و همان‌جا دکمه را بزنید."],
+  offline: ["دریافت فایل نیمه‌کاره ماند", "اتصال اینترنت را ببینید و دوباره امتحان کنید."],
+  stopped: ["کار نیمه‌کاره ماند", "چیزی فرستاده نشد. دوباره امتحان کنید."],
+  waiting: "همین‌جا مانده و هنوز نرفته",
+  why: {
+    offline: "سرور در دسترس نیست. وقتی اتصال برگردد کتاب خودش می‌رود.",
+    busy: "سرور سرش شلوغ است. کتاب تا چند دقیقهٔ دیگر خودش می‌رود.",
+    dayLimit: "سهم رایگان امروز سرور تمام شده. کتاب بعد از نیمه‌شب به وقت UTC می‌رود.",
+    filesFull: "سرور پر است. وقتی دستگاهی کتاب‌های منتظر را بردارد یا جا باز کنید، کتاب می‌رود.",
+    noFiles: "این سرور هنوز جایی برای فایل کتاب ندارد (R2 خاموش است). وقتی روشنش کنید کتاب می‌رود.",
+    other: "سرور کتاب را نگرفت. Folio خودش دوباره امتحان می‌کند.",
+  },
+  readFile: "خواندن این فایل", retry: "دوباره امتحان کن", again: "دوباره بفرست", save: "ذخیرهٔ فایل", connect: "اتصال", openSwitch: "بازکردن آن صفحه", settings: "تنظیمات",
+  waitingCount: (n) => `${digits(String(n))} کتاب منتظر است`,
+  settingsTitle: "Folio در مرورگر",
+  lead: "با یک کلیک، PDF یا EPUB بازشده در برگه به کتابخانهٔ شما می‌رود.",
+  server: "سرور شما",
+  codeLabel: "کد افزودن",
+  codeHelp: "در Folio روی دستگاهی که وصل است: تنظیمات، سرور خودتان، افزودن افزونهٔ مرورگر. کد را اینجا بچسبانید.",
+  connecting: "در حال اتصال…",
+  connectedTo: "وصل به",
+  mayOnly: "این مرورگر فقط می‌تواند کتاب اضافه کند. کتابخانه و یادداشت‌های شما را نمی‌بیند.",
+  answers: {
+    notACode: "این کد افزودن نیست. کد با نشانی سرور شما شروع می‌شود و ‎#add.‎ دارد.",
+    libraryCode: "این کد اتصال کل کتابخانهٔ شماست. آن را به افزونهٔ مرورگر ندهید. در Folio یک کد افزودن بسازید.",
+    removed: "سرور این کد را نمی‌شناسد. شاید حذف شده باشد. در Folio کد تازه‌ای بسازید.",
+    unreachable: "سرور جواب نداد و چیزی ذخیره نشد. نشانی و اتصال اینترنت را ببینید.",
+    busy: "سرور الان نمی‌تواند جواب بدهد. چند دقیقهٔ دیگر امتحان کنید.",
+    noFiles: "وصل شد، ولی این سرور هنوز جایی برای فایل کتاب ندارد (R2 خاموش است). تا روشنش کنید، کتاب‌ها در همین مرورگر می‌مانند.",
+  },
+  disconnect: "قطع اتصال",
+  disconnectAsk: "کتاب‌هایی که هنوز هیچ دستگاهی برنداشته از سرور پاک می‌شوند. کتاب‌های داخل Folio می‌مانند.",
+  disconnectYes: "قطع کن و پاک شوند", cancel: "انصراف",
+  disconnected: "اتصال قطع شد.",
+  disconnectedHere: "از این مرورگر پاک شد، ولی سرور جواب نداد. این افزونه را از فهرست دستگاه‌ها در Folio هم حذف کنید.",
+  waitingTitle: "کتاب‌های منتظر",
+  waitingHelp: "در همین مرورگر نگه داشته شده‌اند و اینجا رمزنگاری نشده‌اند.",
+  remove: "حذف", language: "زبان",
+  nothingRead: "افزونه فقط وقتی دکمه‌اش را بزنید به برگه نگاه می‌کند. آمار جمع نمی‌کند و جز سرور خودتان چیزی به کسی نمی‌فرستد.",
+};
+export const texts: Record<Language, Texts> = { fa, en };

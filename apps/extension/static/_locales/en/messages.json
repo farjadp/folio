@@ -1,0 +1,5 @@
+{
+  "name": { "message": "Folio: save to library" },
+  "description": { "message": "One press sends the PDF or EPUB in the tab to your own Folio library, sealed." },
+  "button": { "message": "Send to Folio" }
+}
