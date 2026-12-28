@@ -22,6 +22,7 @@ for (let i = 0; ; i++) {
   await new Promise((r) => setTimeout(r, 100));
 }
 const browser = await chromium.launch();
+console.log("Chromium", browser.version());
 const pdf = await fx.pdfs(browser);
 const F = {
   fa: { name: "persian.epub", mimeType: "application/epub+zip", buffer: fx.persianEpub() },
@@ -433,6 +434,11 @@ test("Hostile EPUB: nothing runs, nothing leaves, text stays", async () => {
   assert.ok((await page.locator(".book-doc").innerText()).includes("Text that must stay."));
   assert.equal(await page.locator(".book-doc :is(script, iframe, object, video, form, svg)").count(), 0);
   assert.ok(await page.locator(".reader-bar").isVisible(), "book CSS reached the app");
+  const style = await page.locator("#styled").evaluate((e) => { const s = getComputedStyle(e); return [s.textAlign, s.position, s.backgroundImage]; });
+  assert.deepEqual(style, ["center", "static", "none"], "keep harmless book styles, drop the rest");
+  // Some Chromium runs report that the CSP blocked the book's style attribute in the throwaway parsed document.
+  // That block is wanted. Any other message still fails the test.
+  page.problems = page.problems.filter((m) => !m.startsWith("Applying inline style violates the following Content Security Policy directive 'style-src 'self''"));
   clean(page);
 });
 

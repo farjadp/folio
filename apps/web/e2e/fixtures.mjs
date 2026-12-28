@@ -41,7 +41,7 @@ export const hostileEpub = () =>
     chapters: [{
       title: "Trap",
       body: `<p id="keep">Text that must stay.</p><script>window.pwned=2</script><img src="x.png" onerror="window.pwned=3"/><img src="http://evil.test/track.gif"/>
-        <iframe src="http://evil.test/"></iframe><a href="javascript:window.pwned=4" id="js">link</a><p style="background:url(http://evil.test/b.png);position:fixed;top:0">styled</p>
+        <iframe src="http://evil.test/"></iframe><a href="javascript:window.pwned=4" id="js">link</a><p style="background:url(http://evil.test/b.png);position:fixed;top:0;text-align:center" id="styled">styled</p>
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" onload="window.pwned=5"><script>window.pwned=6</script><image href="http://evil.test/c.png"/></svg>
         <object data="http://evil.test/o"></object><video src="http://evil.test/v" autoplay="autoplay"></video><form action="http://evil.test/"><input name="q"/></form>`,
     }],
