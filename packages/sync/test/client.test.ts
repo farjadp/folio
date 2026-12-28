@@ -559,6 +559,20 @@ describe("the browser extension", () => {
     for (let i = 0; i < 2; i++) expect((await ext.add(pdf("one"), about)).added).toBe("sent");
     expect(puts).toHaveLength(2);
   });
+  it("tells how far it is, also for parts that were there already", async () => {
+    const { d } = await first();
+    const { store } = sender();
+    const seen: string[] = [];
+    const ext = new Sender({ store, fetch: run, progress: (p) => seen.push(`${p.part}/${p.parts}`) });
+    await ext.connect(await d.sync.addExtension("Chrome"));
+    network = (r) => {
+      if (r.startsWith("PUT") && r.endsWith("/1")) cut();
+    };
+    await ext.add(pdf("one"), about);
+    network = () => undefined;
+    await ext.sendWaiting();
+    expect(seen).toEqual(["1/2", "1/2", "2/2"]);
+  });
   it("keeps the book when offline or stopped, and goes on with the missing part", async () => {
     const { d } = await first();
     const ext = sender();
