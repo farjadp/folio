@@ -131,5 +131,8 @@ final class Preferences {
         volume = store.object(forKey: "volume") as? Double ?? 0.4
         keepsStatistics = flag("keepsStatistics", true)
         dailyGoal = store.object(forKey: "dailyGoal") as? Int ?? 0
+        #if DEBUG
+        if let wanted = ProcessInfo.processInfo.environment["FOLIO_TEST_AMBIENCE"].flatMap(Ambience.init) { ambience = wanted }
+        #endif
     }
 }

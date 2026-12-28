@@ -44,6 +44,9 @@ struct RootView: View {
         .toggleStyle(SwitchToggleStyle(tint: Palette.brass))
         .preferredColorScheme(Preferences.shared.theme == .dark ? .dark : .light)
         .statusBarHidden(model.isFocused)
+        #if DEBUG
+        .overlay(alignment: .bottom) { if SoundProbe.isOn { SoundProbeView() } }
+        #endif
         .alert(model.notice?.title ?? "", isPresented: $model.showsNotice, presenting: model.notice) { notice in
             if let book = notice.book { Button("Read it") { model.open(book) } }
             Button(notice.book == nil ? "OK" : "Close", role: .cancel) {}
