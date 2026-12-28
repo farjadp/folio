@@ -1,4 +1,4 @@
-import type { Annotation, Book, Bookmark, InkStroke, MarginSheet, ReadingPosition, SheetStroke } from "./types";
+import type { Annotation, Book, Bookmark, InkStroke, MarginSheet, ReadingPosition, SheetItem, SheetStroke } from "./types";
 
 export const BACKUP_FORMAT = "folio-backup";
 export const BACKUP_VERSION = 1;
@@ -12,6 +12,8 @@ export interface LibraryData {
   /** Only the iPad app writes these two. Absent in backups made before margins. */
   sheets?: MarginSheet[];
   sheetInk?: SheetStroke[];
+  /** Pictures are not in the manifest: `pictures/<sha256>` is checked against the asset of the item. Absent before version 4 of the iPad database. */
+  sheetItems?: SheetItem[];
 }
 export const TABLES = ["books", "positions", "bookmarks", "annotations", "ink"] as const satisfies readonly (keyof LibraryData)[];
 
@@ -67,12 +69,15 @@ export function parseLibraryData(json: string, manifest: Manifest): LibraryData 
   const editions = new Set(d.books.map((b) => b.edition.id));
   for (const t of ["positions", "bookmarks", "annotations", "ink"] as const)
     if (d[t].some((r) => !editions.has(r.editionId))) throw new BackupError("damaged", `${t} without a book`);
-  if (d.sheets !== undefined || d.sheetInk !== undefined) {
-    const { sheets = [], sheetInk = [] } = d;
+  if (d.sheets !== undefined || d.sheetInk !== undefined || d.sheetItems !== undefined) {
+    const { sheets = [], sheetInk = [], sheetItems = [] } = d;
     const fits = (rows: unknown) => Array.isArray(rows) && rows.every((r) => typeof r?.id === "string" && editions.has(r.editionId));
-    if (!fits(sheets) || !fits(sheetInk)) throw new BackupError("damaged", "sheets");
+    if (!fits(sheets) || !fits(sheetInk) || !fits(sheetItems)) throw new BackupError("damaged", "sheets");
     const known = new Set(sheets.map((s) => s.id));
     if (sheetInk.some((r) => !known.has(r.sheetId))) throw new BackupError("damaged", "ink without a sheet");
+    if (sheetItems.some((r) => !known.has(r.sheetId))) throw new BackupError("damaged", "item without a sheet");
+    // The checksum becomes the name of a file.
+    if (sheetItems.some((r) => r.kind === "image" && !/^[0-9a-f]{64}$/.test(r.asset?.sha256 ?? ""))) throw new BackupError("damaged", "picture");
   }
   return d;
 }

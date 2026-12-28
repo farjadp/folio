@@ -137,6 +137,51 @@ export interface SheetStroke {
   updatedAt?: string;
 }
 
+/**
+ * Something placed on a MarginSheet: a text box, a picture or a sticker. First written by the iPad app, database version 4.
+ * It travels in a backup as the optional table `sheetItems`; older code ignores it. Items lie under the ink of the sheet.
+ */
+export interface SheetItem {
+  id: string;
+  editionId: string;
+  sheetId: string;
+  /** "text", "image" or "sticker". Keep an item of an unknown kind and do not show it. */
+  kind: string;
+  /** Centre of the item, fractions of the paper width, origin top-left. y can pass 1. */
+  x: number;
+  y: number;
+  /** Size before the turn, fractions of the paper width. */
+  w: number;
+  h: number;
+  /** Degrees, clockwise. */
+  rotation: number;
+  /** Lowest first, then createdAt, then id. */
+  order: number;
+  /** The words of a text box, or the emoji of a sticker. */
+  text?: string;
+  /** "hand", "book" or "plain": a neutral name, because a device may not have the same font files. Show an unknown one as plain and keep its name. */
+  font?: string;
+  /** Font size, fraction of the paper width. */
+  size?: number;
+  color?: string;
+  /** "start" and "end" follow the direction of the text. */
+  align?: "start" | "center" | "end";
+  /** Only for a picture. */
+  asset?: SheetAsset;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A picture on a sheet. The file is kept once per checksum, already made smaller and without metadata. In a backup it is `pictures/<sha256>`. */
+export interface SheetAsset {
+  sha256: string;
+  type: "image/jpeg" | "image/png";
+  /** Pixels. */
+  width: number;
+  height: number;
+  sizeBytes: number;
+}
+
 /** A word saved for LingOS. Contract only: no client creates it yet (card K05). */
 export interface VocabularyCapture {
   id: string;

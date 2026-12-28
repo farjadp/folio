@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import placed from "../fixtures/items-v1.json";
 import cases from "../fixtures/margins-v1.json";
 import { BackupError, joinMarginText, marginId, marginPage, parseLibraryData, type Book, type Manifest } from "./index";
 
@@ -29,6 +30,14 @@ describe("backup with margins", () => {
   });
   it("reads a backup from before margins", () => {
     expect(read({}).sheets).toBeUndefined();
+  });
+  it("keeps placed items, also of a kind it does not know", () => {
+    expect(read(placed).sheetItems).toEqual(placed.sheetItems);
+  });
+  it("refuses an item without its sheet and a picture whose name is no checksum", () => {
+    expect(() => read({ sheetItems: placed.sheetItems })).toThrow(BackupError);
+    const picture = { ...placed.sheetItems[1], asset: { ...placed.sheetItems[1]!.asset, sha256: "../../books" } };
+    expect(() => read({ ...placed, sheetItems: [picture] })).toThrow(BackupError);
   });
   it("refuses ink without its sheet and sheets without their book", () => {
     expect(() => read({ sheetInk: cases.sheetInk })).toThrow(BackupError);
