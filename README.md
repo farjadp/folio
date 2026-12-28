@@ -20,7 +20,7 @@ Folio is a private iPad-first, offline-first reading app. Read. Think. Write. Re
 10. [Backlog and roadmap](docs/10-ROADMAP.md)
 11. [Decision records](docs/11-DECISIONS.md)
 12. [Complete feature register](docs/12-FEATURE-REGISTER.md)
-13. [Optional account and sync](docs/13-ACCOUNT-SYNC.md)
+13. [Your own sync server](docs/13-ACCOUNT-SYNC.md), optional
 
 Start with the feasibility spikes, not the entire backlog. Read [AGENTS.md](AGENTS.md) before editing code. English is used for engineering and agent compatibility; Persian and English are both product requirements. No repository, deployment target or LingOS API was supplied. Stack and contracts are proposals. Implementation status is below.
 
@@ -31,10 +31,10 @@ Start with the feasibility spikes, not the entire backlog. Read [AGENTS.md](AGEN
 | `packages/core` | Shared data contract: locators, search normalization, backup and export formats | Built, unit tested |
 | `apps/web` | Offline web reader for PDF and EPUB | Built, tested in Chromium only |
 | `packages/core/fixtures` | JSON cases that the Swift code must pass too | Ready |
-| `packages/sync` | Sync client for web and extension: session, queue, merge, files | Built, tested on one computer. No app uses it yet |
-| `services/sync` | Database schema and access rules for the optional account | Built, tested locally. Not deployed |
+| `packages/sync` | Sync client for web and extension: connection, queue, merge, files, adding a book | Built, tested on one computer. No app uses it yet |
+| `services/sync` | Optional sync server for one owner, in their own free Cloudflare account ([guide](services/sync/README.md)) | Built, tested locally. Never deployed |
 | `apple/` | iPad app for PDF: reading, notes, handwriting, statistics, optional AI. iPhone and macOS come later | Built. Tested on an iPad simulator only |
-| Browser extension | Purpose not defined yet (card D04) | Not started |
+| Browser extension | One click adds the open PDF or EPUB to the library ([contract](docs/13-ACCOUNT-SYNC.md#6-browser-extension)) | Contract and client part built. Extension not started |
 
 ### See it on your computer
 
@@ -76,7 +76,6 @@ npm test
 npm run build
 npm run e2e        # needs a build; runs Chromium through Playwright
 npm run test:browser -w @folio/sync       # sync on the web database, in Chromium
-npm run test:local -w @folio/sync-server  # sync against Supabase on this computer; needs Docker and the Supabase CLI
 ```
 
 Work is tracked on the Folio Build Board in Notion, a child of the master specification.
@@ -93,4 +92,4 @@ EPUB, moving handwriting with a lasso, handwriting in the margin, music, sync, e
 Ink on EPUB (waits for spike S03), page curl, two PDF pages side by side, sound, dictionary, sync, encrypted backups, password-protected PDFs and any file with DRM. Real Apple Pencil, Safari and Firefox have not been tested.
 
 ### Runtime dependency licences
-React, React DOM, Vite client code, fflate, perfect-freehand: MIT. idb: ISC. pdf.js: Apache-2.0. Vazirmatn, Crimson Pro, Raleway, Caveat, Amiri: OFL-1.1. The iPad app adds no packages; it uses the system's PDFKit and SQLite. Sync adds no runtime packages; its tests use PGlite (Apache-2.0).
+React, React DOM, Vite client code, fflate, perfect-freehand: MIT. idb: ISC. pdf.js: Apache-2.0. Vazirmatn, Crimson Pro, Raleway, Caveat, Amiri: OFL-1.1. The iPad app adds no packages; it uses the system's PDFKit and SQLite. Sync adds no runtime packages. Its server is tested and deployed with Wrangler and workers-types (MIT or Apache-2.0) and Miniflare (MIT); they bring sharp, whose image library is LGPL-3.0, on the developer's computer only.

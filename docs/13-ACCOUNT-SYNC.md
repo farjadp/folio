@@ -1,247 +1,245 @@
-# One optional account and sync
+# Your own sync server
 
-Version 0.1 | 2026-12-28 | Foundation built and tested on one computer. No cloud project exists, nothing is deployed, and no app uses it yet.
+Version 0.2 | 2026-12-28 | Server and client built and tested on one computer. Nothing is deployed, and no app uses it yet.
 
-The account is optional. Every Folio app works fully without it and without a connection. Nothing leaves the device until the reader signs in **and** turns sync on. AI keys, app settings and reading statistics never sync.
+Every Folio app works fully without a server and without a connection. Someone who reads on several devices can run one small server of their own, free, in their own Cloudflare account. There is no shared Folio service, no account with us, no email and no password. Nothing leaves a device until the reader connects it. AI keys, app settings and reading statistics never sync.
+
+How to set one up: [services/sync/README.md](../services/sync/README.md).
 
 ## 1. In short
 
-| Question | Recommendation | Record |
+| Question | Decision | Record |
 |---|---|---|
-| Where | Supabase: Postgres, sign-in and file storage in one open-source stack | ADR37 |
-| Who can read the library | Only the reader. Everything is encrypted on the device; the server stores sealed data | ADR38 |
-| How devices agree | Each device merges by one shared set of rules in `packages/core`. The server never merges | ADR39 |
+| Where | One Cloudflare Worker per owner, with D1 for records and R2 for files | ADR37 |
+| Who can read the library | Only the owner. Everything is sealed on the device | ADR38 |
+| How devices agree | Each device merges by one shared set of rules. The server never merges | ADR39 |
 
 | Part | What it is |
 |---|---|
 | `packages/core/src/sync.ts` | Record shape, version 1, and the merge rules |
-| `packages/core/src/seal.ts` | Encryption, recovery code, hidden names |
-| `packages/core/fixtures/sync-v1.json`, `seal-v1.json` | The same cases for TypeScript and Swift |
-| `services/sync` | Database schema, access rules, tests |
-| `packages/sync` | Client for web and extension: session, queue, pull, push, files, status |
+| `packages/core/src/seal.ts` | Encryption, code, hidden names |
+| `packages/core/src/connect.ts` | Connection code, extension code, the arriving book |
+| `packages/core/fixtures/sync-v1.json`, `seal-v1.json`, `connect-v1.json` | The same cases for TypeScript and Swift |
+| `services/sync` | The server: one file, no runtime dependencies, deployable by itself |
+| `packages/sync` | Client for web and extension |
 
-## 2. Where to host it
+**Why not Supabase any more?** The first proposal was one shared service for all readers. That needs accounts, email, a monthly bill and someone who answers for other people's data. With one owner per server all four disappear. CloudKit still cannot reliably serve the website and the extension.
 
-Prices and terms were read on 2026-12-28 and are in US dollars unless marked.
+## 2. Connecting
 
-| | Supabase | CloudKit | Own server (Postgres + object storage) |
-|---|---|---|---|
-| Web, Apple, extension | All, over HTTPS | Apple well. Web only with an Apple Account, and [Advanced Data Protection turns web access off by default](https://support.apple.com/guide/security/sec973254c5f). Developers report `ACCESS_DENIED` for the private database from the web ([1](https://developer.apple.com/forums/thread/856561), [2](https://developer.apple.com/forums/thread/723945)) | All, but we write and run every part |
-| Sign-in | Email code, Apple, Google and others | Apple Account only | Whatever we build |
-| Data location | Region chosen once per project, for example [Canada Central, Frankfurt or Zurich](https://supabase.com/docs/guides/platform/regions) | Apple decides | We choose |
-| Export and delete | SQL dump, storage API | The reader's own iCloud | Full control |
-| Lock-in | Low: plain SQL, and the stack can be self-hosted | High | Lowest |
-| Work for one person | Small | Medium, plus a second system for anyone without Apple | Large: updates, backups, attacks, night alarms |
+**The owner handles one code.** `https://<server>/#XXXXX-XXXXX-XXXXX-XXXXX-XXXXX` is the address and 125 random bits. It is also the QR code. A browser never sends the part after `#`.
 
-### Monthly cost
+From the code each device derives, by HKDF, two unrelated values: one opens the library key, the other proves to the server that the device knows the code. The server keeps only a hash of the proof, and cannot get the code or the key from it.
 
-Assumed for each reader who syncs: 300 MB of book files, 6 MB of records, 100 MB of downloads a month. These are guesses, to be replaced with real numbers. A measured handwritten stroke of 40 points takes about 2 KB sealed, so 20,000 strokes are 41 MB: people who write a lot will need more.
-
-| Readers who sync | Supabase | CloudKit | Own server |
-|---|---|---|---|
-| 1 | $0 on Free (1 GB of files; paused after a week without use) | $0 | one small server, about €5–20 |
-| 100 (30 GB files, 0.6 GB records) | **$25** (Pro) | $0 | about €20 + $0.40 for files on R2 |
-| 10,000 (3 TB files, 60 GB records, 1 TB downloads) | **about $211**, plus $20 for email | $0: private data counts against each reader's iCloud storage | about $55 for files on R2, plus servers and backups that we have not priced |
-
-- Supabase for 10,000: Pro $25, Medium compute $60 less $10 credit, files 2,900 GB × $0.0213, database 52 GB × $0.125, downloads 750 GB × $0.09. Point-in-time recovery would add $100. Source: [supabase.com/pricing](https://supabase.com/pricing.md).
-- Files on R2 are $0.0185 per GB for new customers from 2027-01-01, first 10 GB free, no charge for downloads. Source: [Cloudflare](https://developers.cloudflare.com/r2/pricing/).
-- Server prices come from a third-party guide to Hetzner of October 2026, not from Hetzner. Check them before relying on them.
-- Email: Supabase's built-in sender [only reaches members of our own team](https://supabase.com/docs/guides/auth/testing-auth-flows), so a mail service is needed from the first outside reader. [Resend](https://resend.com/pricing) is free up to 3,000 messages a month and 100 a day, then $20.
-- CloudKit needs the Apple Developer membership that Folio already has.
-
-**Recommendation: Supabase.** CloudKit cannot reliably carry the website and the extension, which are half of the goal. An own server costs little in money and much in attention. Because the server only stores sealed data behind seven SQL functions, moving later means moving tables and files, not redesigning.
-
-### Sign-in
-
-A six-digit code by email, and Sign in with Apple. No password exists, so none can leak or be forgotten.
-
-- The website must offer Apple too. A reader who used "Hide My Email" on the iPad and types a real address on the web gets a second, empty account.
-- Guideline 4.8 asks for a privacy-friendly choice when an app offers a third-party login such as Google. Leaving Google out keeps this simple.
-- The Apple secret for web sign-in [must be renewed every six months](https://supabase.com/docs/guides/auth/social-login/auth-apple). The native sheet does not use it.
-
-## 3. What is encrypted
-
-Everything about the library: titles, authors, notes, ink, reading places and the book files, sealed on the device (HKDF-SHA256, AES-256-GCM). Record ids and file hashes become HMAC names, because a plain hash would show which book it is.
-
-**The server still sees** the account id, the email address or Apple relay address, how many records and files there are, their sizes, when they change, and the network address of each request.
-
-A random library key is made on the first device. A **recovery code** of 25 characters (125 random bits) seals it for the next device.
-
-| | With end-to-end encryption (recommended) | Without |
-|---|---|---|
-| Leak or curious operator | Sealed data only | Every private note |
-| Forgotten sign-in | New code by email; there is no password | Same |
-| Lost recovery code | Any device with the library deletes the cloud copy and starts again with a new code. **With no such device left, the cloud copy cannot be opened by anyone** | Support can help |
-| New device | Sign in, then type the code once. Apple devices could share the key through iCloud Keychain (not built) | Sign in |
-| Website and extension | Full use: the browser decrypts | Full use |
-| Search, sharing or AI on the server | Impossible | Possible |
-
-The weak point is the **website**. Whoever controls the server that delivers the page could deliver code that reads the library after it is opened. The keys are stored so that a script cannot copy them, but a hostile page could still use them. Apps from a store do not have this problem to the same degree. Folio must not claim more than this.
-
-**Recommendation: end-to-end encryption, with the recovery code shown once and a clear warning.** Folio's promise is privacy, no planned sync feature needs the server to read notes, and adding it later would mean re-uploading every library.
-
-## 4. How it works
-
-### Records
-
-One record per book, reading place, bookmark, annotation and stroke: `{ v, type, id, clock, rev, at, by, deleted?, data }`. `data` is the row that the `.folio` backup already uses. Reading sessions stay on the device.
-
-- `clock` counts the revisions of each device. It shows whether one version was made knowing the other. Wall-clock time never decides that.
-- `rev` is one more than the highest revision its author had seen.
-- A device id is random, made on the device, and **must not be restored or copied to another device**.
-
-| Two versions | Result |
+| Step | What happens |
 |---|---|
-| One was made knowing the other | It wins |
-| Note or bookmark edited on both | The later one stays; the other becomes a copy with `conflictOf` |
-| Deleted on one, edited on the other without knowing | The edit stays |
-| Deleted or rewritten by someone who had read that very text, while a third device merged it again | The delete or rewrite stands |
-| Reading place, moved stroke | The one with the higher `rev`, then the later time, stays |
-| Book details | Joined field by field against the last shared version |
-| Book deleted, unseen note, bookmark or stroke added elsewhere | The book returns. A reading place alone does not bring it back |
+| Set up | Folio makes the code first and shows its *setup value*, a hash of the proof. The owner enters it as `OWNER` when deploying |
+| Claim | The server opens only for the code that fits `OWNER`. Someone who finds the address first gets nowhere, even with the setup value |
+| Next device | The same code. The device makes its own token; the server stores its hash |
+| Lost answer | Connecting again with the same token is the same device, not a second one |
 
-"Later" means `rev`, then `at`, then device id, then text, so every device gives the same answer. When clocks leave a case open, sync keeps the words. The price is an extra copy now and then: 0.7% of notes in simulations far rougher than real life.
+| Trouble | Answer |
+|---|---|
+| Code lost, a device still connected | That device shows the code again |
+| Code and all devices lost | What is on the server cannot be opened by anyone. A new setup value in `OWNER` lets the owner start again; Folio asks before the old data goes (`inUse`, then `replace`) |
+| Device lost or stolen | Remove it from the list, then change the code. Its token stops at once and the old code connects nobody. What it had already downloaded stays readable on it |
+| Code changed on another device | Connected devices stay connected. They say that the code has changed instead of showing the old one |
+| Library meets another server | Folio asks first (`otherServer`, then `takeOver`) |
 
-A deleted book keeps its details for 30 days, so it can return. Its files are removed from the cloud after the same time.
+Changing the code does not change the library key. Someone with a stolen device *and* access to the Cloudflare account could read new data. For a new key: delete everything on the server and connect again.
+
+## 3. What is sealed
+
+Titles, authors, notes, ink, margins, reading places, book files and device names (HKDF-SHA256, AES-256-GCM). Record ids and file hashes become HMAC names, because a plain hash would show which book it is.
+
+**The server still sees** how many records, files and devices there are, their sizes, when they change, which device is an extension, and, while it answers, the network address. Folio's code logs nothing and Cloudflare's request log is off in the configuration. Cloudflare itself sees the traffic, as any host does.
+
+The weak point is the **website**. Whoever controls the server that delivers the page could deliver code that reads the library after it is opened. The library key is stored so that a script cannot copy it, but the connection code is readable, because a connected device must be able to show it. Folio must not claim more than this.
+
+## 4. Records
+
+One record per row: `{ v, type, id, clock, rev, at, by, deleted?, data }`. `data` is the row that the `.folio` backup already uses.
+
+| Kind | Lives in | On a conflict |
+|---|---|---|
+| `book` | – | Joined field by field against the last shared version |
+| `position` | book | The later one stays |
+| `bookmark`, `annotation` | book | The later one stays, the other becomes a copy with `conflictOf` |
+| `ink` | book | Strokes join by id. A moved stroke: the later one stays |
+| `sheet` (margins and inserted sheets) | book | Different words on both: the later stays, the other becomes a folded sheet at the same place. An empty one gives way to words. If only fold or paper differ, no copy |
+| `sheetInk` | sheet | As `ink` |
+
+- `clock` counts the revisions of each device and shows whether one version was made knowing the other. Wall-clock time never decides that. "Later" means `rev`, then `at`, then device id, then text, so every device gives the same answer.
+- Deleted on one device and edited unseen on another: the edit stays.
+- A deleted book or sheet keeps its details for 30 days. If something unseen was added to it elsewhere, it returns. A reading place alone does not bring a book back.
+- **A missing row is never a delete.** Only a delete that the app recorded is sent. A damaged database is filled again.
+- A margin is named after edition and page, so two devices make the same one. If both had imported the book on their own, the margins become one with both texts.
+
+**A new kind** needs its shape and name in `sync.ts`, a table in each app, and cases in the fixture. The server needs no change. An app that does not know a kind leaves it alone and reads it after an update. An app that knows it but has no table yet (the website and margins) says so with `kinds`; the records wait beside the library.
+
+`SheetItem` (text, pictures and stickers on a sheet) is planned in the margins branch and **not in the contract yet**. It will be one more kind inside a sheet. Its pictures are files named by checksum, like books: the item may arrive before its picture, and the clean-up in `files.ts` must then count items as well as books before it removes a file.
 
 ### One sync
 
-1. **Look** at what the reader changed since last time, by comparing rows with a stored fingerprint. Apps need no hooks for edits, only for deletes.
+1. **Look** at what changed here, by comparing rows with a stored fingerprint.
 2. **Pull** every record after the last seen version, merge, and write all of it in one transaction. If the reader changed one of those rows meanwhile, nothing is written and the round repeats.
-3. **Push** changed records with the version they were made from. The server refuses a change that is based on an old version; the device then pulls and merges.
-4. **Upload** missing book files in parts of 4 MB. An interrupted upload continues with the missing part.
+3. **Push** changed records with the version they were made from. The server refuses a change based on an old version.
+4. **Take in** books from the extension.
+5. **Upload** missing book files in parts of 4 MB. An interrupted upload continues with the missing part.
 
-Other devices receive the books and notes at once, and each file only when the reader opens that book. A file is stored only if its SHA-256 matches the original.
-
-**A missing row is never treated as a delete.** Only a delete that the app recorded is sent. A damaged or emptied database is filled again from the cloud.
+Other devices get books and notes at once, and each file when the reader opens that book. A file is kept only if its SHA-256 matches.
 
 ### Server
 
-Two tables in a private schema, reached only through `sync_open`, `sync_create`, `sync_rewrap`, `sync_push`, `sync_pull`, `sync_reset` and `delete_account`. Each works only on the account in the verified token. Files live in a private bucket under `<user id>/<hidden name>/<part>`. Limits, proposed: 200,000 records, 200 MB of records and 5 GB of files per account.
+D1 has no stored functions, so a push is one `batch()`, which D1 runs as one transaction: a single `INSERT … ON CONFLICT` checks all base versions and numbers the accepted changes, then the library's version moves. SQLite reads the JSON itself, so the Worker only passes it through. `version` is the row id, which saves an index and one write per record.
 
-## 5. Threat model
+| Request (`/v1/…`) | For |
+|---|---|
+| `POST connect` | First and further devices |
+| `GET library`, `GET pull`, `POST push` | Records |
+| `GET files`, `GET/PUT/DELETE files/<name>/…` | Book files |
+| `GET/POST/PUT/DELETE devices`, `POST code` | Devices, extensions, new code |
+| `GET/DELETE arrivals/…` | Books from an extension |
+| `DELETE everything` | Records, files and devices |
+| `GET/PUT/POST arrivals/<name>`, `DELETE devices/me` | All that an extension may call |
+
+Any website may call the server (CORS `*`), because no cookie exists and a request without a token gets nothing. Wrong codes and tokens are limited to about 10 a minute per address, each device to 1,200 requests a minute. Cloudflare's documentation does not say whether this limiter works on the free plan; without it the code still has 125 bits.
+
+## 5. Free limits
+
+The table with sources is in the [guide](../services/sync/README.md#free-limits). Tested against it:
+
+| Case | Measured on this computer | Limit |
+|---|---|---|
+| Computing per request | About 1.2 ms for a full push, 1.1 ms for a full page; worst 7.9 ms. Measured in Node with the database replaced by a stub | 10 ms |
+| 20,000 strokes of 40 points, first sync | 101 pushes, 8.9 s, about 40,000 rows written, database 83 MB | 100,000 rows a day, 500 MB |
+| New device with that library | 86 pages, 7.7 s | 100,000 requests a day |
+| Nothing changed | 2 requests | |
+| Book of 200 MB | 50 parts, up in 10 s, down in 2.5 s, identical | 100 MB per request; a part is 4 MB |
+| Interrupted upload | Continues with the missing part | |
+
+- A first sync of more than about 49,000 records takes more than a day. It stops with `dayLimit`, waits until 00:00 UTC and continues. Another device sees a part of the library until then.
+- D1 stores a sealed stroke of 40 points in a 4 KB page by itself, so 41 MB of records take 83 MB. Compressing before sealing would make room; it needs a second seal version (`2.`) and is not built.
+- Cloudflare's limits were not reached for real. The error texts come from its documentation and are tested as words only.
+
+## 6. Browser extension
+
+One click sends the PDF or EPUB that is open in the browser to the library. The extension is **not built**; the contract, the server's part and the client's part (`Sender`, `offerBook`, `acceptBooks`) are, and are tested. Saving quotes and reading inside the extension are out of scope.
+
+**Connecting.** On a connected device: Settings → Your own server → Add a browser extension. Folio shows an *add code* once; the owner pastes it into the extension. It is not the connection code, and the extension refuses that one.
+
+**What it may do.** Upload a book, see how far its own upload is, and leave. It cannot read, list or delete anything, not even books that it sent. Its key opens only what it sealed itself. A stolen add code lets someone offer books to the library, up to 50 at a time and within the file limit; it shows them nothing.
+
+| Moment | What happens |
+|---|---|
+| Click | First bytes are checked (`%PDF-` or zip). The file is stored in the extension, then sent in parts |
+| Offline, or the browser stops the extension | The book waits. `sendWaiting()` from an alarm continues with the missing part |
+| On the server | The file waits as an *arrival*, sealed with the extension's own key |
+| Next sync of any connected device | Already in the library, by SHA-256: dropped without a download. Otherwise it goes through the app's **own import with all its checks**, as hostile as any file; then the arrival is deleted |
+| Same file twice | One arrival, one book |
+| Extension removed in Folio | Its waiting books go, its token stops. Books still in the extension stay there |
+| No server at all | The extension opens the web reader and hands the file over inside the browser (`offerBook` → `acceptBooks`). Nothing goes over the network |
+
+The arrival carries title, file name, format, size, SHA-256, time and the web address **without user name, query and fragment**, since those can hold a private key to the file. The book keeps that address in the new optional field `Book.source`.
+
+Two devices that take in the same arrival at the same moment can make the book twice.
+
+Manifest: `activeTab` (address of the current tab, only on click), `scripting`, `storage`, `unlimitedStorage`, `alarms`; host access asked for when needed: the owner's server, the site of the file, and the web reader's address for the hand-over. A PDF behind a sign-in must be fetched from the page itself. Files opened from disk need a permission that the reader gives in the browser's settings.
+
+## 7. Threat model
 
 | Threat | Answer | What remains |
 |---|---|---|
-| Another account reads or changes data | Account taken from the token only; no table rights at all; row level security as a second lock; path rules for files | A flaw in Supabase itself: they would get sealed data |
-| Database or backup leaks | End-to-end encryption | Email addresses, sizes and times |
-| Hostile or broken server | Changed or swapped records and parts do not open. Unreadable records are left alone, never overwritten | It can hide new data or show an old state. Devices cannot prove that they have the newest |
-| Stolen email account | Can sign in, sees sealed data only | Can delete the cloud copy. Libraries on devices stay |
-| Stolen unlocked device | The system's lock and file protection | Whoever holds it can read the library. "Sign out other devices" is not built |
-| Script injected into the web app | Closed CSP; keys cannot be exported | Such a script can read what is open. Session tokens are readable by scripts, as in any web app |
-| Guessing the recovery code | 125 random bits | None in practice |
-| Lost data through sync | All-or-nothing writes, conflict copies, explicit deletes, 30 days for books | A note deleted knowingly is gone from all devices. `.folio` backup stays the safety net: **sync is not a backup** |
-| Old device returns after months | Deletes are kept forever as small records | Records grow slowly |
-| Copied device state | Two different texts under one revision are both kept | An app must still make a new device id after a restore |
-| Logs | Errors carry a status code only, never text, names, tokens or addresses | Supabase keeps its own request logs with network addresses |
+| Stranger finds the address | Claim only with the owner's code; every other path needs a token | Can waste the day's free requests. Sync then waits; the apps go on |
+| Cloudflare account or database leaks | Everything sealed; tokens and proof stored as hashes | Counts, sizes, times. Whoever holds the account can delete it all |
+| Hostile or broken server | Changed or swapped records and parts do not open. Unreadable records are never overwritten | It can hide new data or show an old state |
+| Stolen unlocked device | Remove it, change the code | It can read what it has, and before removal it can delete everything on the server |
+| Connection code leaks | Change the code, check the list of devices | Whoever connected before that has a copy |
+| Extension or its code stolen | Can only add | Unwanted books, and room taken until it is removed |
+| Script injected into the web app | Closed CSP; library key cannot be exported | It can read what is open, and the connection code |
+| Hostile web page aims at the hand-over | Only messages from the reader's own window and origin count | A script already inside the reader |
+| Data lost through sync | All-or-nothing writes, conflict copies, explicit deletes, 30 days for books and sheets | A note deleted knowingly is gone everywhere. **Sync is not a backup** |
+| Copied device state | Two texts under one revision are both kept | An app must make a new device id after a restore |
 
-## 6. How each app plugs in
+## 8. How each app plugs in
 
 Nothing below is built. This branch does not touch `apps/` or `apple/`.
 
 ### Website (`apps/web`)
 
-1. In `db.ts`, open version 2 of the database and call `addSyncStores(db)` in the upgrade. Existing tables do not change.
-2. In `remove` and `deleteBook`, add `"syncDeletions"` to the transaction and call `markDeleted(tx, type, id)`. `changeInk` needs the same for dropped strokes. **Without this, deletes come back.**
-3. Create one `FolioSync` with `idbLibrary`, `idbFiles` and `idbSecrets`. Call `start()` once, and `changed()` after each write.
-4. Refresh the open screen when `subscribe` reports the end of a sync. Before saving an edited row, read it again instead of using an old copy from memory.
-5. Handle a book whose file is not here: offer the download (`download(edition)`), and say so when the other device has not finished (`notUploaded`).
-6. Show `conflictOf` copies beside the original, with "keep both" and "delete one".
-7. In `vite.config.ts`, add exactly the project's address to `connect-src`. The service worker must not cache those requests.
-8. `restoreBackup` in `books.ts` needs no change: sync sees new rows by itself.
+1. In `db.ts`, open the next version of the database and call `addSyncStores(db)` in the upgrade.
+2. In `remove`, `deleteBook` and `changeInk`, add `"syncDeletions"` to the transaction and call `markDeleted(tx, type, id)`. **Without this, deletes come back.**
+3. Create one `FolioSync` with `idbLibrary`, `idbFiles`, `idbSecrets`, a `deviceName`, and `receive` set to the normal import. Call `start()` once, and `changed()` after each write.
+4. Refresh the open screen when `subscribe` reports the end of a sync. Read a row again before saving an edit.
+5. A book whose file is not here: offer `download(edition)`; say so when it is not complete (`notUploaded`).
+6. Show `conflictOf` copies beside the original.
+7. Call `acceptBooks` with the same import, for the extension without a server.
+8. When margins get tables, add them to `TABLES` in `idb.ts`. The waiting records then appear.
+9. **CSP:** each owner has another address, and the policy is fixed when the site is built. Either the policy allows `connect-src https:`, which weakens the protection against a hostile book, or each owner builds the reader with their own address. To be decided before the website uses this (section 11).
 
-The website and the reader must share one address, or each has its own library: browser storage belongs to an address.
-
-The account pages of the website (`AccountService` in the website branch) map to this client: `sendCode` and `enter` to `session.requestCode` and `enterCode`, `leave` to `signOut`, `clearStorage` to `deleteCloudCopy`, `deleteAccount` to `deleteAccount`, and `storage` to `records` and `bytes` of `sync_open`. The size of files and the list of devices have no function yet.
+Screens: set up, enter or scan a code, show and change the code, devices with "remove", add an extension, turn off, delete everything.
 
 ### iPad and iPhone (`apple/FolioKit`)
 
-One Swift implementation serves both. Port `sync.ts` and `seal.ts` (CryptoKit has every part) and pass both fixture files first; then port `engine.ts`, about 420 lines.
+One Swift implementation serves both. Port `sync.ts`, `seal.ts` and `connect.ts` and pass the three fixture files first; then `engine.ts` (about 460 lines) and `client.ts`.
 
-1. New SQLite version 3: tables for entries, deletions, uploads and state, in the library's own database.
-2. Record deletes in the same transaction. The foreign key removes places when a book goes; that is fine, since the book's delete covers its rows.
-3. Keep the JSON as received. A Swift type that drops unknown fields would erase what a newer app added. Add `conflictOf` to `Annotation` and `Bookmark`.
-4. Session, library key and device id go into the Keychain. The device id must be `ThisDeviceOnly`; otherwise a restored backup copies it.
-5. Upload with a background `URLSession`; sync when the app opens, after a pause in writing, and before it goes to the background.
-6. Native Sign in with Apple gives an identity token for `signInWithApple`.
+1. Tables for entries, deletions, uploads and state in the library's own database. Record deletes in the same transaction.
+2. Compare text by UTF-16 code units, not with Swift's `String` order.
+3. Keep fields you do not know when you write a row back. New optional fields: `conflictOf`, `Book.source`.
+4. Connection, library key and device id go into the Keychain. The device id must be `ThisDeviceOnly`.
+5. Scan the QR code with the camera, or type the code. Upload with a background `URLSession`.
+6. No account exists, so Apple's rules on account deletion and Sign in with Apple should not apply; check at review. ADR36's answer about encryption must be reviewed before a build with sync ships.
 
-### Browser extension
+## 9. Evidence
 
-It uses the same `packages/sync`. Its database is its own, so it is one more device with one recovery code to type. A Manifest V3 worker is stopped at any time: call `syncNow()` from `chrome.alarms` rather than `start()`. An interrupted run is safe to repeat. The manifest needs host permission for the project's address only. What the extension is for is still open (card D04).
-
-## 7. Sign out, delete, account deletion
-
-| Action | This device | Cloud | Other devices |
-|---|---|---|---|
-| Turn sync off | Library stays | Stays | Nothing changes |
-| Sign out | Library stays; keys and session are removed | Stays | Nothing changes |
-| Another account signs in | Library stays; asks before joining it to that account | — | — |
-| Delete the cloud copy | Library stays | Files and records removed | Sync turns itself off, libraries stay |
-| Delete the account | Library stays | Files, records and account removed | Same |
-
-Apple requires that an app which creates accounts can also start deleting them inside the app ([guideline 5.1.1(v)](https://developer.apple.com/app-store/review/guidelines/#5.1.1)). `deleteAccount()` does it at once, without support or email. The button belongs in Settings, with two sentences: the cloud copy goes, the books and notes on this device stay.
-
-Still needed for people who used Sign in with Apple: revoking Apple's token ([TN3194](https://developer.apple.com/documentation/technotes/tn3194-handling-account-deletions-and-revoking-tokens-for-sign-in-with-apple)). It needs a small server function that holds our Apple key. **Not built.** Supabase's backups keep deleted data for up to 7 days on Pro; the privacy policy must say so.
-
-Two more App Store points change with sync:
-
-- ADR36 says the app has no encryption of its own. With this design that is no longer true, so the export answer (`ITSAppUsesNonExemptEncryption`) must be [checked again](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations). We have not settled the answer.
-- The privacy label must list the email address and user id. Content that we cannot read may not count as collected. The owner should confirm this against Apple's definition.
-
-## 8. Evidence
-
-All on one Mac on 2026-12-28. Nothing ran against a cloud service.
+All on one Mac on 2026-12-28, without a Cloudflare account.
 
 | What | Command | Result |
 |---|---|---|
-| Contract, merge, encryption | `npm test -w @folio/core` | 82 passed, among them 2,000 random histories of one note |
-| Client: two and three devices, repeated and reordered events, deletes, lost answers, sign-out, interrupted and damaged files | `npm test -w @folio/sync` | 52 passed |
-| Real migration in an in-process Postgres | `npm test -w @folio/sync-server` | 17 passed |
+| Contract, merge, encryption, codes | `npm test -w @folio/core` | 138 passed |
+| Engine with two and three devices, margins, random histories; client, extension and server together | `npm test -w @folio/sync` | 79 passed |
 | The web reader's own database in Chromium, with a reload | `npm run test:browser -w @folio/sync` | 4 passed |
-| Real client against Postgres, Auth, Storage and the API of Supabase on this computer | `npm run test:local -w @folio/sync-server` | 2 passed |
+| Web reader, end to end | `npm run e2e` | 19 of 20. "Search inside EPUB and PDF" also fails on `main` |
 
-- The local test signs in with a code from a caught email, cuts an upload in the middle, lets two devices push at the same moment, has a second person try more than 15 ways to reach the first one's data, and deletes the account. The two finished runs left no record and no file on the server.
-- One run of 12,000 further random histories with three devices and failing connections: all devices ended equal and no unread words were lost. In about 1 of 5,000, a deleted note came back.
-- Both fixture files were also run in Swift by throwaway programs: 53 of 53 comparisons and merges in both directions, 5 of 5 encryption values. They are not part of the iPad app or its tests.
-- `test:browser` needs Playwright's Chromium, or `FOLIO_CHROMIUM` with the path of another one.
+- The tests use the real Worker in `workerd`, Cloudflare's runtime, with its local D1 and R2. The folder was also copied out of the repository, installed alone, built with `wrangler deploy --dry-run`, and run with `wrangler dev`; two devices then connected, synced, exchanged a file and erased the server.
+- Among the client's tests: a claim by a stranger, wrong and old codes, a removed device, lost answers, a cut upload, a full server, a server without R2, and an extension token tried on 20 other requests.
+- The fixtures of version 0.1 were run in Swift by a throwaway program. **The new cases (sheets, connection) have not been run in Swift.**
 
-## 9. Known limits
+New packages, development only, pinned: `wrangler` 4.177.0 and `@cloudflare/workers-types` 5.20261217.1 (MIT or Apache-2.0), `miniflare` 5.20261217.1 (MIT). They bring `sharp`, whose image library is LGPL-3.0; it is not part of the server or of any app. Usage statistics are switched off in the configuration and the tests.
 
-- The Swift side is not built.
-- No screen exists for the recovery code: show and confirm it, type it on a new device, replace it.
-- No list of devices and no way to disconnect one. The website plans such a screen. It needs a device name, which the server must not read, so it should be one more sealed record type, plus "sign out everywhere else" from Supabase Auth.
-- Sign in with Apple has never run. It needs real Apple keys.
-- Only Chromium was tested. Safari and Firefox were not.
-- A download is held in memory twice, so a book of several hundred megabytes may fail on a phone.
-- The engine reads the whole library for each sync. With 20,000 strokes an idle sync takes 0.4 to 1.2 s in Chromium on a busy Mac; phones are slower. Beyond that it should read only changed rows.
-- A file whose import happened separately on two devices becomes one book. If both copies were already uploaded, both stay.
-- Changing the recovery code does not change the library key. After a stolen device, delete the cloud copy and start again.
+## 10. Known limits
+
+- Never deployed. The deploy button works only once this folder is on the public `main` branch. Speed, the deploy button, the rate limiter and Cloudflare's real limits are untested.
+- No screens, no Swift, no extension.
+- Only Chromium was tested for the web database.
+- A file is held in memory while it is checked, so a book of several hundred megabytes may fail on a phone.
+- The engine reads the whole library for each sync. With 20,000 strokes an idle sync took 0.4 to 1.6 s on a busy Mac; phones are slower.
+- A file imported separately on two devices becomes one book, unless both copies were already uploaded.
+- "Delete everything" removes files a thousand parts at a time. If it is interrupted, connect stays possible for that device and it must be started again.
 - Settings, reading statistics, collections and flashcards do not sync.
 
-## 10. What is needed to go live
-
-Nothing here was created. The owner has to do or approve each step.
-
-1. Supabase organization, and one project in the chosen region. Pro before the first outside reader, because Free pauses.
-2. `supabase link` and `supabase db push` with `services/sync/supabase`; the email template `code.html`; one-time code of six digits, 10 minutes.
-3. A mail service with a sending domain and its DNS records.
-4. In the Apple developer account: Sign in with Apple for `com.ashavid.folio`, a Services ID and a key for the web, and a reminder every six months.
-5. The project's address and publishable key as build settings of each app. Both are public by design. The service key must never be in an app or this repository.
-6. Privacy policy, deletion text and the App Store answers above.
-7. A captcha or stricter rate limits for sign-in before a public launch.
-8. A spending limit and an alert in Supabase.
-
-## 11. Decisions for the owner
+## 11. Open decisions for the owner
 
 | # | Decision | Recommendation |
 |---|---|---|
-| 1 | Host | Supabase; Free while building, Pro ($25 a month) before outside readers |
-| 2 | Region, cannot be changed later | Canada Central, near the owner. Frankfurt if most readers will be in Europe or the Middle East |
-| 3 | End-to-end encryption, with the risk that a lost code and no device means a lost cloud copy | Yes |
-| 4 | Sign-in methods | Email code and Apple. No password, no Google |
-| 5 | Sync book files, or only notes and places | Both, each file on request. The reader's own copy, encrypted, never shared between accounts |
-| 6 | Limit per person | 5 GB of files, 200 MB of records |
-| 7 | Who pays | Free during testing. Decide on a paid plan before going past about 100 readers |
-| 8 | iCloud Keychain for the key between Apple devices | Yes, as a choice; the code remains for the web |
-| 9 | Order of work | Website first, because the client is ready; then Swift for iPad and iPhone together; the extension after its purpose is decided |
-| 10 | Website address | Reader and account on one address, chosen before anyone imports books there |
+| 1 | CSP of the public web reader (section 8, step 9) | Keep it closed. Sync on the web for people who build the reader themselves with their server's address; the iPad app has no such limit |
+| 2 | First real deployment, with the owner's own account | Yes, before any app gets a screen for it. R2 may ask for a card |
+| 3 | Compress records before sealing | Yes, before the first real library, because the format is easier to change now |
+
+## 12. Words for the website
+
+| Use | Instead of |
+|---|---|
+| your own server, your sync server | account, cloud, Folio Cloud |
+| connect a device | sign in, log in |
+| connection code | password, recovery key, token |
+| setup value | secret, hash |
+| add code (for the extension) | API key |
+| remove this device | revoke, sign out other devices |
+| disconnect | sign out |
+| delete everything on my server | delete account |
+| sealed on your device; the server cannot read it | "100% secure", "military-grade" |
+| optional; Folio works without it | |
+| free within Cloudflare's limits; R2 may ask for a payment card | "free forever", "unlimited" |
+
+Not to be said yet: that sync is available. No app has it.
