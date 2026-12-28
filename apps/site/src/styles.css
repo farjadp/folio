@@ -1,8 +1,6 @@
 @import "tailwindcss";
 @import "@fontsource-variable/vazirmatn/wght.css";
 @import "@fontsource-variable/crimson-pro/wght.css";
-@import "@fontsource/amiri/arabic-400.css";
-@import "@fontsource/amiri/arabic-700.css";
 
 /* The values of apple/App/Theme.swift and apps/web/src/tokens.css. */
 :root {
@@ -57,17 +55,16 @@
   --color-brass: #b39b68;
   --color-ivory: #f8f4eb;
   --font-ui: "Vazirmatn Variable", system-ui, sans-serif;
-  /* Crimson Pro has no Persian letters, so Amiri draws those. */
-  --font-print: "Crimson Pro Variable", "Amiri", Georgia, "Noto Naskh Arabic", serif;
+  --font-print: var(--print-face);
 }
 
 @layer base {
   html { background: var(--bg); color: var(--text); font-family: var(--font-ui); scrollbar-color: var(--edge) transparent; }
   ::selection { background: var(--mark); color: var(--text); }
   :focus-visible { outline: 3px solid var(--color-brass); outline-offset: 3px; border-radius: 4px; }
-  /* Amiri sits lower and smaller than Crimson Pro at the same size. */
-  :lang(fa) { --print-leading: 1.95; }
-  :lang(en) { --print-leading: 1.6; }
+  /* Persian print is Farhang, or Vazirmatn in a build without its file (vite.config.ts). English print is Crimson Pro. */
+  :lang(fa) { --print-face: "Farhang", "Vazirmatn Variable", system-ui, sans-serif; --print-leading: 1.85; }
+  :lang(en) { --print-face: "Crimson Pro Variable", "Vazirmatn Variable", Georgia, serif; --print-leading: 1.6; }
 }
 
 @utility print { font-family: var(--font-print); line-height: var(--print-leading); }

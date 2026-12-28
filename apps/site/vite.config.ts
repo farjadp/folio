@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
@@ -38,9 +39,21 @@ function pages(): Plugin {
   };
 }
 
+/** Farhang draws the Persian print, where its file is present: see src/fonts/README.md. */
+function printFont(): Plugin {
+  return {
+    name: "folio-print-font",
+    enforce: "pre",
+    transform(code, id) {
+      if (!id.split("?")[0]!.endsWith("/src/styles.css") || !existsSync(join(import.meta.dirname, "src/fonts/farhang.ttf"))) return;
+      return `${code}\n@font-face { font-family: "Farhang"; src: url("./fonts/farhang.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }\n`;
+    },
+  };
+}
+
 export default defineConfig({
   appType: "mpa",
-  plugins: [tailwindcss(), react(), pages()],
+  plugins: [printFont(), tailwindcss(), react(), pages()],
   build: {
     target: "es2022",
     outDir: join(import.meta.dirname, "dist"),

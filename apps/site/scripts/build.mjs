@@ -1,6 +1,6 @@
 // Builds the whole site into dist/: scripts and styles, every page as plain HTML, and the web reader under read/.
 // SITE_ORIGIN (https://…): canonical and language links, and sitemap.xml. SITE_CONTACT_EMAIL: shown on the support page.
-// HAND_FONTS_LICENSED=yes: the owner has said that the licence of the handwriting fonts covers a public site.
+// BOUGHT_FONTS_LICENSED=yes: the owner has said that the licence of the bought fonts covers a public site.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -12,10 +12,10 @@ const reader = join(root, "../web/dist");
 if (!existsSync(join(reader, "index.html"))) throw new Error("The web reader is not built. Run `npm run build` in the repository root.");
 const origin = process.env.SITE_ORIGIN?.replace(/\/$/, "") || undefined;
 if (origin && !/^https?:\/\/[^/]+$/.test(origin)) throw new Error(`SITE_ORIGIN must look like https://example.com, not ${origin}`);
-/** The bought handwriting fonts (apps/web/src/hand) may not reach a public site before the owner has said yes. */
-const fonts = readdirSync(join(reader, "assets")).filter((f) => f.endsWith(".ttf"));
-if (fonts.length && process.env.HAND_FONTS_LICENSED !== "yes") {
-  const why = `The reader was built with commercial fonts: ${fonts.join(", ")}. Do not put this build online. Build from a fresh clone, which has none, or see apps/web/src/hand/README.md.`;
+/** The bought fonts (apps/web/src/hand, src/fonts) may not reach a public site before the owner has said yes. */
+const fonts = [join(reader, "assets"), join(root, "src/fonts")].flatMap((d) => readdirSync(d)).filter((f) => f.endsWith(".ttf"));
+if (fonts.length && process.env.BOUGHT_FONTS_LICENSED !== "yes") {
+  const why = `This build holds commercial fonts: ${fonts.join(", ")}. Do not put this build online. Build from a fresh clone, which has none, or see apps/web/src/hand/README.md.`;
   if (origin) throw new Error(why);
   console.warn(`WARNING: ${why}`);
 }

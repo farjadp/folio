@@ -47,6 +47,8 @@ Found on the iPad, not changed here: with colored pages at night, blue and navy 
 
 **The book.** The HTML is ten loose sheets, one below the other. This is what a phone, a browser without JavaScript, a low window, reduced motion and very large letters get. In a wide window the sheets become five open spreads, and scrolling turns the page. Arrow keys, two buttons and Tab work too. The turn is flat paper moved with CSS transforms (`src/client/turn.ts`), not the Metal curl of the iPad.
 
+**Faces.** Menus, buttons and small text are in Vazirmatn, as in the reader. Persian headings and text are in Farhang 2, since 2026-12-28: the owner did not like Amiri. English ones are in Crimson Pro. Farhang is bought, so its file is not in this repository (`apps/site/src/fonts/README.md`), and a build without it uses Vazirmatn.
+
 **Texts** are in `src/content.ts` and `src/sync/words.ts`, both languages side by side. A test compares their structure. When a feature ships, the last page of the book, the limits lists and the privacy page change with it.
 
 **Screenshots** are real. The iPad ones come from the app's own UI tests on an iPad simulator, with the sample books. The web ones are made by `npm run shots -w @folio/site` after a build.
@@ -57,7 +59,7 @@ Found on the iPad, not changed here: with colored pages at night, blue and navy 
 |---|---|
 | `SITE_ORIGIN` | `https://…`; adds canonical and language links and `sitemap.xml`. Unset: they are left out |
 | `SITE_CONTACT_EMAIL` | Address on the support page. Unset: the page says that one will come |
-| `HAND_FONTS_LICENSED` | `yes` only after the owner has agreed. Without it, a build with `SITE_ORIGIN` stops if the reader holds the bought handwriting fonts, and any other build warns |
+| `BOUGHT_FONTS_LICENSED` | `yes` only after the owner has agreed. Without it, a build with `SITE_ORIGIN` stops if the site or the reader holds bought fonts, and any other build warns |
 
 **Security policy.** Every page has its policy in a `meta` element: own files only, no inline code, no connections, no forms. Two things need headers from the host: `Content-Security-Policy: frame-ancestors 'none'` and `X-Content-Type-Options: nosniff`. The reader keeps its own policy.
 
@@ -82,5 +84,5 @@ To connect the real thing: write a `SyncService` and return it from `openSyncSer
 - When the iPad app reaches `main`, remove `git switch claude/ipad-app` and the sentence before it from `/run/`, in both languages.
 - The privacy page describes what the code does today. It has had no legal review.
 - The web library belongs to the address in the browser. Moving to another domain later leaves it behind; readers would need a backup file first.
-- Commercial licences for Hilda, Gohar and Maneli in the name of Folio, for web and app. Until the owner says yes, a public build is made without the files, for example from a fresh clone. The site does not mention these fonts, and its pictures show plain notes.
+- Commercial licences for Farhang, Hilda, Gohar and Maneli in the name of Folio, for web and app. Until the owner says yes, a public build is made without the files, for example from a fresh clone. The site does not mention these fonts, and its pictures show plain notes.
 - Safari, Firefox and a real screen reader have not been tried.

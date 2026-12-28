@@ -10,3 +10,4 @@ apps/site/e2e/out
 xcuserdata
 DerivedData
 *.xcresult
+apps/site/src/fonts/*.ttf
