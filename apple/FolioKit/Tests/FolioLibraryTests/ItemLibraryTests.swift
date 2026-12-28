@@ -223,7 +223,7 @@ final class ItemLibraryTests: XCTestCase {
 
         let second = try library("second")
         _ = try await second.restore(from: file)
-        for table in ["books"] + Database.perBook {
+        for table in ["books", "sheets", "sheetInk", "sheetItems"] + Database.perBook {
             let a = try RawDatabase(root.appendingPathComponent("first/folio.sqlite")).rows("SELECT * FROM \(table) ORDER BY 1")
             let b = try RawDatabase(root.appendingPathComponent("second/folio.sqlite")).rows("SELECT * FROM \(table) ORDER BY 1")
             XCTAssertFalse(a.isEmpty, table)
