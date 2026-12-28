@@ -117,7 +117,7 @@ final class Sound {
 
     private func start() -> Bool {
         #if DEBUG
-        // Tests count the pages that sound. Only the tests about sound need to open the speakers.
+        // Tests count the pages that sound. Only the tests about sound need the engine, and `mute` keeps those silent too.
         if ProcessInfo.processInfo.environment["FOLIO_TEST_LIBRARY"] != nil, !SoundProbe.isOn { return false }
         #endif
         if engine?.isRunning == true { return true }
@@ -153,11 +153,22 @@ final class Sound {
         }
         #if DEBUG
         SoundProbe.shared.listen(to: engine)
+        if ProcessInfo.processInfo.environment["FOLIO_TEST_LIBRARY"] != nil { Self.mute(engine) }
         #endif
         return true
     }
 
     #if DEBUG
+    /// Nobody hears a test. The probe listens at the main mixer, before this last mixer that lets nothing through.
+    private static func mute(_ engine: AVAudioEngine) {
+        let last = AVAudioMixerNode()
+        engine.attach(last)
+        last.outputVolume = 0
+        engine.disconnectNodeOutput(engine.mainMixerNode)
+        engine.connect(engine.mainMixerNode, to: last, format: nil)
+        engine.connect(last, to: engine.outputNode, format: nil)
+    }
+
     enum Event { case interruption, route, mediaReset }
     func imitate(_ event: Event) {
         let center = NotificationCenter.default, session = AVAudioSession.sharedInstance()

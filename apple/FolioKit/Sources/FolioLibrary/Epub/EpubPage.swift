@@ -233,9 +233,10 @@ public final class EpubPage: NSObject, WKNavigationDelegate, WKURLSchemeHandler 
     }
 
     /// The web process hears of a new size later than the view. Pages cut before that belong to the old paper, and the reader would lose the place.
+    /// The body is measured, which fills the window: `innerHeight` is already new while the page still lies in its old size.
     private func sized() async throws {
         for _ in 0 ..< 100 {
-            guard let now = try await call("return [innerWidth, innerHeight]") as? [Double], now.count == 2 else { return }
+            guard let now = try await call("return [document.body.clientWidth, document.body.clientHeight]") as? [Double], now.count == 2 else { return }
             if abs(now[0] - view.bounds.width) < 1.5, abs(now[1] - view.bounds.height) < 1.5 { return }
             try await Task.sleep(for: .milliseconds(20))
         }
