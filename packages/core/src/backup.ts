@@ -1,4 +1,4 @@
-import type { Annotation, Book, Bookmark, InkStroke, ReadingPosition } from "./types";
+import type { Annotation, Book, Bookmark, InkStroke, MarginSheet, ReadingPosition, SheetStroke } from "./types";
 
 export const BACKUP_FORMAT = "folio-backup";
 export const BACKUP_VERSION = 1;
@@ -9,6 +9,9 @@ export interface LibraryData {
   bookmarks: Bookmark[];
   annotations: Annotation[];
   ink: InkStroke[];
+  /** Only the iPad app writes these two. Absent in backups made before margins. */
+  sheets?: MarginSheet[];
+  sheetInk?: SheetStroke[];
 }
 export const TABLES = ["books", "positions", "bookmarks", "annotations", "ink"] as const satisfies readonly (keyof LibraryData)[];
 
@@ -64,5 +67,12 @@ export function parseLibraryData(json: string, manifest: Manifest): LibraryData 
   const editions = new Set(d.books.map((b) => b.edition.id));
   for (const t of ["positions", "bookmarks", "annotations", "ink"] as const)
     if (d[t].some((r) => !editions.has(r.editionId))) throw new BackupError("damaged", `${t} without a book`);
+  if (d.sheets !== undefined || d.sheetInk !== undefined) {
+    const { sheets = [], sheetInk = [] } = d;
+    const fits = (rows: unknown) => Array.isArray(rows) && rows.every((r) => typeof r?.id === "string" && editions.has(r.editionId));
+    if (!fits(sheets) || !fits(sheetInk)) throw new BackupError("damaged", "sheets");
+    const known = new Set(sheets.map((s) => s.id));
+    if (sheetInk.some((r) => !known.has(r.sheetId))) throw new BackupError("damaged", "ink without a sheet");
+  }
   return d;
 }
