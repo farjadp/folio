@@ -434,7 +434,7 @@ test("PRD 1, 4, 5, 6: PDF resumes, ink on a scan, English direction, JSON export
   await button(page, "نوشتن با قلم").click();
   const box = await page.locator(".sheet").boundingBox();
   await page.mouse.move(box.x + 80, box.y + 200); await page.mouse.down(); await page.mouse.move(box.x + 240, box.y + 210, { steps: 6 }); await page.mouse.up();
-  await page.waitForTimeout(150);
+  for (let n = 0; n < 50 && !(await rows(page, "ink")).length; n++) await page.waitForTimeout(100); // A busy computer saves later.
   assert.equal((await rows(page, "ink"))[0].pageIndex, 0);
   await page.goto("about:blank");
   await page.goto(URL_);
@@ -622,7 +622,7 @@ test("INK-01: strokes are chosen and moved, with undo, on a turned page too", as
   const drag = async (...points) => {
     await page.mouse.move(...(await at(...points[0]))); await page.mouse.down();
     for (const p of points.slice(1)) await page.mouse.move(...(await at(...p)), { steps: 6 });
-    await page.mouse.up(); await page.waitForTimeout(150);
+    await page.mouse.up(); await page.waitForTimeout(800); // Saved by then, also on a busy computer.
   };
   const first = async () => (await rows(page, "ink")).sort((a, b) => a.order - b.order).map((s) => s.points[0].slice(0, 2));
   const near = (a, b, why) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.01, `${why}: ${a} / ${b}`);
