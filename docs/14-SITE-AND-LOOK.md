@@ -31,3 +31,42 @@ Kept because only the web has them: list view, the "continue reading" strip, EPU
 Still different: no English interface, no page curl, no sound, no statistics, no AI and one PDF page at a time on the web.
 
 Found on the iPad, not changed here: with colored pages at night, blue and navy handwriting keeps its dark color on the navy page (`Ink.swift`). The web lightens it.
+
+## Part A: the website
+
+`apps/site`, ADR40. Persian under `/fa/`, English under `/en/`, the closed book at `/`, which opens the remembered language on the next visit.
+
+| Page | Address after the language |
+|---|---|
+| Home, a book of ten pages | `/` |
+| iPad app, web reader, privacy, support | `/ipad/`, `/web/`, `/privacy/`, `/support/` |
+| Account: create, sign in, devices, storage, export, delete | `/account/sign-up/`, `sign-in/`, `devices/`, `storage/`, `export/`, `delete/` |
+| Web reader | `/read/`, without a language |
+
+**The book.** The HTML is ten loose sheets, one below the other. This is what a phone, a browser without JavaScript, a low window, reduced motion and very large letters get. In a wide window the sheets become five open spreads, and scrolling turns the page. Arrow keys, two buttons and Tab work too. The turn is flat paper moved with CSS transforms (`src/client/turn.ts`), not the Metal curl of the iPad.
+
+**Texts** are in `src/content.ts` and `src/account/words.ts`, both languages side by side. A test compares their structure. When a feature ships, the last page of the book, the limits lists and the privacy page change with it.
+
+**Screenshots** are real. The iPad ones come from the app's own UI tests on an iPad simulator, with the sample books. The web ones are made by `npm run shots -w @folio/site` after a build.
+
+**Build.** `npm run build` writes `apps/site/dist`, which any static host can serve. The host must answer unknown addresses with `404.html`.
+
+| Variable | Use |
+|---|---|
+| `SITE_ORIGIN` | `https://…`; adds canonical and language links and `sitemap.xml`. Unset: they are left out |
+| `SITE_CONTACT_EMAIL` | Address on the support page. Unset: the page says that one will come |
+
+**Security policy.** Every page has its policy in a `meta` element: own files only, no inline code, no connections, no forms. Two things need headers from the host: `Content-Security-Policy: frame-ancestors 'none'` and `X-Content-Type-Options: nosniff`. The reader keeps its own policy.
+
+### Account screens
+
+`src/account/service.ts` holds the interface. It has no password: a code goes to an email address, as `services/sync` planned on 2026-12-28. `src/account/fake.ts` is for development only. It has a visible label, accepts only `@example.com` addresses and keeps its state in the tab. The build drops it, and a test reads every built file to check that.
+
+To connect a real service: write an `AccountService`, return it from `openAccountService()`, and add its address to `connect-src` in `scripts/build.mjs`. Not covered yet: the recovery code for the encrypted library, and a list of devices on the server side.
+
+### Before it goes public
+
+- Owner: domain, contact address, name and tagline, and the wording of both languages.
+- The privacy page describes what the code does today. It has had no legal review.
+- The web library belongs to the address in the browser. Moving to another domain later leaves it behind; readers would need a backup file first.
+- Safari, Firefox and a real screen reader have not been tried.

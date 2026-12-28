@@ -47,6 +47,9 @@ For every final ADR record context, alternatives, chosen option, consequences, e
 | ADR35 | Built | The sound of a page is calculated for each turn from its length and direction, so it lands with the paper and never repeats. No recording, nothing to license | `testTheSoundFollowsTheTurn`. Judged by spectrum, not yet by ear |
 | ADR36 | In progress | The iPad app reaches testers through TestFlight, internal testing only. The bundle carries a privacy manifest (UserDefaults, no tracking, nothing collected by us) and says it has no encryption of its own (SHA-256 and HTTPS only). The team is given on the command line, not in the project | Release archive for a real iPad signed; no test hooks or keys in it. Release build opened a book and turned a page on the simulator. The bundle identifier is `com.ashavid.folio`, because Apple says `app.folio.reader` is not available; it cannot change after the first upload. Store package signed for distribution and all tests passed with it. Version 0.1.0 (1) uploaded on 2026-12-28; the store name is "Folio: PDF Book Reader", because "Folio" and "Folio Reader" are taken. Not yet run on a real iPad. Before a public release, review the privacy answers for the optional AI requests |
 
+| ADR40 | Built, open to change | The website is `apps/site`: Vite, React, TypeScript and Tailwind, written to plain HTML at build time. Next.js is the owner's default, but the site has no server work, the reader already uses Vite and React, and a strict policy without inline scripts is simpler this way. Pages for visitors carry no React, only a small script for the book, the theme and the language. The built reader is copied to `/read/`, so site and reader share one address and no sign-in. Account screens talk to one `AccountService`; no real one exists, so the build shows "not open yet" and has no form | `apps/site/test`, `apps/site/e2e/run.mjs`: the text without JavaScript, no outside request, no fake service in the build |
+| ADR41 | Built | The iPad app sets the look. Web reader and site take its colors, faces, corners, order and words. Raleway and Caveat are gone from the web, because the iPad does not use them. What only the web has stays | Table in `14-SITE-AND-LOOK.md`; web browser tests |
+
 ### Known failure in the web tests on a Mac, 2026-12-28
 
 19 of 20 pass with Chrome 159 on macOS. "Search inside EPUB and PDF" fails at the quote of a Persian PDF: the test PDF is printed on the same Mac, and pdf.js reads some of its letter pairs in the wrong order. It is not fixed. Whether published books have the same fault is part of S01.
@@ -82,7 +85,7 @@ Xcode 27.3, iPad Pro 13-inch (M5) simulator with iPadOS 27.2, and macOS 27.2. No
 
 The export is not in this repository. Its screens use a navy rail, a two-page spread, a writable margin, Crimson Pro, Raleway and Caveat. The export has no Persian interface, no phone screens and no empty or error states. Terracotta text on ivory measures 4.4:1, below the 4.5:1 needed for small text, so warnings use a darker tone.
 
-How the web app follows it, and where it differs on purpose:
+How the web app follows it, and where it differs on purpose (since ADR41 the iPad app comes first and the export second, so Raleway and Caveat are no longer used):
 
 - The interface is Persian, so the layout is mirrored: rail on the right, notes margin on the left.
 - EPUB opens as two pages when each page is at least 14 em wide; otherwise as one. PDF shows one page.
