@@ -1,9 +1,13 @@
-import { join } from "node:path";
+import { readFile } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
-/** Development: renders the pages on request, from the same code that scripts/build.mjs writes to disk. */
+const READER = join(import.meta.dirname, "../web/dist");
+const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".wasm": "application/wasm", ".webmanifest": "application/manifest+json" };
+
+/** Development: serves the built web reader under /read/, as in the finished site, and renders the pages on request, from the same code that scripts/build.mjs writes to disk. */
 function pages(): Plugin {
   return {
     name: "folio-pages",
@@ -12,6 +16,14 @@ function pages(): Plugin {
       server.middlewares.use(async (req, res, next) => {
         try {
           const path = new URL(req.url ?? "/", "http://localhost").pathname;
+          if (path === "/read") return void res.writeHead(302, { Location: "/read/" }).end();
+          if (path.startsWith("/read/")) {
+            const name = normalize(decodeURIComponent(path.slice(6))) === "." ? "index.html" : normalize(decodeURIComponent(path.slice(6)));
+            const body = name.startsWith("..") ? undefined : await readFile(join(READER, name)).catch(() => undefined);
+            res.statusCode = body ? 200 : 404;
+            res.setHeader("Content-Type", body ? TYPES[extname(name)] ?? "application/octet-stream" : "text/plain; charset=utf-8");
+            return void res.end(body ?? "Not found. The web reader comes from its last build: run `npm run build -w @folio/web`.");
+          }
           const { ROUTES, pathOf, render } = (await server.ssrLoadModule("/src/render.tsx")) as typeof import("./src/render");
           const route = ROUTES.find((r) => pathOf(r) === path);
           if (!route) return next();

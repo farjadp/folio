@@ -216,6 +216,15 @@ test("The reader opens from the site without signing in, and reads a book", asyn
   await button(page, "خواندن The Quiet Page").waitFor();
 });
 
+test("The reader opens on the development server too", async () => {
+  const page = await open("/fa/", {}, DEV);
+  await page.locator(".leaf").first().getByRole("link", { name: "باز کردن خواننده" }).click();
+  await page.waitForURL("**/read/");
+  await page.getByTestId("import").waitFor({ state: "attached" });
+  assert.equal((await page.request.get(DEV + "/read/..%2f..%2fpackage.json")).status(), 404);
+  assert.deepEqual(page.problems, []);
+});
+
 test("In the build, account pages say that accounts are not open", async () => {
   for (const screen of ["sign-up", "sign-in", "devices", "storage", "export", "delete"]) {
     const page = await open(`/en/account/${screen}/`);
