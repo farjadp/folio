@@ -1,0 +1,181 @@
+/** In-memory parts for tests, here and in the extension. Not exported from the package index. */
+import { canonical, type Annotation, type Book, type Edition, type InkStroke, type SyncType } from "@folio/core";
+import { RemoteError, type Change, type FileRemote, type LibraryInfo, type RecordRemote } from "./remote";
+import { localKey, type Batch, type Entry, type FileStore, type LibraryStore, type LocalKey, type RowData, type SecretStore, type Snapshot, type SyncState } from "./store";
+
+const copy = <T>(x: T): T => structuredClone(x);
+
+/** A device's database. */
+export class MemoryLibrary implements LibraryStore {
+  rows = new Map<LocalKey, { type: SyncType; id: string; data: RowData }>();
+  entries = new Map<LocalKey, Entry>();
+  deletions = new Set<LocalKey>();
+  uploaded = new Set<string>();
+  current?: SyncState;
+  /** Runs before a commit is applied: a reader who is faster than sync, or a crash. */
+  beforeCommit?: (batch: Batch) => void;
+
+  put(type: SyncType, data: RowData) {
+    const id = type === "position" ? (data as { editionId: string }).editionId : (data as { id: string }).id;
+    this.rows.set(localKey(type, id), { type, id, data: copy(data) });
+  }
+  /** What the app does: removes the row and says so. A book takes its rows with it. */
+  remove(type: SyncType, id: string) {
+    const k = localKey(type, id);
+    const row = this.rows.get(k);
+    this.rows.delete(k);
+    this.deletions.add(k);
+    if (type !== "book" || !row) return;
+    const edition = (row.data as Book).edition.id;
+    for (const [c, r] of this.rows) if ((r.data as { editionId?: string }).editionId === edition) this.rows.delete(c);
+  }
+  get<T extends RowData>(type: SyncType, id: string) {
+    return this.rows.get(localKey(type, id))?.data as T | undefined;
+  }
+  all<T extends RowData>(type: SyncType) {
+    return [...this.rows.values()].filter((r) => r.type === type).map((r) => r.data as T);
+  }
+  /** Rows only, in a fixed order, to compare two devices. */
+  picture = () => canonical([...this.rows.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, r]) => [k, r.data]));
+
+  state = async () => copy(this.current);
+  async load(): Promise<Snapshot> {
+    return copy({
+      ...(this.current && { state: this.current }), entries: this.entries, rows: [...this.rows.values()], deletions: [...this.deletions], uploaded: this.uploaded,
+    });
+  }
+  async commit(batch: Batch): Promise<boolean> {
+    this.beforeCommit?.(batch);
+    for (const r of batch.rows ?? []) {
+      const now = this.rows.get(localKey(r.type, r.id))?.data;
+      if ((now && canonical(now)) !== (r.was && canonical(r.was))) return false;
+    }
+    const b = copy(batch);
+    for (const r of b.rows ?? []) {
+      if (r.data) this.rows.set(localKey(r.type, r.id), { type: r.type, id: r.id, data: r.data });
+      else this.rows.delete(localKey(r.type, r.id));
+    }
+    if (b.startOver) for (const m of [this.entries, this.deletions, this.uploaded]) m.clear();
+    for (const [k, e] of b.entries ?? []) {
+      if (e) this.entries.set(k, e);
+      else this.entries.delete(k);
+    }
+    for (const k of b.clearDeletions ?? []) this.deletions.delete(k);
+    for (const n of b.uploaded ?? []) this.uploaded.add(n);
+    if (b.state) this.current = { ...this.current, ...b.state } as SyncState;
+    return true;
+  }
+}
+
+export class MemoryFiles implements FileStore {
+  files = new Map<string, Blob>();
+  read = async (sha256: string) => this.files.get(sha256);
+  async write(edition: Edition, file: Blob) {
+    this.files.set(edition.sha256, file);
+  }
+}
+export class MemorySecrets implements SecretStore {
+  values = new Map<string, unknown>();
+  get = async <T>(name: string) => this.values.get(name) as T | undefined;
+  async set(name: string, value: unknown) {
+    if (value === undefined) this.values.delete(name);
+    else this.values.set(name, value);
+  }
+}
+
+/** Behaves like services/sync for one account. The real server is tested on its own. */
+export class MemoryServer implements RecordRemote {
+  info: LibraryInfo | null = null;
+  records = new Map<string, { version: number; body: string }>();
+  parts = new Map<string, { bytes: Uint8Array<ArrayBuffer>; createdAt: string }>();
+  accountDeleted = false;
+  pageSize = 500;
+  now: () => number = Date.now;
+  /** Called with the name of each request, before and after it takes effect. Throw to fail there. */
+  before?: (request: string) => void;
+  after?: (request: string) => void;
+
+  private async run<T>(request: string, work: () => T): Promise<T> {
+    await Promise.resolve();
+    this.before?.(request);
+    const r = copy(work());
+    this.after?.(request);
+    return r;
+  }
+  private check(library: string) {
+    if (this.info?.library !== library) throw new RemoteError("libraryChanged");
+    return this.info;
+  }
+  open = () => this.run("open", () => this.info);
+  create = (keyId: string, wrappedKey: string) =>
+    this.run("create", () => (this.info ??= { library: crypto.randomUUID(), keyId, wrappedKey, version: 0, records: 0, bytes: 0 }));
+  rewrap = (library: string, wrappedKey: string) => this.run("rewrap", () => void (this.check(library).wrappedKey = wrappedKey));
+  push = (library: string, changes: Change[]) =>
+    this.run("push", () => {
+      const info = this.check(library);
+      return changes.map(({ key, base, body }) => {
+        const old = this.records.get(key);
+        if (old?.body === body) return { key, ok: true, version: old.version };
+        if ((old?.version ?? 0) !== base) return { key, ok: false, version: old?.version ?? 0 };
+        this.records.set(key, { version: ++info.version, body });
+        return { key, ok: true, version: info.version };
+      });
+    });
+  pull = (library: string, after: number) =>
+    this.run("pull", () => {
+      const info = this.check(library);
+      const items = [...this.records].map(([key, r]) => ({ key, ...r })).filter((r) => r.version > after).sort((a, b) => a.version - b.version);
+      return { items: items.slice(0, this.pageSize), version: info.version, more: items.length > this.pageSize };
+    });
+  reset = (library: string) =>
+    this.run("reset", () => {
+      if (this.parts.size) throw new RemoteError("libraryChanged");
+      this.check(library);
+      this.info = null;
+      this.records.clear();
+    });
+  deleteAccount = () => this.run("deleteAccount", () => void (this.accountDeleted = true));
+
+  files: FileRemote = {
+    list: (name) =>
+      this.run("list", () => {
+        const found = new Map<string, string>();
+        for (const [path, p] of this.parts) {
+          const [file, part] = path.split("/") as [string, string];
+          if (!name) found.set(file, "");
+          else if (file === name) found.set(part, p.createdAt);
+        }
+        return [...found].map(([n, createdAt]) => ({ name: n, createdAt }));
+      }),
+    put: (name, part, bytes) =>
+      this.run("put", () => void this.parts.set(`${name}/${part}`, { bytes: copy(bytes), createdAt: new Date(this.now()).toISOString() })),
+    get: (name, part) =>
+      this.run("get", () => {
+        const p = this.parts.get(`${name}/${part}`);
+        if (!p) throw new RemoteError("notUploaded");
+        return p.bytes;
+      }),
+    remove: (name) =>
+      this.run("remove", () => {
+        for (const path of [...this.parts.keys()]) if (path.startsWith(`${name}/`)) this.parts.delete(path);
+      }),
+  };
+}
+
+const START = Date.UTC(2026, 11, 28, 8);
+export const minute = (n: number) => new Date(START + n * 60_000).toISOString();
+export const makeBook = (id: string, extra: Partial<Book> = {}, sha256 = "ab".repeat(32), sizeBytes = 10): Book => ({
+  id, title: `Book ${id}`, author: "", direction: "rtl", status: "reading", favorite: false, createdAt: minute(0), updatedAt: minute(0),
+  edition: { id: `e-${id}`, format: "pdf", fileName: `${id}.pdf`, sha256, sizeBytes, importedAt: minute(0) }, ...extra,
+});
+const place = (edition: string, pageIndex = 0) => ({ v: 1, kind: "pdf", editionId: edition, pageIndex }) as const;
+export const makeNote = (id: string, edition: string, personalText: string, at = 0): Annotation => ({
+  id, editionId: edition, type: "note", locator: place(edition), quote: "", personalText, color: "sun", place: "1", forReview: false, revision: 1,
+  createdAt: minute(0), updatedAt: minute(at),
+});
+export const makeStroke = (id: string, edition: string, order = 0): InkStroke => ({
+  id, editionId: edition, pageIndex: 0, tool: "pen", color: "#192D42", width: 0.004, points: [[0.1, 0.2, 0.5], [0.2, 0.2, 0.5]], order, createdAt: minute(0),
+});
+export const makePosition = (edition: string, page: number, at: number) => ({
+  editionId: edition, locator: place(edition, page), progress: page / 100, label: String(page), updatedAt: minute(at),
+});

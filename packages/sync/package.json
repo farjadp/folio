@@ -7,13 +7,17 @@
   "types": "src/index.ts",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run src",
+    "test:browser": "vitest run test/"
   },
   "dependencies": {
     "@folio/core": "*"
   },
   "devDependencies": {
+    "@types/node": "24.19.5",
+    "playwright": "1.63.0",
     "typescript": "^7.1.2",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }
 }

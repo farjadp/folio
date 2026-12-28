@@ -1,0 +1,411 @@
+import { fileKey, libraryKeys, recordKey, sealRecord, type Annotation, type Book, type LibraryKeys, type ReadingPosition } from "@folio/core";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { SyncEngine } from "./engine";
+import { RemoteError } from "./remote";
+import { makeBook, makeNote, makePosition, makeStroke, MemoryLibrary, MemoryServer, minute } from "./testing";
+
+let keys: LibraryKeys;
+beforeAll(async () => void (keys = await libraryKeys("a".repeat(16), crypto.getRandomValues(new Uint8Array(32)))));
+
+let server: MemoryServer;
+let clock = 0;
+beforeEach(async () => {
+  clock = Date.parse(minute(100));
+  server = new MemoryServer();
+  server.now = () => clock;
+  await server.create(keys.keyId, "sealed");
+});
+
+/** One device: its library, and sync over it. */
+function device(name: string) {
+  const library = new MemoryLibrary();
+  library.current = { on: true, account: "me", library: server.info!.library, device: name, cursor: 0, unread: {}, reader: "" };
+  const engine = new SyncEngine(library, server, () => clock);
+  return { library, sync: async () => engine.sync((await server.open())!, keys), texts: () => library.all<Annotation>("annotation").map((a) => a.personalText).sort() };
+}
+type Device = ReturnType<typeof device>;
+const settle = async (...devices: Device[]) => {
+  for (let i = 0; i < 3; i++) for (const d of devices) await d.sync();
+  for (const d of devices) {
+    expect(d.library.picture()).toBe(devices[0]!.library.picture());
+    expect([...d.library.entries.values()].filter((e) => e.dirty)).toEqual([]);
+  }
+};
+/** Two devices that both have book b1 with one note. */
+async function pair() {
+  const ipad = device("ipad");
+  const web = device("web");
+  ipad.library.put("book", makeBook("b1"));
+  ipad.library.put("annotation", makeNote("n1", "e-b1", "first"));
+  await settle(ipad, web);
+  return { ipad, web };
+}
+const oops = () => {
+  throw new RemoteError("offline");
+};
+
+describe("two devices", () => {
+  it("carries a library to a new device, notes before their book or not", async () => {
+    const { ipad, web } = await pair();
+    // The book is edited last, so the server lists it after its notes. One record per page.
+    ipad.library.put("book", { ...makeBook("b1"), title: "New title" });
+    await settle(ipad, web);
+    server.pageSize = 1;
+    const phone = device("phone");
+    const report = await phone.sync();
+    expect(report).toMatchObject({ pulled: 2, pushed: 0, pending: 0 });
+    expect(phone.library.picture()).toBe(ipad.library.picture());
+  });
+
+  it("joins notes, strokes and places made offline on both", async () => {
+    const { ipad, web } = await pair();
+    ipad.library.put("annotation", makeNote("n2", "e-b1", "from the iPad"));
+    web.library.put("annotation", makeNote("n3", "e-b1", "from the web"));
+    for (let i = 0; i < 3; i++) {
+      ipad.library.put("ink", makeStroke(`i${i}`, "e-b1", i));
+      web.library.put("ink", makeStroke(`w${i}`, "e-b1", i));
+    }
+    // Forty pages offline are one revision, so they do not outrank the place read later on the web.
+    for (let page = 1; page <= 40; page++) ipad.library.put("position", makePosition("e-b1", page, page));
+    web.library.put("position", makePosition("e-b1", 7, 90));
+    await settle(ipad, web);
+    expect(ipad.texts()).toEqual(["first", "from the iPad", "from the web"]);
+    expect(ipad.library.all("ink")).toHaveLength(6);
+    expect(ipad.library.get<ReadingPosition>("position", "e-b1")!.label).toBe("7");
+  });
+
+  it("keeps both versions of a note edited on both, as one copy everywhere", async () => {
+    const { ipad, web } = await pair();
+    ipad.library.put("annotation", makeNote("n1", "e-b1", "iPad version", 5));
+    web.library.put("annotation", makeNote("n1", "e-b1", "web version", 9));
+    await settle(ipad, web);
+    expect(web.texts()).toEqual(["iPad version", "web version"]);
+    expect(web.library.get<Annotation>("annotation", "n1")!.personalText).toBe("web version");
+    const copy = web.library.all<Annotation>("annotation").find((a) => a.id !== "n1")!;
+    expect(copy).toMatchObject({ id: "n1~ipad~2", conflictOf: "n1" });
+    // The reader settles it by deleting the copy. It does not return.
+    ipad.library.remove("annotation", copy.id);
+    await settle(ipad, web);
+    expect(web.texts()).toEqual(["web version"]);
+  });
+
+  it("joins edits of different fields of a book", async () => {
+    const { ipad, web } = await pair();
+    ipad.library.put("book", { ...makeBook("b1"), title: "Better title", updatedAt: minute(3) });
+    web.library.put("book", { ...makeBook("b1"), favorite: true, updatedAt: minute(5) });
+    await settle(ipad, web);
+    expect(ipad.library.get<Book>("book", "b1")).toMatchObject({ title: "Better title", favorite: true });
+  });
+
+  it("makes one book of the same file imported separately, with the notes of both", async () => {
+    const ipad = device("ipad");
+    const web = device("web");
+    for (const [d, id] of [[ipad, "b1"], [web, "b2"]] as const) {
+      d.library.put("book", makeBook(id));
+      d.library.put("annotation", makeNote(`n-${id}`, `e-${id}`, `note of ${id}`));
+      d.library.put("position", makePosition(`e-${id}`, id === "b1" ? 3 : 8, id === "b1" ? 1 : 2));
+    }
+    await settle(ipad, web);
+    expect(web.library.all("book")).toHaveLength(1);
+    expect(web.texts()).toEqual(["note of b1", "note of b2"]);
+    for (const a of web.library.all<Annotation>("annotation")) expect([a.editionId, a.locator.editionId]).toEqual(["e-b1", "e-b1"]);
+    expect(web.library.all<ReadingPosition>("position").map((p) => p.label)).toEqual(["8"]);
+  });
+  it("leaves a second copy that the reader made on purpose", async () => {
+    const { ipad, web } = await pair();
+    web.library.put("book", makeBook("b2", { title: "Second copy" }));
+    await settle(ipad, web);
+    expect(ipad.library.all("book")).toHaveLength(2);
+  });
+});
+
+describe("deleting", () => {
+  it("removes a note on the other device", async () => {
+    const { ipad, web } = await pair();
+    ipad.library.remove("annotation", "n1");
+    await settle(ipad, web);
+    expect(web.texts()).toEqual([]);
+  });
+  it("keeps a note that the other device edited unseen", async () => {
+    const { ipad, web } = await pair();
+    ipad.library.remove("annotation", "n1");
+    web.library.put("annotation", makeNote("n1", "e-b1", "still thinking", 9));
+    await settle(ipad, web);
+    expect(ipad.texts()).toEqual(["still thinking"]);
+  });
+  it("removes a book with everything in it", async () => {
+    const { ipad, web } = await pair();
+    web.library.put("position", makePosition("e-b1", 5, 5));
+    ipad.library.remove("book", "b1");
+    await settle(ipad, web);
+    expect(web.library.rows.size).toBe(0);
+  });
+  it("brings the book back for a note the deleting device had not seen", async () => {
+    for (const first of ["ipad", "web"] as const) {
+      const both = await pair();
+      const { ipad, web } = both;
+      web.library.put("annotation", makeNote("n9", "e-b1", "unseen", 9));
+      ipad.library.remove("book", "b1");
+      await both[first].sync();
+      await settle(ipad, web);
+      expect(ipad.library.get<Book>("book", "b1")?.title).toBe("Book b1");
+      expect(ipad.texts()).toEqual(["unseen"]);
+      server.records.clear();
+      server.info = null;
+      await server.create(keys.keyId, "sealed");
+    }
+  });
+  it("does not take a half-sent delete for a conflict", async () => {
+    const { ipad, web } = await pair();
+    for (let i = 0; i < 250; i++) ipad.library.put("ink", makeStroke(`s${i}`, "e-b1", i));
+    await settle(ipad, web);
+    ipad.library.remove("book", "b1");
+    let pushes = 0;
+    server.before = (r) => void (r === "push" && ++pushes === 2 && oops());
+    await expect(ipad.sync()).rejects.toThrow("offline");
+    server.before = undefined;
+    await web.sync();
+    expect(web.library.all("book")).toHaveLength(1);
+    await settle(ipad, web);
+    expect(web.library.rows.size).toBe(0);
+  });
+  it("forgets the details of a deleted book after 30 days", async () => {
+    const { ipad, web } = await pair();
+    ipad.library.remove("book", "b1");
+    await settle(ipad, web);
+    expect(ipad.library.entries.get("book/b1")!.data).toBeDefined();
+    clock += 31 * 86_400_000;
+    await settle(ipad, web);
+    expect(web.library.entries.get("book/b1")!.data).toBeUndefined();
+  });
+  it("fetches again what this device lost without a delete", async () => {
+    const { ipad, web } = await pair();
+    const before = web.library.picture();
+    web.library.rows.clear();
+    await settle(web, ipad);
+    expect(web.library.picture()).toBe(before);
+  });
+  it("does not trouble the server with a book that came and went", async () => {
+    const ipad = device("ipad");
+    server.before = oops;
+    ipad.library.put("book", makeBook("b1"));
+    await expect(ipad.sync()).rejects.toThrow();
+    server.before = undefined;
+    ipad.library.remove("book", "b1");
+    await ipad.sync();
+    expect(server.records.size).toBe(0);
+  });
+});
+
+describe("a bad connection", () => {
+  it("hears every event twice, and old ones late, without a change", async () => {
+    const { ipad, web } = await pair();
+    const old = new Map([...server.records]);
+    web.library.put("annotation", makeNote("n1", "e-b1", "newer", 9));
+    await settle(ipad, web);
+    const before = ipad.library.picture();
+    const newest = server.records;
+    // The same old records again, in reverse, under higher versions, as a confused server might send them.
+    server.records = new Map([...old].reverse().map(([k, r]) => [k, { ...r, version: ++server.info!.version }]));
+    await ipad.sync();
+    expect(ipad.library.picture()).toBe(before);
+    server.records = newest;
+    ipad.library.current!.cursor = 0;
+    await ipad.sync();
+    expect(ipad.library.picture()).toBe(before);
+  });
+
+  it("recovers when the answer to a push is lost, even after another edit", async () => {
+    const { ipad, web } = await pair();
+    ipad.library.put("annotation", makeNote("n1", "e-b1", "second", 5));
+    server.after = (r) => void (r === "push" && oops());
+    await expect(ipad.sync()).rejects.toThrow("offline");
+    server.after = undefined;
+    await web.sync();
+    expect(web.texts()).toEqual(["second"]);
+    ipad.library.put("annotation", makeNote("n1", "e-b1", "third", 6));
+    await settle(ipad, web);
+    expect(web.texts()).toEqual(["third"]);
+  });
+
+  it("continues a download that stopped between pages", async () => {
+    const { ipad } = await pair();
+    for (let i = 0; i < 9; i++) ipad.library.put("ink", makeStroke(`s${i}`, "e-b1", i));
+    await ipad.sync();
+    server.pageSize = 2;
+    const phone = device("phone");
+    let pulls = 0;
+    server.before = (r) => void (r === "pull" && ++pulls === 4 && oops());
+    await expect(phone.sync()).rejects.toThrow("offline");
+    expect(phone.library.current!.cursor).toBe(6);
+    server.before = undefined;
+    await phone.sync();
+    expect(phone.library.picture()).toBe(ipad.library.picture());
+  });
+
+  it("never writes over an edit made while it was running", async () => {
+    const { ipad, web } = await pair();
+    web.library.put("annotation", makeNote("n1", "e-b1", "web version", 9));
+    await web.sync();
+    let once = true;
+    ipad.library.beforeCommit = (b) => {
+      if (once && b.rows?.length) {
+        once = false;
+        ipad.library.put("annotation", makeNote("n1", "e-b1", "typed at that moment", 9));
+      }
+    };
+    await settle(ipad, web);
+    expect(once).toBe(false);
+    expect(web.texts()).toEqual(["typed at that moment", "web version"]);
+  });
+
+  it("needs a second round when another device was faster, but does not fetch everything again", async () => {
+    const { ipad, web } = await pair();
+    for (let i = 0; i < 250; i++) ipad.library.put("ink", makeStroke(`s${i}`, "e-b1", i));
+    web.library.put("ink", makeStroke("s249", "e-b1", 7));
+    const { push, pull } = server;
+    let requests = 0;
+    server.push = async (library, changes) => {
+      if (++requests === 2) await web.sync();
+      return push(library, changes);
+    };
+    const from: number[] = [];
+    server.pull = (library, after) => (from.push(after), pull(library, after));
+    const known = ipad.library.current!.cursor;
+    expect(await ipad.sync()).toMatchObject({ pending: 0 });
+    // The first push went through and the second met the other device's stroke.
+    expect(requests).toBeGreaterThan(2);
+    expect(known).toBeGreaterThan(0);
+    expect(Math.min(...from)).toBe(known);
+    await settle(ipad, web);
+  });
+});
+
+describe("a server or an app of another time", () => {
+  it("leaves records of a newer app alone, and reads them after an update", async () => {
+    const { ipad, web } = await pair();
+    const put = async (type: string, id: string, record: object) => {
+      const name = await recordKey(keys, type, id);
+      server.records.set(name, { version: ++server.info!.version, body: await sealRecord(keys, name, JSON.stringify(record)) });
+      return name;
+    };
+    const future = { v: 2, type: "annotation", id: "n1" };
+    const name = await put("annotation", "n1", future);
+    await put("card", "c1", { v: 1, type: "card", id: "c1" });
+    const body = server.records.get(name)!.body;
+    ipad.library.put("annotation", makeNote("n1", "e-b1", "edited in the old app", 9));
+    expect(await ipad.sync()).toMatchObject({ unread: 2, pending: 1 });
+    expect(server.records.get(name)!.body).toBe(body);
+    expect(ipad.texts()).toEqual(["edited in the old app"]);
+    // The update: this reader now differs from the one that gave up.
+    server.records.delete(name);
+    ipad.library.current!.reader = "older app";
+    expect(await ipad.sync()).toMatchObject({ unread: 1, pending: 0 });
+    await web.sync();
+    expect(web.texts()).toEqual(["edited in the old app"]);
+  });
+  it("is not stopped by one damaged record", async () => {
+    const { ipad, web } = await pair();
+    server.records.set("f".repeat(64), { version: ++server.info!.version, body: "1.x.y" });
+    web.library.put("annotation", makeNote("n2", "e-b1", "after the damage"));
+    await web.sync();
+    expect(await ipad.sync()).toMatchObject({ unread: 1, pending: 0 });
+    expect(ipad.texts()).toEqual(["after the damage", "first"]);
+  });
+  it("fills a new cloud library from the devices, without doubling anything", async () => {
+    const { ipad, web } = await pair();
+    web.library.put("annotation", makeNote("n2", "e-b1", "offline"));
+    server.info = null;
+    server.records.clear();
+    await server.create(keys.keyId, "sealed");
+    await settle(ipad, web);
+    expect(ipad.texts()).toEqual(["first", "offline"]);
+  });
+  it("survives a server restored from an old backup", async () => {
+    const { ipad, web } = await pair();
+    const old = { records: new Map(server.records), version: server.info!.version };
+    ipad.library.put("annotation", makeNote("n2", "e-b1", "written after the backup"));
+    await settle(ipad, web);
+    server.records = old.records;
+    server.info!.version = old.version;
+    await settle(ipad, web);
+    expect(web.texts()).toEqual(["first", "written after the backup"]);
+  });
+});
+
+it("tells the server neither types, ids, titles, hashes nor words", async () => {
+  await pair();
+  const seen = JSON.stringify([...server.records]) + JSON.stringify(server.info);
+  for (const secret of ["first", "Book b1", "n1", "annotation", "e-b1", "ab".repeat(32), "ipad"]) expect(seen).not.toContain(`"${secret}`);
+  expect([...server.records.keys()].every((k) => /^[0-9a-f]{64}$/.test(k))).toBe(true);
+  expect(await fileKey(keys, "ab".repeat(32))).not.toContain("ab".repeat(8));
+});
+
+/** Seeded, so a failure can be repeated. */
+const random = (seed: number) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+};
+
+it("three devices with random edits, deletes and failures end equal and lose no unseen words", async () => {
+  let extra = 0;
+  let total = 0;
+  for (let seed = 1; seed <= 150; seed++) {
+    server = new MemoryServer();
+    server.pageSize = 3;
+    server.now = () => clock;
+    await server.create(keys.keyId, "sealed");
+    const next = random(seed);
+    const pick = <T>(xs: T[]) => xs[Math.floor(next() * xs.length)];
+    const devices = ["A", "B", "C"].map(device);
+    devices[0]!.library.put("book", makeBook("b1"));
+    devices[0]!.library.put("book", makeBook("b2", {}, "cd".repeat(32)));
+    // Words that nobody has read and then replaced or deleted.
+    const alive = new Set<string>();
+    const flaky = () => {
+      const fail = () => void (next() < 0.12 && oops());
+      server.before = fail;
+      server.after = fail;
+    };
+    for (let step = 0; step < 40; step++) {
+      clock += Math.floor((next() - 0.3) * 100_000);
+      const { library, sync } = pick(devices)!;
+      const notes = library.all<Annotation>("annotation");
+      const action = next();
+      if (action < 0.45) {
+        const book = pick(library.all<Book>("book"));
+        const old = next() < 0.6 ? pick(notes) : undefined;
+        if (!book && !old) continue;
+        const text = `${seed}.${step}`;
+        if (old) alive.delete(old.personalText);
+        alive.add(text);
+        library.put("annotation", old ? { ...old, personalText: text } : makeNote(`n${step}`, book!.edition.id, text));
+      } else if (action < 0.52 && notes.length) {
+        const old = pick(notes)!;
+        alive.delete(old.personalText);
+        library.remove("annotation", old.id);
+      } else if (action < 0.54) {
+        const book = pick(library.all<Book>("book"));
+        if (!book) continue;
+        for (const n of notes) if (n.editionId === book.edition.id) alive.delete(n.personalText);
+        library.remove("book", book.id);
+      } else {
+        flaky();
+        await sync().catch((e: unknown) => expect(e).toBeInstanceOf(RemoteError));
+        server.before = server.after = undefined;
+      }
+    }
+    await settle(...devices);
+    const kept = devices[0]!.library.all<Annotation>("annotation");
+    const texts = new Set(kept.map((a) => a.personalText));
+    expect([...alive].filter((t) => !texts.has(t)), `lost, seed ${seed}`).toEqual([]);
+    // Words that a third device replaced can remain as a marked copy, but nothing deleted comes back as a plain
+    // note. (In about 1 of 5000 such histories one does: when the clocks leave it open, sync keeps the words.)
+    expect(kept.filter((a) => !alive.has(a.personalText) && !a.conflictOf), `returned, seed ${seed}`).toEqual([]);
+    extra += kept.filter((a) => !alive.has(a.personalText)).length;
+    total += kept.length;
+  }
+  expect(extra / total).toBeLessThan(0.05);
+}, 30_000);

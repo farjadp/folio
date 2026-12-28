@@ -12,6 +12,7 @@
     "@electric-sql/pglite": "0.6.4",
     "@folio/core": "*",
     "@folio/sync": "*",
+    "@types/node": "24.19.5",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }
