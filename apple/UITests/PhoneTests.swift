@@ -179,6 +179,32 @@ final class PhoneTests: FolioTestCase {
         XCTAssertTrue(app.otherElements["ink-bar"].waitForExistence(timeout: 5), "asked once only")
     }
 
+    /// Apple's own check: names for VoiceOver, traits, and places to touch.
+    func testSystemAccessibilityAudit() throws {
+        try only(phone: true)
+        let app = try launch(language: "en", adding: ["english"])
+        XCTAssertTrue(app.buttons["book"].firstMatch.waitForExistence(timeout: 20))
+        continueAfterFailure = true
+        func audit(_ screen: String) throws {
+            sleep(1)
+            try app.performAccessibilityAudit(for: [.sufficientElementDescription, .trait, .hitRegion, .elementDetection]) { issue in
+                // Short last lines of the book are not labels of the app.
+                screen == "reader" && issue.element?.elementType == .staticText && issue.element?.identifier.isEmpty == true
+            }
+        }
+        try audit("library")
+        for screen in ["Notes", "Statistics", "Settings"] {
+            app.buttons[screen].firstMatch.tap()
+            try audit(screen)
+        }
+        app.buttons["Library"].tap()
+        app.buttons["book"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["page"].waitForExistence(timeout: 10))
+        try audit("reader")
+        app.buttons["Contents"].tap()
+        try audit("contents")
+    }
+
     /// Every button is large enough for a finger and none lies outside the screen, also with very large text.
     func testButtonsAreLargeEnough() throws {
         try only(phone: true)

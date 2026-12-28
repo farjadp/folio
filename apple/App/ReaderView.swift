@@ -254,8 +254,8 @@ struct ReaderView: View {
         case .ask:
             AskPanel(sources: sources(reader)) { page in
                 reader.go(to: page)
-                // Closing would throw the answer away. The panel steps aside instead.
-                askHeight = .fraction(0.4)
+                // Closing would throw the answer away, so the panel steps aside. On a low screen a sheet is always full, and it must close.
+                if room == .low { panel = nil } else { askHeight = .fraction(0.4) }
             }
         case .search, nil: SearchPanel(reader: reader, file: file, query: $query, chosen: chosen)
         }

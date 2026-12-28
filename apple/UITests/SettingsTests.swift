@@ -67,7 +67,9 @@ final class SettingsTests: FolioTestCase {
         XCTAssertTrue(app.buttons["شب"].isSelected, "the theme is remembered")
         keep("33-settings-night-fa")
         app.buttons["سپیا"].tap()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "کلاسیک")).firstMatch.tap()
+        let classic = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "کلاسیک")).firstMatch
+        find(classic, in: app)
+        classic.tap()
         keep("34-settings-sepia-classic-fa")
         app.buttons["آمار"].tap()
         keep("35-statistics-fa")
