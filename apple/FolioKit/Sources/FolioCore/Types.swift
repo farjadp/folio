@@ -218,6 +218,8 @@ public struct InkStroke: Codable, Hashable, Identifiable, Sendable {
     public var pageIndex: Int
     public var tool: InkTool
     public var color: String
+    /// 0...1. Without it a pen is solid and a marker is 0.35.
+    public var opacity: Double?
     /// Fraction of the unrotated page width.
     public var width: Double
     /// x, y normalized like NormPoint; pressure 0...1.
@@ -229,7 +231,7 @@ public struct InkStroke: Codable, Hashable, Identifiable, Sendable {
     public var updatedAt: String?
 
     public init(
-        id: String, editionId: String, pageIndex: Int, tool: InkTool, color: String, width: Double, points: [[Double]], order: Int,
+        id: String, editionId: String, pageIndex: Int, tool: InkTool, color: String, opacity: Double? = nil, width: Double, points: [[Double]], order: Int,
         createdAt: String, updatedAt: String? = nil
     ) {
         self.id = id
@@ -237,6 +239,7 @@ public struct InkStroke: Codable, Hashable, Identifiable, Sendable {
         self.pageIndex = pageIndex
         self.tool = tool
         self.color = color
+        self.opacity = opacity
         self.width = width
         self.points = points
         self.order = order

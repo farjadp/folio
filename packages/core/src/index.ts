@@ -7,3 +7,4 @@ export * from "./sync";
 export * from "./seal";
 export * from "./connect";
 export * from "./margins";
+export * from "./notebooks";
