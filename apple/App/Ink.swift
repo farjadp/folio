@@ -2,131 +2,393 @@ import FolioCore
 import SwiftUI
 import UIKit
 
-/// The handwriting of one book. Strokes are kept beside the PDF, in fractions of the page, the same way as in the web app.
-@MainActor @Observable
-final class InkBook {
-    enum Tool: String, CaseIterable { case pen, marker, eraser }
-    /// Same inks as apps/web/src/PdfView.tsx.
-    static let colors: [(hex: String, name: LocalizedStringKey)] = [("#254778", "Blue"), ("#192D42", "Navy"), ("#B39B68", "Brass"), ("#A65E48", "Terracotta")]
+/// What a stroke lies on: a page of the book, or paper beside it.
+enum Surface: Hashable, Sendable {
+    case page(Int)
+    case sheet(String)
+}
 
-    private struct Change {
-        var added: [InkStroke]
-        var removed: [InkStroke]
+/// One stroke on any surface. x and width are fractions of the surface's width. y is a fraction of the page's height, or of the paper's width,
+/// because paper has no fixed height.
+struct Line: Identifiable, Equatable, Sendable {
+    var id: String
+    var surface: Surface
+    var tool: InkTool
+    var color: String
+    var opacity: Double?
+    var width: Double
+    private(set) var points: [[Double]]
+    var order: Int
+    var createdAt: String
+    var updatedAt: String?
+    /// Around the points, without the width.
+    private(set) var box: CGRect
+
+    init(id: String, surface: Surface, tool: InkTool, color: String, opacity: Double?, width: Double, points: [[Double]], order: Int, createdAt: String, updatedAt: String? = nil) {
+        self.id = id
+        self.surface = surface
+        self.tool = tool
+        self.color = color
+        self.opacity = opacity
+        self.width = width
+        self.points = points.filter { $0.count >= 2 }
+        self.order = order
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        box = Self.box(of: self.points)
     }
 
-    var tool: Tool?
+    static func usual(_ tool: InkTool) -> Double { tool == .marker ? 0.35 : 1 }
+    var strength: Double { min(max(opacity ?? Self.usual(tool), 0), 1) }
+
+    static func box(of points: [[Double]]) -> CGRect {
+        guard let first = points.first else { return .null }
+        var (x0, y0, x1, y1) = (first[0], first[1], first[0], first[1])
+        for p in points { (x0, y0, x1, y1) = (min(x0, p[0]), min(y0, p[1]), max(x1, p[0]), max(y1, p[1])) }
+        return CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
+    }
+
+    mutating func add(_ more: [[Double]]) {
+        points += more
+        box = box.union(Self.box(of: more))
+    }
+    func moved(_ by: CGVector) -> Line {
+        var out = self
+        out.points = points.map { [$0[0] + by.dx, $0[1] + by.dy] + $0.dropFirst(2) }
+        out.box = box.offsetBy(dx: by.dx, dy: by.dy)
+        return out
+    }
+}
+
+extension Line {
+    init(_ s: InkStroke) {
+        self.init(id: s.id, surface: .page(s.pageIndex), tool: s.tool, color: s.color, opacity: s.opacity, width: s.width, points: s.points, order: s.order, createdAt: s.createdAt, updatedAt: s.updatedAt)
+    }
+    init(_ s: SheetStroke) {
+        self.init(id: s.id, surface: .sheet(s.sheetId), tool: s.tool, color: s.color, opacity: s.opacity, width: s.width, points: s.points, order: s.order, createdAt: s.createdAt, updatedAt: s.updatedAt)
+    }
+    func onPage(_ editionId: String) -> InkStroke? {
+        guard case .page(let page) = surface else { return nil }
+        return InkStroke(id: id, editionId: editionId, pageIndex: page, tool: tool, color: color, opacity: opacity, width: width, points: points, order: order, createdAt: createdAt, updatedAt: updatedAt)
+    }
+    func onSheet(_ editionId: String) -> SheetStroke? {
+        guard case .sheet(let sheet) = surface else { return nil }
+        return SheetStroke(id: id, editionId: editionId, sheetId: sheet, tool: tool, color: color, opacity: opacity, width: width, points: points, order: order, createdAt: createdAt, updatedAt: updatedAt)
+    }
+}
+
+/// The handwriting of one book, on its pages and on the paper beside them. Kept beside the PDF, the same way as in the web app.
+@MainActor @Observable
+final class InkBook {
+    enum Tool: String, CaseIterable { case pen, marker, eraser, lasso }
+    /// Same inks as apps/web/src/PdfView.tsx.
+    static let colors: [(hex: String, name: LocalizedStringKey)] = [("#254778", "Blue"), ("#192D42", "Navy"), ("#B39B68", "Brass"), ("#A65E48", "Terracotta")]
+    /// Millimetres on a page 148 mm wide. The second is the normal width.
+    static let widths: [Tool: [Double]] = [.pen: [0.3, 0.5, 0.8, 1.2], .marker: [2, 3.5, 5, 7]]
+
+    struct Picked: Equatable {
+        var surface: Surface
+        var ids: Set<String>
+        var box: CGRect
+        /// How far the pencil has carried them.
+        var by = CGVector.zero
+    }
+    private struct Change {
+        var added: [Line]
+        var removed: [Line]
+        func touches(_ surface: Surface) -> Bool { (added + removed).contains { $0.surface == surface } }
+    }
+    /// What the pencil is doing between touching and leaving the paper.
+    private enum Act {
+        case draw(Line)
+        case erase(Surface, [Line])
+        case loop(Surface, [[Double]])
+        case carry([Double])
+    }
+
+    var tool: Tool? {
+        didSet {
+            if tool != .lasso { unpick() }
+            isPencilOnly = false
+        }
+    }
+    /// The Pencil took the pen by touching the margin. A finger then still turns pages, whatever the setting says.
+    private(set) var isPencilOnly = false
     var color = colors[0].hex
-    /// 1 is the normal width.
-    var width = 1.0
-    private(set) var strokes: [InkStroke] = []
+    var step: [Tool: Int] = [.pen: 1, .marker: 1]
+    var opacity: [Tool: Double] = [.pen: 1, .marker: 0.35]
+    private(set) var picked: Picked?
     private(set) var isLoaded = false
+    private var lines: [Surface: [Line]] = [:]
     private var done: [Change] = []
     private var undone: [Change] = []
-    @ObservationIgnored private(set) var live: InkStroke?
-    @ObservationIgnored private var erased: [InkStroke] = []
+    @ObservationIgnored private var act: Act?
     @ObservationIgnored let sheets = NSHashTable<InkSheet>.weakObjects()
-    @ObservationIgnored var editionId = ""
-    @ObservationIgnored var onChange: ([InkStroke], [String]) -> Void = { _, _ in }
-
-    /// The strokes changed, so older pictures of the pages are wrong.
+    @ObservationIgnored let papers = NSHashTable<PaperView>.weakObjects()
+    /// Added, then removed. A moved stroke is in both.
+    @ObservationIgnored var onChange: ([Line], [Line]) -> Void = { _, _ in }
+    /// The strokes on pages changed, so older pictures of the pages are wrong.
     @ObservationIgnored var onDrawn: () -> Void = {}
 
     var canUndo: Bool { !done.isEmpty }
     var canRedo: Bool { !undone.isEmpty }
+    var isWriting: Bool { act != nil }
 
-    func load(_ saved: [InkStroke], editionId: String) {
-        strokes = saved
-        self.editionId = editionId
+    func load(_ saved: [Line]) {
+        lines = Dictionary(grouping: saved, by: \.surface).mapValues { $0.sorted { $0.order < $1.order } }
         isLoaded = true
         redraw()
         onDrawn()
     }
 
-    func begin(page: Int, points: [[Double]]) {
-        guard isLoaded, let tool else { return }
-        if tool == .eraser {
-            erased = []
-            live = InkStroke(id: "", editionId: editionId, pageIndex: page, tool: .pen, color: "", width: 0, points: [], order: 0, createdAt: "")
+    func lines(on surface: Surface) -> [Line] { lines[surface] ?? [] }
+
+    /// With the stroke that is being written and the ones that are being carried.
+    func shown(on surface: Surface) -> [Line] {
+        var out = lines(on: surface)
+        if let picked, picked.surface == surface, picked.by != .zero { out = out.map { picked.ids.contains($0.id) ? $0.moved(picked.by) : $0 } }
+        if case .draw(let line) = act, line.surface == surface { out.append(line) }
+        return out
+    }
+    func loop(on surface: Surface) -> [[Double]]? { if case .loop(surface, let points) = act { points } else { nil } }
+
+    /// A removed sheet cannot be written on again by Undo.
+    func forget(_ surface: Surface) {
+        if picked?.surface == surface { picked = nil }
+        lines[surface] = nil
+        done.removeAll { $0.touches(surface) }
+        undone.removeAll { $0.touches(surface) }
+    }
+
+    // MARK: The pencil
+
+    func pencilArrived() {
+        guard tool == nil else { return }
+        tool = .pen
+        isPencilOnly = true
+    }
+
+    func begin(on surface: Surface, _ points: [[Double]]) {
+        guard isLoaded, let tool, let first = points.first else { return }
+        switch tool {
+        case .pen, .marker:
+            let kind: InkTool = tool == .pen ? .pen : .marker, mine = lines(on: surface)
+            let mm = Self.widths[tool]![step[tool] ?? 1], strength = opacity[tool] ?? 1
+            act = .draw(Line(
+                id: newId(), surface: surface, tool: kind, color: color, opacity: abs(strength - Line.usual(kind)) < 0.005 ? nil : (strength * 100).rounded() / 100,
+                width: mm * (tool == .pen ? 0.0035 / 0.5 : 0.024 / 3.5), points: points, order: (mine.map(\.order).max() ?? 0) + 1, createdAt: isoStamp(.now)
+            ))
+            redraw(surface)
+        case .eraser:
+            act = .erase(surface, [])
             erase(points)
-            return
+        case .lasso:
+            if let picked, picked.surface == surface, picked.box.insetBy(dx: -0.03, dy: -0.03).contains(CGPoint(x: first[0], y: first[1])) {
+                act = .carry(first)
+            } else {
+                unpick()
+                act = .loop(surface, points)
+            }
         }
-        let base = tool == .pen ? 0.0035 : 0.024
-        live = InkStroke(
-            id: newId(), editionId: editionId, pageIndex: page, tool: tool == .pen ? .pen : .marker, color: color, width: base * width, points: points,
-            order: (strokes.filter { $0.pageIndex == page }.map(\.order).max() ?? 0) + 1, createdAt: isoStamp(.now)
-        )
-        redraw(page)
     }
 
     func extend(_ points: [[Double]]) {
-        guard live != nil else { return }
-        if tool == .eraser { return erase(points) }
-        live!.points += points
-        redraw(live!.pageIndex)
+        guard !points.isEmpty else { return }
+        switch act {
+        case .draw(var line):
+            // The end of the line is drawn again: it was straight and is now part of a curve.
+            let changed = Line.box(of: line.points.suffix(3) + points).insetBy(dx: -line.width, dy: -line.width)
+            // Taken out first, or every new point would copy the whole stroke.
+            act = nil
+            line.add(points)
+            act = .draw(line)
+            redraw(line.surface, changed)
+        case .erase: erase(points)
+        case .loop(let surface, let old):
+            act = .loop(surface, old + points)
+            redraw(surface)
+        case .carry(let from):
+            guard var now = picked, let to = points.last else { return }
+            let low = -now.box.minY, high = if case .page = now.surface { 1 - now.box.maxY } else { CGFloat.infinity }
+            now.by = CGVector(dx: min(max(to[0] - from[0], -now.box.minX), 1 - now.box.maxX), dy: min(max(to[1] - from[1], low), high))
+            picked = now
+            redraw(now.surface)
+        case nil: break
+        }
     }
 
     func end() {
-        guard let stroke = live else { return }
-        live = nil
-        if tool == .eraser {
-            if !erased.isEmpty { commit(Change(added: [], removed: erased), alreadyShown: true) }
-            erased = []
-        } else {
-            commit(Change(added: [stroke], removed: []))
+        guard let act else { return }
+        self.act = nil
+        switch act {
+        case .draw(let line): commit(Change(added: [line], removed: []))
+        case .erase(_, let gone): if !gone.isEmpty { commit(Change(added: [], removed: gone)) }
+        case .loop(let surface, let loop): pick(on: surface, loop)
+        case .carry:
+            guard var now = picked, now.by != .zero else { return }
+            let old = lines(on: now.surface).filter { now.ids.contains($0.id) }, by = now.by
+            now.box = now.box.offsetBy(dx: by.dx, dy: by.dy)
+            now.by = .zero
+            picked = now
+            commit(Change(added: old.map { $0.moved(by) }, removed: old))
         }
     }
 
     /// The system took the touch away, for example for a gesture of its own.
     func cancel() {
-        strokes += erased
-        erased = []
-        live = nil
+        if case .erase(let surface, let gone) = act { lines[surface, default: []] = (lines(on: surface) + gone).sorted { $0.order < $1.order } }
+        act = nil
+        picked?.by = .zero
         redraw()
     }
 
     private func erase(_ points: [[Double]]) {
-        guard let page = live?.pageIndex else { return }
-        let hit = strokes.filter { stroke in
-            stroke.pageIndex == page && points.contains { p in stroke.points.contains { hypot($0[0] - p[0], $0[1] - p[1]) < 0.012 + stroke.width / 2 } }
+        guard case .erase(let surface, let gone) = act else { return }
+        let reach = Line.box(of: points)
+        let hit = lines(on: surface).filter { line in
+            let near = 0.012 + line.width / 2
+            return line.box.insetBy(dx: -near, dy: -near).intersects(reach.insetBy(dx: -0.0001, dy: -0.0001))
+                && points.contains { p in line.points.contains { hypot($0[0] - p[0], $0[1] - p[1]) < near } }
         }
         guard !hit.isEmpty else { return }
         let ids = Set(hit.map(\.id))
-        strokes.removeAll { ids.contains($0.id) }
-        erased += hit
-        redraw(page)
+        lines[surface]?.removeAll { ids.contains($0.id) }
+        act = .erase(surface, gone + hit)
+        redraw(surface)
     }
 
-    private func commit(_ change: Change, alreadyShown: Bool = false) {
+    // MARK: Selection
+
+    private func pick(on surface: Surface, _ loop: [[Double]]) {
+        let area = Line.box(of: loop), mine = lines(on: surface)
+        var found = mine.filter { line in
+            guard line.box.intersects(area) || area.contains(line.box.origin) else { return false }
+            return line.points.count { isInside($0[0], $0[1], of: loop) } * 2 > line.points.count
+        }
+        // A tap takes the stroke under it.
+        if found.isEmpty, max(area.width, area.height) < 0.03, let p = loop.first {
+            found = mine.last { line in line.points.contains { hypot($0[0] - p[0], $0[1] - p[1]) < 0.02 + line.width / 2 } }.map { [$0] } ?? []
+        }
+        picked = found.isEmpty ? nil : Picked(surface: surface, ids: Set(found.map(\.id)), box: found.dropFirst().reduce(found[0].box) { $0.union($1.box) })
+        redraw(surface)
+    }
+    private func unpick() {
+        guard let old = picked else { return }
+        picked = nil
+        redraw(old.surface)
+    }
+    func deletePicked() {
+        guard let old = picked else { return }
+        picked = nil
+        commit(Change(added: [], removed: lines(on: old.surface).filter { old.ids.contains($0.id) }))
+    }
+
+    // MARK: History
+
+    private func commit(_ change: Change) {
         done.append(change)
         undone = []
-        if alreadyShown {
-            onChange(change.added, change.removed.map(\.id))
-            onDrawn()
-        } else {
-            apply(change)
-        }
+        apply(change)
     }
     private func apply(_ change: Change) {
-        let gone = Set(change.removed.map(\.id))
-        strokes = strokes.filter { !gone.contains($0.id) } + change.added
-        onChange(change.added, change.removed.map(\.id))
-        redraw()
-        onDrawn()
+        let gone = Set(change.removed.map(\.id)), surfaces = Set((change.added + change.removed).map(\.surface))
+        // A stroke that takes the place of itself is newer than what other devices have.
+        let added = change.added.map { line in
+            guard gone.contains(line.id) else { return line }
+            var line = line
+            line.updatedAt = isoStamp(.now)
+            return line
+        }
+        for surface in surfaces {
+            lines[surface] = (lines(on: surface).filter { !gone.contains($0.id) } + added.filter { $0.surface == surface }).sorted { $0.order < $1.order }
+            redraw(surface)
+        }
+        onChange(added, change.removed)
+        if surfaces.contains(where: { if case .page = $0 { true } else { false } }) { onDrawn() }
     }
     func undo() {
-        guard let last = done.popLast() else { return }
+        guard !isWriting, let last = done.popLast() else { return }
+        unpick()
         undone.append(last)
         apply(Change(added: last.removed, removed: last.added))
     }
     func redo() {
-        guard let last = undone.popLast() else { return }
+        guard !isWriting, let last = undone.popLast() else { return }
+        unpick()
         done.append(last)
         apply(last)
     }
 
-    private func redraw(_ page: Int? = nil) {
-        for sheet in sheets.allObjects where page == nil || sheet.page == page { sheet.setNeedsDisplay() }
+    private func redraw(_ surface: Surface? = nil, _ area: CGRect? = nil) {
+        for sheet in sheets.allObjects where surface == nil || .page(sheet.page) == surface { sheet.setNeedsDisplay() }
+        for paper in papers.allObjects where surface == nil || paper.surface == surface { paper.inkChanged(area) }
     }
+}
+
+/// Draws strokes on any surface.
+enum InkPainter {
+    /// `place` turns a point of the surface into a point of the context. `across` is the width of the surface there.
+    static func paint(_ lines: [Line], across: CGFloat, onNight: Bool = false, in context: CGContext, place: (Double, Double) -> CGPoint) {
+        for line in lines {
+            let points = line.points.map { place($0[0], $0[1]) }
+            guard let first = points.first else { continue }
+            let width = line.width * across, strength = line.strength
+            context.saveGState()
+            context.setLineCap(.round)
+            context.setLineJoin(.round)
+            if line.tool == .marker || points.count == 1 {
+                context.setStrokeColor(color(line.color, onNight).copy(alpha: strength)!)
+                context.setLineWidth(width)
+                context.move(to: first)
+                if points.count == 1 { context.addLine(to: first) }
+                for (a, b) in zip(points.dropFirst(), points.dropFirst(2)) { context.addQuadCurve(to: mid(a, b), control: a) }
+                if points.count > 1 { context.addLine(to: points.last!) }
+                context.strokePath()
+            } else {
+                context.setStrokeColor(color(line.color, onNight))
+                // The pieces overlap. Without a layer the joints of a pale line would show as dots.
+                if strength < 1 {
+                    context.setAlpha(strength)
+                    context.beginTransparencyLayer(auxiliaryInfo: nil)
+                }
+                // Each piece has its own width, so the pencil's pressure shows.
+                var from = first
+                for i in 1 ..< points.count {
+                    let to = i == points.count - 1 ? points[i] : mid(points[i], points[i + 1])
+                    let pressure = line.points[i].count > 2 ? line.points[i][2] : 0.5
+                    context.setLineWidth(width * (0.6 + 0.8 * min(max(pressure, 0), 1)))
+                    context.move(to: from)
+                    context.addQuadCurve(to: to, control: points[i])
+                    context.strokePath()
+                    from = to
+                }
+                if strength < 1 { context.endTransparencyLayer() }
+            }
+            context.restoreGState()
+        }
+    }
+
+    /// The loop being drawn, or a frame around what it caught.
+    static func paintSelection(loop: [CGPoint]?, frame: CGRect?, onNight: Bool, in context: CGContext) {
+        context.saveGState()
+        context.setLineDash(phase: 0, lengths: [6, 4])
+        context.setLineWidth(1.5)
+        context.setStrokeColor(UIColor(Color(hex: onNight ? 0xE0C891 : 0x8C7440)).cgColor)
+        if let loop, loop.count > 1 {
+            context.addLines(between: loop)
+            context.strokePath()
+        }
+        if let frame { context.stroke(frame.insetBy(dx: -8, dy: -8)) }
+        context.restoreGState()
+    }
+
+    /// Dark inks cannot be seen on night paper, so they are shown light there. What is stored does not change.
+    private static func color(_ hex: String, _ onNight: Bool) -> CGColor {
+        var value = UInt32(hex.dropFirst(), radix: 16) ?? 0x192D42
+        if onNight { value = [0x254778: 0xA9C4EE, 0x192D42: 0xECE6D9, 0xA65E48: 0xEDA995, 0xB39B68: 0xD9C08A][value] ?? value }
+        return UIColor(Color(hex: value)).cgColor
+    }
+    private static func mid(_ a: CGPoint, _ b: CGPoint) -> CGPoint { CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2) }
 }
 
 /// Lies over one page and draws its strokes. Touches go through it to the page.
@@ -157,52 +419,30 @@ final class InkSheet: UIView {
 
     override func draw(_: CGRect) {
         guard let context = UIGraphicsGetCurrentContext() else { return }
-        var mine = book.strokes.filter { $0.pageIndex == page }
-        if let live = book.live, live.pageIndex == page, !live.points.isEmpty { mine.append(live) }
-        Self.paint(mine, size: bounds.size, rotation: rotation, in: context)
+        Self.paint(book.shown(on: .page(page)), size: bounds.size, rotation: rotation, in: context)
+        let place = Self.place(bounds.size, rotation), loop = book.loop(on: .page(page))
+        let picked = book.picked.flatMap { $0.surface == .page(page) ? $0.box.offsetBy(dx: $0.by.dx, dy: $0.by.dy) : nil }
+        guard loop != nil || picked != nil else { return }
+        let frame = picked.map { box in
+            let a = place(box.minX, box.minY), b = place(box.maxX, box.maxY)
+            return CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
+        }
+        InkPainter.paintSelection(loop: loop?.map { place($0[0], $0[1]) }, frame: frame, onNight: false, in: context)
     }
 
-    /// Also draws the ink on the picture of a turning page.
-    nonisolated static func paint(_ strokes: [InkStroke], size: CGSize, rotation: Rotation, in context: CGContext) {
-        // Widths are fractions of the unrotated page width.
-        let across = rotation == .quarter || rotation == .threeQuarter ? size.height : size.width
-        for stroke in strokes.sorted(by: { $0.order < $1.order }) {
-            let points = stroke.points.filter { $0.count >= 2 }.map { p in
-                let d = NormPoint(p[0], p[1]).toDisplay(rotation)
-                return CGPoint(x: d.x * size.width, y: d.y * size.height)
-            }
-            guard let first = points.first else { continue }
-            let color = UIColor(Color(hex: UInt32(stroke.color.dropFirst(), radix: 16) ?? 0x192D42))
-            let width = stroke.width * across
-            context.saveGState()
-            context.setLineCap(.round)
-            context.setLineJoin(.round)
-            context.setStrokeColor(color.withAlphaComponent(stroke.tool == .marker ? 0.35 : 1).cgColor)
-            if stroke.tool == .marker || points.count == 1 {
-                context.setLineWidth(width)
-                context.move(to: first)
-                if points.count == 1 { context.addLine(to: first) }
-                for (a, b) in zip(points.dropFirst(), points.dropFirst(2)) { context.addQuadCurve(to: mid(a, b), control: a) }
-                if points.count > 1 { context.addLine(to: points.last!) }
-                context.strokePath()
-            } else {
-                // Each piece has its own width, so the pencil's pressure shows.
-                var from = first
-                for i in 1 ..< points.count {
-                    let to = i == points.count - 1 ? points[i] : mid(points[i], points[i + 1])
-                    let pressure = stroke.points[i].count > 2 ? stroke.points[i][2] : 0.5
-                    context.setLineWidth(width * (0.6 + 0.8 * min(max(pressure, 0), 1)))
-                    context.move(to: from)
-                    context.addQuadCurve(to: to, control: points[i])
-                    context.strokePath()
-                    from = to
-                }
-            }
-            context.restoreGState()
+    private nonisolated static func place(_ size: CGSize, _ rotation: Rotation) -> (Double, Double) -> CGPoint {
+        { x, y in
+            let d = NormPoint(x, y).toDisplay(rotation)
+            return CGPoint(x: d.x * size.width, y: d.y * size.height)
         }
     }
 
-    private nonisolated static func mid(_ a: CGPoint, _ b: CGPoint) -> CGPoint { CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2) }
+    /// Also draws the ink on the picture of a turning page.
+    nonisolated static func paint(_ lines: [Line], size: CGSize, rotation: Rotation, in context: CGContext) {
+        // Widths are fractions of the unrotated page width.
+        let across = rotation == .quarter || rotation == .threeQuarter ? size.height : size.width
+        InkPainter.paint(lines, across: across, in: context, place: place(size, rotation))
+    }
 }
 
 /// Follows one pencil or finger from the first contact, before scrolling or selecting can begin. A second finger ends it.
@@ -241,55 +481,5 @@ final class PenGesture: UIGestureRecognizer {
     override func reset() {
         touch = nil
         fresh = []
-    }
-}
-
-struct InkBar: View {
-    @Bindable var ink: InkBook
-
-    var body: some View {
-        HStack(spacing: 4) {
-            tool(.pen, "Pen", "pencil.tip")
-            tool(.marker, "Marker", "highlighter")
-            tool(.eraser, "Eraser", "eraser")
-            divider
-            if ink.tool != .eraser {
-                ForEach(InkBook.colors, id: \.hex) { c in
-                    Button { ink.color = c.hex } label: { Dot(color: Color(hex: UInt32(c.hex.dropFirst(), radix: 16)!), selected: ink.color == c.hex) }
-                        .buttonStyle(.plain).accessibilityLabel(c.name).accessibilityAddTraits(ink.color == c.hex ? .isSelected : [])
-                }
-                Menu {
-                    Picker("Line width", selection: $ink.width) {
-                        Text("Thin").tag(0.6)
-                        Text("Normal").tag(1.0)
-                        Text("Thick").tag(1.8)
-                    }
-                } label: { icon("lineweight") }
-                    .accessibilityLabel("Line width")
-                divider
-            }
-            Button { ink.undo() } label: { icon("arrow.uturn.backward") }.disabled(!ink.canUndo).accessibilityLabel("Undo").keyboardShortcut("z")
-            Button { ink.redo() } label: { icon("arrow.uturn.forward") }.disabled(!ink.canRedo).accessibilityLabel("Redo").keyboardShortcut("z", modifiers: [.command, .shift])
-            divider
-            Button { ink.tool = nil } label: { Text("Done").font(.folio(15, .semibold)).padding(.horizontal, 12).frame(minHeight: 44) }
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(Palette.ink)
-        .padding(.horizontal, 8)
-        .background(Palette.sheet, in: .rect(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.line))
-        .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("ink-bar")
-    }
-
-    private var divider: some View { Rectangle().fill(Palette.line).frame(width: 1, height: 26).padding(.horizontal, 4) }
-    private func icon(_ symbol: String) -> some View { Image(systemName: symbol).font(.system(size: 18)).frame(width: 44, height: 44).contentShape(.rect) }
-    private func tool(_ which: InkBook.Tool, _ label: LocalizedStringKey, _ symbol: String) -> some View {
-        Button { ink.tool = which } label: {
-            icon(symbol).foregroundStyle(ink.tool == which ? Palette.onButton : Palette.ink).background(ink.tool == which ? Palette.button : .clear, in: .rect(cornerRadius: 8))
-        }
-        .accessibilityLabel(label)
-        .accessibilityAddTraits(ink.tool == which ? .isSelected : [])
     }
 }

@@ -178,6 +178,10 @@ public actor Library {
         let strokes: [SheetStroke] = try decode(database.rows("SELECT json FROM sheetInk WHERE editionId = ?", [editionId]))
         return strokes.sorted { ($0.sheetId, $0.order) < ($1.sheetId, $1.order) }
     }
+    public func sheetInk(on sheetId: String) throws -> [SheetStroke] {
+        let strokes: [SheetStroke] = try decode(database.rows("SELECT json FROM sheetInk WHERE sheetId = ?", [sheetId]))
+        return strokes.sorted { $0.order < $1.order }
+    }
     /// Sheets with at least one stroke, so an empty one need not be listed.
     public func inkedSheets() throws -> Set<String> { Set(try database.rows("SELECT DISTINCT sheetId FROM sheetInk", []).map { $0[0] }) }
     public func save(_ sheet: MarginSheet) throws { try put("sheets", sheet.id, sheet.editionId, sheet) }

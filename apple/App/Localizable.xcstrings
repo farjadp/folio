@@ -3048,6 +3048,387 @@
           }
         }
       }
+    },
+    "Margin": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حاشیه"
+          }
+        }
+      }
+    },
+    "Margin notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "یادداشت‌های حاشیه"
+          }
+        }
+      }
+    },
+    "Inserted sheet": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برگهٔ اضافه"
+          }
+        }
+      }
+    },
+    "Pages %lld–%lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صفحه‌های %1$lld تا %2$lld"
+          }
+        }
+      }
+    },
+    "%lld of %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld از %2$lld"
+          }
+        }
+      }
+    },
+    "Sheet at page %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برگه در صفحهٔ %lld"
+          }
+        }
+      }
+    },
+    "Insert blank sheet": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برگهٔ سفید اضافه کن"
+          }
+        }
+      }
+    },
+    "Insert sheet": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برگهٔ تازه"
+          }
+        }
+      }
+    },
+    "Fold sheet": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تا کن"
+          }
+        }
+      }
+    },
+    "Remove this sheet?": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این برگه برداشته شود؟"
+          }
+        }
+      }
+    },
+    "Remove the sheet": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برگه را بردار"
+          }
+        }
+      }
+    },
+    "Everything written on it goes too. This cannot be undone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هر چه روی آن نوشته‌اید هم پاک می‌شود و برنمی‌گردد."
+          }
+        }
+      }
+    },
+    "Write a reflection with the Pencil, or tap to type…": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "با قلم بنویسید، یا بزنید و تایپ کنید…"
+          }
+        }
+      }
+    },
+    "Continue writing on this sheet…": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ادامهٔ نوشته روی این برگه…"
+          }
+        }
+      }
+    },
+    "Close the margin": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بستن حاشیه"
+          }
+        }
+      }
+    },
+    "Move to the left side": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ببر به سمت چپ"
+          }
+        }
+      }
+    },
+    "Move to the right side": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ببر به سمت راست"
+          }
+        }
+      }
+    },
+    "Width of the margin": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پهنای حاشیه"
+          }
+        }
+      }
+    },
+    "Previous sheet": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برگهٔ قبل"
+          }
+        }
+      }
+    },
+    "Next sheet": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برگهٔ بعد"
+          }
+        }
+      }
+    },
+    "Paper of the sheet": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کاغذ برگه"
+          }
+        }
+      }
+    },
+    "Ruled": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خط‌دار"
+          }
+        }
+      }
+    },
+    "Dotted": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نقطه‌ای"
+          }
+        }
+      }
+    },
+    "Blank": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ساده"
+          }
+        }
+      }
+    },
+    "Typed text": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متن تایپ‌شده"
+          }
+        }
+      }
+    },
+    "Select strokes": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتخاب خط‌ها"
+          }
+        }
+      }
+    },
+    "Opacity": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پررنگی"
+          }
+        }
+      }
+    },
+    "%@ mm": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ میلی‌متر"
+          }
+        }
+      }
+    },
+    "Draw a loop around strokes to select them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دور خط‌ها حلقه بکشید تا انتخاب شوند."
+          }
+        }
+      }
+    },
+    "Drag the selection to move it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برای جابه‌جایی، انتخاب را بکشید."
+          }
+        }
+      }
+    },
+    "Delete strokes": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پاک کردن خط‌ها"
+          }
+        }
+      }
+    },
+    "Nothing is written on it yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هنوز چیزی روی آن نوشته نشده است."
+          }
+        }
+      }
+    },
+    "Handwriting: %lld strokes": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دست‌خط: %lld خط"
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Handwriting: %lld stroke"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Handwriting: %lld strokes"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version": "1.0"

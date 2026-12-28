@@ -104,11 +104,11 @@ public enum Margin {
 public enum MarginLayout {
     /// The design: 6% navigation, 62% book, 32% margin. Here as a part of what is left beside the navigation.
     public static let share = 0.34
-    static let least = 260.0, book = 400.0
+    static let least = 260.0, book = 600.0
 
     /// Width of a margin beside the book, or nil when the book would become too small and the margin needs a view of its own.
     public static func width(room: Double, height: Double, share: Double) -> Double? {
-        guard room > height, room >= least + book + 60 else { return nil }
+        guard room > height, room >= least + book else { return nil }
         return min(max(room * share, least), min(room * 0.6, room - book)).rounded()
     }
 

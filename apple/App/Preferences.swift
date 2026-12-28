@@ -101,6 +101,12 @@ final class Preferences {
     var sort: Sort { didSet { store.set(sort.rawValue, forKey: "sort") } }
     var markColor: AnnotationColor { didSet { store.set(markColor.rawValue, forKey: "markColor") } }
     var fingerDraws: Bool { didSet { store.set(fingerDraws, forKey: "fingerDraws") } }
+    /// The margin beside the book: open, its part of the room, and whether it lies on the other side than usual.
+    var marginOpen: Bool { didSet { store.set(marginOpen, forKey: "marginOpen") } }
+    var marginShare: Double { didSet { store.set(marginShare, forKey: "marginShare") } }
+    var marginFlipped: Bool { didSet { store.set(marginFlipped, forKey: "marginFlipped") } }
+    /// For the next inserted sheet.
+    var paperStyle: PaperStyle { didSet { store.set(paperStyle.rawValue, forKey: "paperStyle") } }
     var staysAwake: Bool { didSet { store.set(staysAwake, forKey: "staysAwake") } }
     var turnStyle: TurnStyle { didSet { store.set(turnStyle.rawValue, forKey: "turnStyle") } }
     var pageSound: Bool { didSet { store.set(pageSound, forKey: "pageSound") } }
@@ -123,6 +129,15 @@ final class Preferences {
         sort = choice("sort", .recent)
         markColor = choice("markColor", .sun)
         fingerDraws = flag("fingerDraws", !UIPencilInteraction.prefersPencilOnlyDrawing)
+        var opensMargin = true
+        #if DEBUG
+        // Older tests touch the book at places that a margin would move.
+        opensMargin = ProcessInfo.processInfo.environment["FOLIO_TEST_NO_MARGIN"] == nil
+        #endif
+        marginOpen = flag("marginOpen", opensMargin)
+        marginShare = store.object(forKey: "marginShare") as? Double ?? MarginLayout.share
+        marginFlipped = flag("marginFlipped", false)
+        paperStyle = choice("paperStyle", .ruled)
         staysAwake = flag("staysAwake", false)
         turnStyle = choice("turnStyle", .curl)
         // Obeys the silent switch, see Sound.
