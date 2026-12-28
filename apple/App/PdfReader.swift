@@ -43,6 +43,7 @@ final class PdfReader {
     /// Any sign that someone is reading.
     @ObservationIgnored var onSign: () -> Void = {}
     @ObservationIgnored weak var view: PDFView?
+    @ObservationIgnored weak var turner: PagesView?
     @ObservationIgnored private var marks: [PDFAnnotation] = []
     /// The document holds its delegate weakly.
     private let pageClass = PageClass()
@@ -64,16 +65,34 @@ final class PdfReader {
         forward ? Spread.next(after: page, count: count, twoUp: twoUp) : Spread.previous(before: page, twoUp: twoUp)
     }
     func canTurn(forward: Bool) -> Bool { target(forward: forward) != nil }
+    /// Turns by itself, for buttons and keys. A finger moves the paper through `turner`.
     func turn(forward: Bool) {
-        guard let to = target(forward: forward) else { return }
-        onTurn(open.count)
-        go(to: to)
-        Sound.shared.turnPage()
+        guard canTurn(forward: forward) else { return }
+        if let turner { turner.turn(forward: forward) } else { commit(forward: forward, seconds: 0.3) }
     }
 
-    func go(to wanted: Int) {
+    /// The one place where a turn becomes real: place, statistics and sound, once each. `show` decides when the pages below change.
+    func commit(forward: Bool, seconds: Double, show: ((@escaping () -> Void) -> Void)? = nil) {
+        guard let to = target(forward: forward) else { return }
+        onTurn(open.count)
+        go(to: to, show: show)
+        Sound.shared.turnPage(seconds: seconds, leftward: forward != isRTL)
+    }
+
+    /// What turning in one direction would show.
+    func opening(forward: Bool) -> Opening? { target(forward: forward).map { Opening(at: $0, count: count, twoUp: twoUp) } }
+    var opening: Opening { Opening(at: page, count: count, twoUp: twoUp) }
+
+    func go(to wanted: Int, show: ((@escaping () -> Void) -> Void)? = nil) {
         let to = Spread.start(of: min(max(wanted, 0), count - 1), twoUp: twoUp)
-        if let sheet = document.page(at: to) { view?.go(to: sheet) }
+        if show == nil { turner?.stop() }
+        if let sheet = document.page(at: to) {
+            let work = { [weak self] in
+                self?.view?.go(to: sheet)
+                self?.turner?.settled()
+            }
+            if let show { show(work) } else { work() }
+        }
         guard to != page else { return }
         page = to
         view?.clearSelection()
@@ -151,6 +170,7 @@ final class PdfReader {
             return mark
         }
         for page in pages { view?.annotationsChanged(on: page) }
+        turner?.pagesChanged()
     }
 
     func note(at point: CGPoint, on page: PDFPage) -> String? {
@@ -301,6 +321,11 @@ final class PagesView: UIView, PDFViewDelegate, UIGestureRecognizerDelegate, PDF
     private let pen = PenGesture()
     private var drawingOn: InkSheet?
     private var fingerDraws = false
+    private let edges = BookEdges()
+    private let sheet = PageTurnView()
+    private var pictures: PagePictures?
+    private let pan = UIPanGestureRecognizer()
+    private var drag: Drag?
 
     init(reader: PdfReader, singlePage: Bool) {
         self.reader = reader
@@ -314,7 +339,20 @@ final class PagesView: UIView, PDFViewDelegate, UIGestureRecognizerDelegate, PDF
         pdf.pageOverlayViewProvider = self
         pdf.document = reader.document
         reader.view = pdf
+        reader.turner = self
         addSubview(pdf)
+        edges.isRTL = reader.isRTL
+        addSubview(edges)
+        if let sheet, let device = sheet.device {
+            sheet.isRTL = reader.isRTL
+            pictures = PagePictures(device: device, document: reader.document, ink: reader.ink)
+            addSubview(sheet)
+        }
+        reader.ink.onDrawn = { [weak self] in self?.pagesChanged() }
+        pan.addTarget(self, action: #selector(dragged))
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = self
+        pdf.addGestureRecognizer(pan)
         for direction in [UISwipeGestureRecognizer.Direction.left, .right] {
             let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swiped))
             swipe.direction = direction
@@ -337,12 +375,21 @@ final class PagesView: UIView, PDFViewDelegate, UIGestureRecognizerDelegate, PDF
 
     func apply(tint: Theme?, desk: UIColor, singlePage: Bool, tool: InkBook.Tool?, fingerDraws: Bool) {
         pdf.backgroundColor = desk
+        let paper: UIColor = switch tint {
+        case .dark: UIColor(Color(hex: 0x0D2438))
+        case .sepia: UIColor(Color(hex: 0xF5EBD8))
+        default: UIColor(Color(hex: 0xFEFCF8))
+        }
+        sheet?.desk = desk
+        sheet?.paper = paper
+        edges.paper = paper
         if PageTint.shared.theme != tint {
             PageTint.shared.theme = tint
             // PDFKit keeps drawn pages. Giving it the document again is the only way to have them drawn in the new color.
             pdf.document = nil
             pdf.document = reader.document
             laidOut = .zero
+            pictures?.forget()
             setNeedsLayout()
         }
         if self.singlePage != singlePage {
@@ -359,21 +406,29 @@ final class PagesView: UIView, PDFViewDelegate, UIGestureRecognizerDelegate, PDF
     override func layoutSubviews() {
         super.layoutSubviews()
         pdf.frame = bounds
+        edges.frame = bounds
+        sheet?.frame = bounds
         guard bounds.size != laidOut, bounds.width > 0, bounds.height > 0 else { return }
         laidOut = bounds.size
+        sheet?.finish(fade: false)
+        pictures?.forget()
         let two = !singlePage && bounds.width > bounds.height * 1.1 && reader.count > 1
         pdf.displayMode = two ? .twoUp : .singlePage
         pdf.autoScales = true
         if let page = reader.document.page(at: Spread.start(of: reader.page, twoUp: two)) { pdf.go(to: page) }
         // SwiftUI may be in the middle of an update here.
-        Task { reader.layout(twoUp: two) }
+        Task {
+            reader.layout(twoUp: two)
+            settled()
+        }
     }
 
     private var isZoomedIn: Bool { pdf.scaleFactor > pdf.scaleFactorForSizeToFit * 1.05 }
 
     @objc private func swiped(_ swipe: UISwipeGestureRecognizer) {
         // When zoomed in, a finger moves the page instead of turning it. With a tool in hand it draws.
-        guard !isZoomedIn, !(pen.isEnabled && fingerDraws) else { return }
+        // Paper follows the finger instead, see `dragged`.
+        guard style != .curl, !isZoomedIn, !(pen.isEnabled && fingerDraws) else { return }
         reader.turn(forward: (swipe.direction == .left) != reader.isRTL)
     }
 
@@ -394,7 +449,192 @@ final class PagesView: UIView, PDFViewDelegate, UIGestureRecognizerDelegate, PDF
         reader.viewMoved(to: reader.document.index(for: page))
     }
 
-    @objc private func zoomed() { for sheet in reader.ink.sheets.allObjects { sheet.sharpen(zoom: pdf.scaleFactor) } }
+    @objc private func zoomed() {
+        restEdges()
+        for sheet in reader.ink.sheets.allObjects { sheet.sharpen(zoom: pdf.scaleFactor) }
+    }
+
+    // MARK: Turning
+
+    /// A finger that holds a page.
+    private struct Drag {
+        var forward: Bool
+        var start: Double
+        /// How far the edge goes for each point of the finger, so any starting place can finish the turn.
+        var gain: Double
+        var lean: Double
+        /// When the finger last moved.
+        var moved: Double
+    }
+
+    private var style: TurnStyle {
+        let wanted = Preferences.shared.turnStyle
+        #if DEBUG
+        if wanted == .curl, ProcessInfo.processInfo.environment["FOLIO_TEST_REDUCE_MOTION"] != nil { return .fade }
+        #endif
+        if wanted == .curl { return UIAccessibility.isReduceMotionEnabled || sheet?.isReady != true ? .fade : .curl }
+        return wanted
+    }
+
+    /// Where PDFKit puts these pages when it shows them whole.
+    private func frame(of opening: Opening, scale: CGFloat) -> BookFrame {
+        func size(_ index: Int?) -> CGSize {
+            guard let index, let page = reader.document.page(at: index) else { return .zero }
+            return CGSize(width: page.shownSize.width * scale, height: page.shownSize.height * scale)
+        }
+        var out = BookFrame()
+        out.behind = size(opening.behind)
+        out.ahead = size(opening.ahead)
+        let left = (bounds.width - out.behind.width - out.ahead.width) / 2
+        out.hinge = left + (reader.isRTL ? out.ahead.width : out.behind.width)
+        out.middle = bounds.height / 2
+        if reader.twoUp {
+            // About a twentieth of a millimetre for a leaf, but never so thick that it becomes decoration.
+            let depth = min(3 + CGFloat(reader.count) * 0.03, 12), done = CGFloat(opening.pages.first ?? 0) / CGFloat(max(reader.count - 1, 1))
+            out.read = opening.behind == nil ? 0 : (depth * done).rounded()
+            out.left = opening.ahead == nil ? 0 : (depth * (1 - done)).rounded()
+        }
+        return out
+    }
+
+    private func fit(_ opening: Opening) -> CGFloat {
+        let sizes = opening.pages.compactMap { reader.document.page(at: $0)?.shownSize }
+        guard let height = sizes.map(\.height).max(), height > 0, bounds.height > 24 else { return 1 }
+        return min((bounds.height - 24) / height, bounds.width / max(sizes.map(\.width).reduce(0, +), 1))
+    }
+
+    /// The real place of the open pages, and the expected place of others on the same terms.
+    private func frames(_ from: Opening, _ to: Opening) -> (BookFrame, BookFrame) {
+        let ratio = pdf.scaleFactor / max(fit(reader.opening), 0.0001)
+        return (frame(of: from, scale: fit(from) * ratio), frame(of: to, scale: fit(to) * ratio))
+    }
+
+    private func restEdges() {
+        guard bounds.width > 0 else { return }
+        edges.twoUp = reader.twoUp
+        let book = isZoomedIn ? nil : frame(of: reader.opening, scale: pdf.scaleFactor)
+        edges.book = book
+        UIView.animate(withDuration: 0.15) { self.edges.alpha = book == nil ? 0 : 1 }
+    }
+
+    /// The pages lie still. Draws the neighbours, so the next turn starts without waiting.
+    func settled() {
+        restEdges()
+        guard style == .curl, let pictures, laidOut != .zero else { return }
+        let near = [reader.opening] + [reader.opening(forward: true), reader.opening(forward: false)].compactMap { $0 }
+        pictures.keep(only: Set(near.flatMap(\.pages)))
+        for opening in near {
+            let book = frames(opening, opening).0
+            if let i = opening.behind { pictures.prepare(i, size: book.behind, scale: traitCollection.displayScale) }
+            if let i = opening.ahead { pictures.prepare(i, size: book.ahead, scale: traitCollection.displayScale) }
+        }
+    }
+
+    /// Ink, notes or colors changed.
+    func pagesChanged() {
+        pictures?.forget()
+        settled()
+    }
+
+    /// A jump replaces a turn that is still under way.
+    func stop() { sheet?.finish(fade: false) }
+
+    private func scene(forward: Bool) -> PageTurnView.Scene? {
+        guard let other = reader.opening(forward: forward), let pictures else { return nil }
+        let from = forward ? reader.opening : other, to = forward ? other : reader.opening
+        let (a, b) = frames(from, to)
+        guard let front = from.ahead else { return nil }
+        let scale = traitCollection.displayScale
+        return PageTurnView.Scene(
+            from: from, to: to, fromFrame: a, toFrame: b, twoUp: reader.twoUp, sheet: a.ahead,
+            front: pictures.picture(front, size: a.ahead, scale: scale),
+            back: to.behind.flatMap { pictures.picture($0, size: b.behind, scale: scale) },
+            behind: from.behind.flatMap { pictures.picture($0, size: a.behind, scale: scale) },
+            ahead: to.ahead.flatMap { pictures.picture($0, size: b.ahead, scale: scale) }
+        )
+    }
+
+    /// A whole turn without a finger.
+    func turn(forward: Bool) {
+        // Pressing again before the paper lands: that page is down, the next one lifts.
+        drag = nil
+        sheet?.finish(fade: false, keep: style == .curl && !isZoomedIn)
+        switch style {
+        case .none: reader.commit(forward: forward, seconds: 0.3)
+        case .fade:
+            let old = isZoomedIn ? nil : pdf.snapshotView(afterScreenUpdates: false)
+            if let old {
+                old.frame = pdf.frame
+                insertSubview(old, aboveSubview: edges)
+            }
+            reader.commit(forward: forward, seconds: 0.3)
+            UIView.animate(withDuration: 0.25, delay: 0.04) { old?.alpha = 0 } completion: { _ in old?.removeFromSuperview() }
+        case .curl:
+            guard !isZoomedIn, let sheet, let scene = scene(forward: forward) else {
+                sheet?.finish(fade: false)
+                return reader.commit(forward: forward, seconds: 0.3)
+            }
+            let width = Double(scene.sheet.width), seconds = 0.72
+            sheet.begin(scene, edge: forward ? width : -width, grab: Double(scene.sheet.height) * 0.85, slant: 0.32)
+            sheet.glide(to: forward ? -width : width, speed: 0, seconds: seconds, landing: 0.7) {}
+            reader.commit(forward: forward, seconds: seconds) { sheet.covered($0) }
+        }
+    }
+
+    @objc private func dragged(_ pan: UIPanGestureRecognizer) {
+        guard let sheet else { return }
+        // Along the way of reading: positive opens the book further back.
+        let way = reader.isRTL ? -1.0 : 1.0
+        let moved = pan.translation(in: self), speed = Double(pan.velocity(in: self).x) * way
+        switch pan.state {
+        case .began:
+            sheet.finish(fade: false, keep: true)
+            pdf.clearSelection()
+            let forward = speed == 0 ? Double(moved.x) * way < 0 : speed < 0
+            guard reader.canTurn(forward: forward), let scene = scene(forward: forward) else { return sheet.finish(fade: false) }
+            let width = Double(scene.sheet.width), at = pan.location(in: self)
+            let finger = (Double(at.x) - Double(scene.fromFrame.hinge)) * way
+            let room = forward ? finger + width : width - finger
+            let grab = min(max(Double(at.y) - Double(scene.fromFrame.middle) + Double(scene.sheet.height) / 2, 0), Double(scene.sheet.height))
+            drag = Drag(forward: forward, start: forward ? width : -width, gain: min(max(2 * width / max(room, 1), 1), 1.7), lean: (grab / Double(scene.sheet.height) * 2 - 1) * 0.3, moved: CACurrentMediaTime())
+            sheet.begin(scene, edge: drag!.start, grab: grab, slant: drag!.lean)
+            reader.onSign()
+        case .changed:
+            guard let drag, let scene = sheet.scene else { return }
+            let width = Double(scene.sheet.width)
+            self.drag?.moved = CACurrentMediaTime()
+            let edge = min(max(drag.start + Double(moved.x) * way * drag.gain, -width), width)
+            sheet.move(edge: edge, slant: drag.lean - Double(moved.y) / max(width - edge, 0.25 * width) * 0.6)
+        case .ended, .cancelled, .failed:
+            guard let drag, let scene = sheet.scene else { return }
+            self.drag = nil
+            let width = Double(scene.sheet.width), edge = sheet.edgeNow
+            // UIKit reports the last speed even after the finger has rested.
+            let fast = CACurrentMediaTime() - drag.moved > 0.1 ? 0 : speed * drag.gain
+            let onward = drag.forward ? -fast : fast, done = abs(edge - drag.start) / (2 * width)
+            let turned = onward > 350 || (done > 0.35 && onward > -350)
+            let commits = pan.state == .ended && turned
+            let end = commits == drag.forward ? -width : width
+            // As fast as the finger, within what paper can do.
+            let seconds = min(max(abs(end - edge) / max(abs(fast), 2 * width / 0.7) * 1.25, 0.2), 0.7)
+            sheet.glide(to: end, speed: fast, seconds: seconds, landing: commits ? 0.7 : 0.2) {}
+            if commits { reader.commit(forward: drag.forward, seconds: seconds) { sheet.covered($0) } }
+        default: break
+        }
+    }
+
+    override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+        guard gesture === pan else { return super.gestureRecognizerShouldBegin(gesture) }
+        guard style == .curl, !isZoomedIn, !(pen.isEnabled && fingerDraws) else { return false }
+        let speed = pan.velocity(in: self)
+        guard abs(speed.x) > abs(speed.y) * 1.2 else { return false }
+        // The handles of a selection are dragged too.
+        if let selection = pdf.currentSelection {
+            let at = pan.location(in: pdf)
+            if selection.pages.contains(where: { pdf.convert(selection.bounds(for: $0), from: $0).insetBy(dx: -70, dy: -70).contains(at) }) { return false }
+        }
+        return reader.canTurn(forward: (speed.x < 0) != reader.isRTL)
+    }
 
     // MARK: Ink
 

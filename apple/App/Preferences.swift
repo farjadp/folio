@@ -64,6 +64,19 @@ enum Ambience: String, CaseIterable, Identifiable {
     }
 }
 
+/// How a page goes over.
+enum TurnStyle: String, CaseIterable, Identifiable {
+    case curl, fade, none
+    var id: String { rawValue }
+    var name: LocalizedStringKey {
+        switch self {
+        case .curl: "Like paper"
+        case .fade: "Fade"
+        case .none: "At once"
+        }
+    }
+}
+
 /// How Folio looks and behaves on this iPad. Never leaves it, and holds no book text and no keys.
 @MainActor @Observable
 final class Preferences {
@@ -89,6 +102,7 @@ final class Preferences {
     var markColor: AnnotationColor { didSet { store.set(markColor.rawValue, forKey: "markColor") } }
     var fingerDraws: Bool { didSet { store.set(fingerDraws, forKey: "fingerDraws") } }
     var staysAwake: Bool { didSet { store.set(staysAwake, forKey: "staysAwake") } }
+    var turnStyle: TurnStyle { didSet { store.set(turnStyle.rawValue, forKey: "turnStyle") } }
     var pageSound: Bool { didSet { store.set(pageSound, forKey: "pageSound") } }
     var ambience: Ambience { didSet { store.set(ambience.rawValue, forKey: "ambience") } }
     var volume: Double { didSet { store.set(volume, forKey: "volume") } }
@@ -110,7 +124,9 @@ final class Preferences {
         markColor = choice("markColor", .sun)
         fingerDraws = flag("fingerDraws", !UIPencilInteraction.prefersPencilOnlyDrawing)
         staysAwake = flag("staysAwake", false)
-        pageSound = flag("pageSound", false)
+        turnStyle = choice("turnStyle", .curl)
+        // Obeys the silent switch, see Sound.
+        pageSound = flag("pageSound", true)
         ambience = choice("ambience", .off)
         volume = store.object(forKey: "volume") as? Double ?? 0.4
         keepsStatistics = flag("keepsStatistics", true)

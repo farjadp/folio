@@ -28,6 +28,9 @@ final class InkBook {
     @ObservationIgnored var editionId = ""
     @ObservationIgnored var onChange: ([InkStroke], [String]) -> Void = { _, _ in }
 
+    /// The strokes changed, so older pictures of the pages are wrong.
+    @ObservationIgnored var onDrawn: () -> Void = {}
+
     var canUndo: Bool { !done.isEmpty }
     var canRedo: Bool { !undone.isEmpty }
 
@@ -36,6 +39,7 @@ final class InkBook {
         self.editionId = editionId
         isLoaded = true
         redraw()
+        onDrawn()
     }
 
     func begin(page: Int, points: [[Double]]) {
@@ -95,13 +99,19 @@ final class InkBook {
     private func commit(_ change: Change, alreadyShown: Bool = false) {
         done.append(change)
         undone = []
-        if !alreadyShown { apply(change) } else { onChange(change.added, change.removed.map(\.id)) }
+        if alreadyShown {
+            onChange(change.added, change.removed.map(\.id))
+            onDrawn()
+        } else {
+            apply(change)
+        }
     }
     private func apply(_ change: Change) {
         let gone = Set(change.removed.map(\.id))
         strokes = strokes.filter { !gone.contains($0.id) } + change.added
         onChange(change.added, change.removed.map(\.id))
         redraw()
+        onDrawn()
     }
     func undo() {
         guard let last = done.popLast() else { return }
@@ -147,14 +157,19 @@ final class InkSheet: UIView {
 
     override func draw(_: CGRect) {
         guard let context = UIGraphicsGetCurrentContext() else { return }
-        // Widths are fractions of the unrotated page width.
-        let across = rotation == .quarter || rotation == .threeQuarter ? bounds.height : bounds.width
-        var mine = book.strokes.filter { $0.pageIndex == page }.sorted { $0.order < $1.order }
+        var mine = book.strokes.filter { $0.pageIndex == page }
         if let live = book.live, live.pageIndex == page, !live.points.isEmpty { mine.append(live) }
-        for stroke in mine {
+        Self.paint(mine, size: bounds.size, rotation: rotation, in: context)
+    }
+
+    /// Also draws the ink on the picture of a turning page.
+    nonisolated static func paint(_ strokes: [InkStroke], size: CGSize, rotation: Rotation, in context: CGContext) {
+        // Widths are fractions of the unrotated page width.
+        let across = rotation == .quarter || rotation == .threeQuarter ? size.height : size.width
+        for stroke in strokes.sorted(by: { $0.order < $1.order }) {
             let points = stroke.points.filter { $0.count >= 2 }.map { p in
                 let d = NormPoint(p[0], p[1]).toDisplay(rotation)
-                return CGPoint(x: d.x * bounds.width, y: d.y * bounds.height)
+                return CGPoint(x: d.x * size.width, y: d.y * size.height)
             }
             guard let first = points.first else { continue }
             let color = UIColor(Color(hex: UInt32(stroke.color.dropFirst(), radix: 16) ?? 0x192D42))
@@ -187,7 +202,7 @@ final class InkSheet: UIView {
         }
     }
 
-    private func mid(_ a: CGPoint, _ b: CGPoint) -> CGPoint { CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2) }
+    private nonisolated static func mid(_ a: CGPoint, _ b: CGPoint) -> CGPoint { CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2) }
 }
 
 /// Follows one pencil or finger from the first contact, before scrolling or selecting can begin. A second finger ends it.

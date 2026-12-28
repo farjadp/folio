@@ -40,11 +40,12 @@ struct SettingsView: View {
                     } header: { head("Font") } footer: { foot("These change menus, notes and answers. The letters inside a PDF are fixed by its publisher; zoom with two fingers to enlarge them.") }
 
                     Section {
+                        Picker("Page turning", selection: $prefs.turnStyle) { ForEach(TurnStyle.allCases) { Text($0.name).tag($0) } }
                         Toggle("One page at a time", isOn: $prefs.singlePage)
                         Toggle("Keep the screen on while reading", isOn: $prefs.staysAwake)
                         Toggle("Draw with a finger", isOn: $prefs.fingerDraws)
                         Button("App language") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
-                    } header: { head("While you read") } footer: { foot("When finger drawing is off, only Apple Pencil draws and a finger still turns the page. The language of Folio is chosen in the iPad's own settings.") }
+                    } header: { head("While you read") } footer: { foot("Paper follows your finger; let go early and it falls back. When Reduce Motion is on in the iPad's settings, pages fade instead. When finger drawing is off, only Apple Pencil draws and a finger still turns the page. The language of Folio is chosen in the iPad's own settings.") }
 
                     Section {
                         Toggle("Sound of turning pages", isOn: $prefs.pageSound)
@@ -52,7 +53,7 @@ struct SettingsView: View {
                         if prefs.pageSound || prefs.ambience != .off {
                             Slider(value: $prefs.volume, in: 0.05 ... 1) { Text("Volume") } minimumValueLabel: { Image(systemName: "speaker.fill") } maximumValueLabel: { Image(systemName: "speaker.wave.3.fill") }
                         }
-                    } header: { head("Sound") } footer: { foot("The background plays only while a book is open.") }
+                    } header: { head("Sound") } footer: { foot("The page sounds once, when it really turns. The silent switch of the iPad mutes everything. The background plays only while a book is open.") }
 
                     AssistantSection()
 

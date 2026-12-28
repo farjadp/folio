@@ -8,12 +8,12 @@ class FolioTestCase: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
     }
 
-    func launch(language: String, adding names: [String] = []) throws -> XCUIApplication {
+    func launch(language: String, adding names: [String] = [], extra: [String: String] = [:]) throws -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", language == "fa" ? "fa_IR" : "en_CA"]
         let bundle = Bundle(for: Self.self)
         let paths = try names.map { try XCTUnwrap(bundle.path(forResource: $0, ofType: "pdf")) }
-        app.launchEnvironment = ["FOLIO_TEST_LIBRARY": library, "FOLIO_TEST_IMPORT": paths.joined(separator: "|"), "FOLIO_TEST_AI": "1"]
+        app.launchEnvironment = ["FOLIO_TEST_LIBRARY": library, "FOLIO_TEST_IMPORT": paths.joined(separator: "|"), "FOLIO_TEST_AI": "1"].merging(extra) { $1 }
         app.launch()
         return app
     }
@@ -30,8 +30,8 @@ class FolioTestCase: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [match], timeout: 8), .completed, "expected \(label), saw \(element.label)", line: line)
     }
 
-    func openEnglish() throws -> XCUIApplication {
-        let app = try launch(language: "en", adding: ["english"])
+    func openEnglish(extra: [String: String] = [:]) throws -> XCUIApplication {
+        let app = try launch(language: "en", adding: ["english"], extra: extra)
         let book = app.buttons["book"].firstMatch
         XCTAssertTrue(book.waitForExistence(timeout: 20))
         book.tap()

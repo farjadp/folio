@@ -2307,17 +2307,6 @@
         }
       }
     },
-    "The background plays only while a book is open.": {
-      "extractionState": "manual",
-      "localizations": {
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "صدای زمینه فقط وقتی کتابی باز است پخش می‌شود."
-          }
-        }
-      }
-    },
     "The backup is damaged. Your library was not changed.": {
       "extractionState": "manual",
       "localizations": {
@@ -2802,17 +2791,6 @@
         }
       }
     },
-    "When finger drawing is off, only Apple Pencil draws and a finger still turns the page. The language of Folio is chosen in the iPad's own settings.": {
-      "extractionState": "manual",
-      "localizations": {
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "وقتی نوشتن با انگشت خاموش است، فقط Apple Pencil می‌نویسد و انگشت همچنان ورق می‌زند. زبان فولیو در تنظیمات خود آیپد انتخاب می‌شود."
-          }
-        }
-      }
-    },
     "While reading, hold a word and drag to select a sentence. Then highlight it or write beside it. Everything gathers here.": {
       "extractionState": "manual",
       "localizations": {
@@ -3001,6 +2979,72 @@
           "stringUnit": {
             "state": "translated",
             "value": "هنگام خواندن"
+          }
+        }
+      }
+    },
+    "Paper follows your finger; let go early and it falls back. When Reduce Motion is on in the iPad's settings, pages fade instead. When finger drawing is off, only Apple Pencil draws and a finger still turns the page. The language of Folio is chosen in the iPad's own settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ورق همراه انگشتت می‌آید؛ اگر زود رهایش کنی، سر جایش برمی‌گردد. وقتی «کاهش حرکت» در تنظیمات آیپد روشن باشد، صفحه‌ها آرام محو می‌شوند. وقتی نوشتن با انگشت خاموش است، فقط Apple Pencil می‌نویسد و انگشت همچنان ورق می‌زند. زبان فولیو در تنظیمات خود آیپد انتخاب می‌شود."
+          }
+        }
+      }
+    },
+    "The page sounds once, when it really turns. The silent switch of the iPad mutes everything. The background plays only while a book is open.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صدای ورق فقط یک بار و وقتی صفحه واقعاً برمی‌گردد پخش می‌شود. حالت بی‌صدای آیپد همه را قطع می‌کند. صدای زمینه فقط وقتی کتابی باز است پخش می‌شود."
+          }
+        }
+      }
+    },
+    "Page turning": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ورق زدن"
+          }
+        }
+      }
+    },
+    "Like paper": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مثل کاغذ"
+          }
+        }
+      }
+    },
+    "Fade": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "محو شدن"
+          }
+        }
+      }
+    },
+    "At once": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فوری"
           }
         }
       }

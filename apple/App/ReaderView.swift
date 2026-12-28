@@ -112,6 +112,9 @@ struct ReaderView: View {
             Spacer()
             Text(reader.pageLabel).font(.folio(14)).foregroundStyle(Palette.muted).monospacedDigit().lineLimit(1).fixedSize()
                 .accessibilityIdentifier("page").padding(.trailing, 8)
+                #if DEBUG
+                .accessibilityValue("\(TurnProbe.shared.sounds) | \(TurnProbe.shared.frames)")
+                #endif
             let marked = app.bookmarks(of: book).contains { $0.locator.pageIndex.map(reader.open.contains) ?? false }
             icon(marked ? "Remove bookmark" : "Bookmark this page", marked ? "bookmark.fill" : "bookmark", on: false) {
                 let page = app.bookmarks(of: book).compactMap(\.locator.pageIndex).first(where: reader.open.contains) ?? reader.page

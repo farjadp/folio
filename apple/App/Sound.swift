@@ -1,4 +1,5 @@
 import AVFoundation
+import FolioCore
 
 /// The turn of a page and a quiet background. Both are made by calculation here, so there is no recording to license.
 @MainActor
@@ -10,11 +11,7 @@ final class Sound {
         var level: Float = 0
         var target: Float = 0
         var kind = Ambience.off
-        /// Samples since the page began to turn.
-        var turn = Int.max
-        var turnLevel: Float = 0
         var brown: Float = 0
-        var smooth: Float = 0
         var seed: UInt32 = 0x9E37_79B9
         func noise() -> Float {
             seed ^= seed << 13
@@ -28,11 +25,36 @@ final class Sound {
     private let state = State()
     private var isBuilt = false
     private var reading = false
+    /// Two, so the end of one page is not cut off by the next.
+    private let pages = [AVAudioPlayerNode(), AVAudioPlayerNode()]
+    private var stereo: AVAudioFormat?
+    private var turns: UInt64 = .random(in: 1 ... 1_000_000)
 
-    func turnPage() {
-        guard Preferences.shared.pageSound, start() else { return }
-        state.turnLevel = Float(Preferences.shared.volume)
-        state.turn = 0
+    /// Call once for a page that really turns. It lands after `seconds`.
+    func turnPage(seconds: Double = 0.4, leftward: Bool = true) {
+        guard Preferences.shared.pageSound else { return }
+        #if DEBUG
+        TurnProbe.shared.sounds += 1
+        #endif
+        guard start(), let stereo else { return }
+        turns += 1
+        let seed = turns, player = pages[Int(turns % 2)], level = Float(Preferences.shared.volume), rate = stereo.sampleRate
+        Task.detached(priority: .userInitiated) {
+            let sound = PaperSound.turn(seconds: seconds, rate: rate, seed: seed, leftward: leftward)
+            await Self.shared.play(sound, on: player, level: level, format: stereo)
+        }
+    }
+
+    private func play(_ sound: (left: [Float], right: [Float]), on player: AVAudioPlayerNode, level: Float, format: AVAudioFormat) {
+        guard engine.isRunning, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(sound.left.count)), let out = buffer.floatChannelData else { return }
+        buffer.frameLength = buffer.frameCapacity
+        for i in sound.left.indices {
+            out[0][i] = sound.left[i]
+            out[1][i] = sound.right[i]
+        }
+        player.volume = level
+        player.scheduleBuffer(buffer, at: nil, options: .interrupts)
+        player.play()
     }
 
     /// The background plays only while a book is open.
@@ -71,6 +93,11 @@ final class Sound {
         let source = Self.source(state, format: format, rate: Float(rate))
         engine.attach(source)
         engine.connect(source, to: engine.mainMixerNode, format: format)
+        stereo = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2)
+        for player in pages {
+            engine.attach(player)
+            engine.connect(player, to: engine.mainMixerNode, format: stereo)
+        }
     }
 
     private nonisolated static func source(_ s: State, format: AVAudioFormat, rate: Float) -> AVAudioSourceNode {
@@ -84,12 +111,6 @@ final class Sound {
                 var sample = s.kind == .brown ? s.brown * 3.5 : s.brown * 1.2 + white * 0.07
                 if s.kind == .rain, abs(white) > 0.9997 { sample += white * 0.25 }
                 sample *= s.level
-                if s.turn < Int(rate * 0.32) {
-                    let t = Float(s.turn) / (rate * 0.32)
-                    s.smooth += (white - s.smooth) * (0.15 + 0.35 * t)
-                    sample += s.smooth * sin(.pi * t) * sin(.pi * t) * 0.5 * s.turnLevel
-                    s.turn += 1
-                }
                 out[i] = max(-1, min(1, sample))
             }
             return noErr
