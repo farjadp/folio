@@ -88,7 +88,6 @@ struct SettingsView: View {
                 .listRowSeparatorTint(Palette.line)
             }
             .font(.folio(16))
-            .foregroundStyle(Palette.text)
             .scrollContentBackground(.hidden)
             .background(Palette.ivory)
             .safeAreaInset(edge: .top, spacing: 0) {
@@ -222,15 +221,17 @@ private struct KeyView: View {
                     Picker("Model", selection: Binding { assistant.model(of: provider) } set: { assistant.setModel($0, of: provider) }) {
                         ForEach(provider.models, id: \.self) { Text(verbatim: $0).tag($0) }
                     }
-                    Link("Make a key on the provider's site", destination: provider.keyPage)
+                    Link(destination: provider.keyPage) { Label("Make a key on the provider's site", systemImage: "arrow.up.forward.square") }
                 } header: { head("Model") } footer: { foot(note) }
             }
             .listRowBackground(Palette.sheet)
         }
         .font(.folio(16))
-        .foregroundStyle(Palette.text)
         .scrollContentBackground(.hidden)
-        .background(Palette.ivory)
+        .contentMargins(.horizontal, 32, for: .scrollContent)
+        .frame(maxWidth: 820)
+        .frame(maxWidth: .infinity)
+        .background { Palette.ivory.ignoresSafeArea() }
         .navigationTitle(Text(verbatim: provider.name)).navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible)
         .confirmationDialog("Delete this key?", isPresented: $isDeleting, titleVisibility: .visible) {

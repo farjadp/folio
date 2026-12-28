@@ -41,6 +41,7 @@ struct RootView: View {
         }
         .background(Palette.ivory.ignoresSafeArea())
         .tint(Palette.ink)
+        .toggleStyle(SwitchToggleStyle(tint: Palette.brass))
         .preferredColorScheme(Preferences.shared.theme == .dark ? .dark : .light)
         .statusBarHidden(model.isFocused)
         .alert(model.notice?.title ?? "", isPresented: $model.showsNotice, presenting: model.notice) { notice in
@@ -73,6 +74,7 @@ private struct Rail: View {
         .frame(maxHeight: .infinity)
         // The clock and the battery sit half over the rail and half over the page, in one dark color. So navy stays below them.
         .background(Palette.navy.ignoresSafeArea(edges: [.horizontal, .bottom]))
+        .ignoresSafeArea(.keyboard)
     }
 
     private func item(_ label: LocalizedStringKey, _ symbol: String, _ screen: AppModel.Screen) -> some View {

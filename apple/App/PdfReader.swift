@@ -141,13 +141,16 @@ final class PdfReader {
 
     /// Draws the notes over the pages. They are never written into the PDF.
     func draw(_ notes: [Annotation]) {
+        var pages = Set(marks.compactMap(\.page))
         for mark in marks { mark.page?.removeAnnotation(mark) }
         marks = notes.compactMap { note in
             guard case .pdf(let place) = note.locator, let rects = place.rects, !rects.isEmpty, let page = document.page(at: place.pageIndex) else { return nil }
             let mark = MarkAnnotation(note, rects: rects.map(page.rect(of:)))
             page.addAnnotation(mark)
+            pages.insert(page)
             return mark
         }
+        for page in pages { view?.annotationsChanged(on: page) }
     }
 
     func note(at point: CGPoint, on page: PDFPage) -> String? {
@@ -207,6 +210,16 @@ private final class PageClass: NSObject, PDFDocumentDelegate {
 private final class TintedPage: PDFPage {
     override func draw(with box: PDFDisplayBox, to context: CGContext) {
         super.draw(with: box, to: context)
+        tint(context)
+        // Marks belong to the drawing of the page. PDFKit paints annotations on a clear layer of their own,
+        // where multiply has nothing to work on and the color hides the words.
+        context.saveGState()
+        transform(context, for: box)
+        for mark in annotations { (mark as? MarkAnnotation)?.paint(in: context) }
+        context.restoreGState()
+    }
+
+    private func tint(_ context: CGContext) {
         guard let theme = PageTint.shared.theme else { return }
         let area = context.boundingBoxOfClipPath
         func fill(_ mode: CGBlendMode, _ hex: UInt32) {
@@ -239,12 +252,16 @@ private final class MarkAnnotation: PDFAnnotation {
         lines = rects
         kind = note.type
         mark = note.color
-        super.init(bounds: rects.reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -2, dy: -3), forType: .highlight, withProperties: nil)
+        // Not .highlight: PDFKit draws that kind itself, in its own yellow.
+        super.init(bounds: rects.reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -2, dy: -3), forType: .stamp, withProperties: nil)
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
-    override func draw(with _: PDFDisplayBox, in context: CGContext) {
+    /// The page paints it.
+    override func draw(with _: PDFDisplayBox, in _: CGContext) {}
+
+    func paint(in context: CGContext) {
         let dark = PageTint.shared.theme == .dark
         context.saveGState()
         if kind == .underline {

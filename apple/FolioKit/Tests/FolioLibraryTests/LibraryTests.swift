@@ -231,6 +231,8 @@ final class LibraryTests: XCTestCase {
         try await library.save(ReadingSession(id: "s", editionId: book.edition.id, startAt: "2026-01-01T00:00:00.000Z", activeSeconds: 12))
         let file = root.appendingPathComponent("a.folio")
         try await library.backUp(to: file)
+        // Lets a script give the same file to the web code.
+        if let copy = ProcessInfo.processInfo.environment["FOLIO_KEEP_BACKUP"] { try FileManager.default.copyItem(atPath: file.path, toPath: copy) }
 
         let empty = try Library(root: root.appendingPathComponent("other"))
         let result = try await empty.restore(from: file)

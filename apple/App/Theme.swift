@@ -108,6 +108,13 @@ extension Font {
         return Preferences.shared.font == .classic ? bundled("Amiri", size, .regular) : bundled("Vazirmatn", size * 0.9, .semibold)
     }
 
+    /// The author's words in a note.
+    static func quote(_ size: CGFloat, for text: String) -> Font {
+        let size = size * Preferences.shared.textSize.rawValue
+        guard guessDirection(text) == .rtl else { return bundled("Crimson Pro", size, .regular) }
+        return bundled(Preferences.shared.font == .classic ? "Amiri" : "Vazirmatn", size * 0.95, .regular)
+    }
+
     /// Both are variable fonts: the weight is set on the axis, and the size follows the iPad's text size setting.
     private static func bundled(_ family: String, _ size: CGFloat, _ weight: FolioWeight) -> Font {
         let axis = 0x7767_6874 // "wght"

@@ -5,16 +5,24 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { createServer } from "node:net";
 import { strFromU8, unzipSync, zipSync } from "fflate";
 import * as fx from "./fixtures.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
-const URL_ = "http://localhost:4173/";
+// A free port of our own. With a fixed one, a preview left open from another copy of Folio would be tested instead of this build.
+const port = await new Promise((ok) => {
+  const probe = createServer().listen(0, "localhost", () => {
+    const { port } = probe.address();
+    probe.close(() => ok(port));
+  });
+});
+const URL_ = `http://localhost:${port}/`;
 const OUT = new URL("./out/", import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 
-const server = spawn("npx", ["vite", "preview", "--port", "4173", "--strictPort"], { cwd: new URL("..", import.meta.url).pathname, stdio: "ignore", detached: true });
+const server = spawn("npx", ["vite", "preview", "--port", String(port), "--strictPort"], { cwd: new URL("..", import.meta.url).pathname, stdio: "ignore", detached: true });
 process.on("exit", () => { try { process.kill(-server.pid); } catch { /* already gone */ } });
 for (let i = 0; ; i++) {
   if (await fetch(URL_).then((r) => r.ok, () => false)) break;

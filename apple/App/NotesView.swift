@@ -15,7 +15,7 @@ private struct NoteText: View {
                 if note.forReview { Label("For review", systemImage: "arrow.clockwise").font(.folio(12)).foregroundStyle(Palette.muted) }
             }
             let rtl = guessDirection(note.quote) == .rtl
-            Text(verbatim: note.quote).font(.title(17, for: note.quote)).fontWeight(.regular).foregroundStyle(Palette.text).lineLimit(8)
+            Text(verbatim: note.quote).font(.quote(18, for: note.quote)).foregroundStyle(Palette.text).lineLimit(8)
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 .environment(\.layoutDirection, rtl ? .rightToLeft : .leftToRight)
             if !note.personalText.isEmpty {
@@ -190,7 +190,7 @@ struct NoteEditor: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text(verbatim: note.quote).font(.title(18, for: note.quote)).foregroundStyle(Palette.text)
+                    Text(verbatim: note.quote).font(.quote(18, for: note.quote)).foregroundStyle(Palette.text)
                         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Palette.mark(note.color).opacity(0.6), in: .rect(cornerRadius: 8))
                         .environment(\.layoutDirection, guessDirection(note.quote) == .rtl ? .rightToLeft : .leftToRight)

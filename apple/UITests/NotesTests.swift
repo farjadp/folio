@@ -15,6 +15,7 @@ final class NotesTests: FolioTestCase {
         app.buttons["Bookmark this page"].tap()
         XCTAssertTrue(app.buttons["Remove bookmark"].waitForExistence(timeout: 5))
         keep("11-marked-page")
+        XCTAssertTrue(wordShowsThroughMark(app), "the highlight must not hide the word")
         app.terminate()
 
         app = try launch(language: "en")
@@ -24,6 +25,24 @@ final class NotesTests: FolioTestCase {
         app.buttons["Go to page"].firstMatch.tap()
         expect(app.staticTexts["page"], "Page 1 of 4")
         XCTAssertTrue(app.buttons["Remove bookmark"].exists)
+    }
+
+    /// Finds the gold of the highlight on the screen and looks for dark letters inside it.
+    private func wordShowsThroughMark(_ app: XCUIApplication) -> Bool {
+        guard let image = app.screenshot().image.cgImage else { return false }
+        let w = image.width, h = image.height
+        var data = [UInt8](repeating: 0, count: w * h * 4)
+        guard let context = CGContext(data: &data, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        func isMark(_ i: Int) -> Bool { data[i] > 235 && (205 ... 235).contains(data[i + 1]) && (140 ... 190).contains(data[i + 2]) }
+        var gold = 0, dark = 0
+        for y in 0 ..< h {
+            let row = (0 ..< w).filter { isMark((y * w + $0) * 4) }
+            guard let first = row.first, let last = row.last, row.count > 20 else { continue }
+            gold += row.count
+            dark += (first ... last).count { x in (0 ..< 3).allSatisfy { data[(y * w + x) * 4 + $0] < 90 } }
+        }
+        return gold > 1000 && dark > 100
     }
 
     private func selectWord(_ app: XCUIApplication) {
