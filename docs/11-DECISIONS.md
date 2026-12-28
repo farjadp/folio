@@ -112,6 +112,7 @@ What failed or needs care:
 - Ink tied to words can only move safely with a mark on one word. A circle around a sentence, an arrow or a margin note breaks with nearly every change.
 - A saved picture of the page as it was costs 70 to 440 KB a page and is always right, but then it is a picture and no longer the page being read.
 - So free ink that follows the text cannot be promised. The iPad shows no pen on EPUB. The owner chooses between: (a) no ink, highlights and typed notes only; (b) ink on a page that is frozen at its size and font, kept as a picture when settings change; (c) ink only on blank sheets beside the text.
+- **Decided by the owner, 2026-12-28:** (a) and (c) together, not as a setting. The page stays without a pen. A button in the bar opens a blank sheet beside the text; the pen tools show only while a sheet is open. A sheet belongs to a place in the text (`EpubLocator`), not to a page number, so it stays with its sentence when the type changes, and a small mark on the page opens it again. On a narrow screen it takes the lower half. Sheets show in the notebook and travel in the backup. Not built: it reuses the sheet of ADR43 after that work is merged.
 
 **The reader, tested 2026-12-28** (iPad Pro 11-inch simulator, iPadOS 27.2, same busy Mac; generated books only):
 
@@ -124,7 +125,7 @@ What failed or needs care:
 ### Conflicts between sources, owner decision needed
 
 1. Palette: **decided 2026-12-28.** The owner pointed to the Stitch design, whose values match the Notion page and `05-UI-UX.md` (`#192D42`, `#B39B68`, `#F8F4EB`, `#A65E48`, `#35332F`). The app uses these. The logo keeps the Brand Kit colors (`#081D49`, `#EFAC32`), so two navies sit side by side. The PRD color table is out of date.
-2. EPUB ink is P0 in Notion, but the PRD says it is not a V1 promise. It waits for S03.
+2. EPUB ink is P0 in Notion, but the PRD says it is not a V1 promise. **Decided 2026-12-28:** no ink on the text, a blank sheet beside it; see the S03 result.
 3. Release scope: the PRD's V1 is much smaller than all Notion P0 items.
 4. PRD goal 5 saves for review in V1, while review itself comes later. The app only stores a flag.
 5. Duplicate detection, VoiceOver and export are P1 in Notion but V1 acceptance in the PRD.
