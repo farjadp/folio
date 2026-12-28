@@ -1,0 +1,18 @@
+{
+  "name": "@folio/sync-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run test/schema.test.ts",
+    "test:local": "node test/local.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@folio/core": "*",
+    "@folio/sync": "*",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
