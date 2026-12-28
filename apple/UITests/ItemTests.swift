@@ -173,7 +173,10 @@ final class ItemTests: FolioTestCase {
                 app.buttons["فونت کتاب"].tap()
                 keep("i6-book-font-fa")
                 app.buttons["فونت"].firstMatch.tap()
-                app.buttons["دست‌خط"].tap()
+                // An app without the font file does not offer it.
+                let hand = app.buttons["دست‌خط"], book = app.buttons["فونت کتاب"]
+                XCTAssertTrue(book.waitForExistence(timeout: 5))
+                (hand.exists ? hand : book).tap()
                 app.buttons["پایان ویرایش مورد"].tap()
                 app.buttons["برچسب"].tap()
                 keep("i7-stickers-fa")
@@ -183,6 +186,16 @@ final class ItemTests: FolioTestCase {
             }
             value(item(app, "text"), words)
             keep("i8-fa-\(theme)")
+            if theme == "dark" {
+                // In portrait the margin opens over the book, with the same tools.
+                XCUIDevice.shared.orientation = .portrait
+                app.buttons["حاشیه"].firstMatch.tap()
+                XCTAssertTrue(app.buttons["کادر متن"].waitForExistence(timeout: 8))
+                value(item(app, "text"), words)
+                item(app, "text").tap()
+                XCTAssertTrue(app.buttons["پایان ویرایش مورد"].waitForExistence(timeout: 5))
+                keep("i12-portrait-fa")
+            }
             app.terminate()
         }
     }
