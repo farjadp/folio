@@ -31,6 +31,7 @@ private struct NoteText: View {
 /// Every note of every book.
 struct NotesView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.room) private var room
     @State private var query = ""
     @State private var kind = Kind.all
     @State private var editing: Annotation?
@@ -62,17 +63,19 @@ struct NotesView: View {
         let groups = groups
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 20) {
-                HStack(spacing: 16) {
-                    Text("Notes").screenTitle()
-                    Spacer(minLength: 12)
-                    if !model.annotations.isEmpty {
-                        TextField("Search notes", text: $query).fieldFrame().frame(maxWidth: 280)
-                        Button("Export all", systemImage: "square.and.arrow.up") {
-                            let notes = groups.flatMap(\.notes)
-                            guard let data = try? notesToJSON(groups.map(\.book), notes, exportedAt: isoStamp(.now)) else { return }
-                            export = ExportFile(name: "folio-notes.json", type: .json, data: data)
+                if room == .tall {
+                    VStack(alignment: .leading, spacing: 12) {
+                        ScreenHeader("Notes") { if !model.annotations.isEmpty { exportAll(groups) } }
+                        if !model.annotations.isEmpty { TextField("Search notes", text: $query).fieldFrame() }
+                    }
+                } else {
+                    HStack(spacing: 16) {
+                        Text("Notes").screenTitle()
+                        Spacer(minLength: 12)
+                        if !model.annotations.isEmpty {
+                            TextField("Search notes", text: $query).fieldFrame().frame(maxWidth: 280)
+                            exportAll(groups)
                         }
-                        .buttonStyle(QuietButton()).disabled(groups.isEmpty)
                     }
                 }
                 if model.annotations.isEmpty {
@@ -82,7 +85,7 @@ struct NotesView: View {
                             .font(.folio(16)).foregroundStyle(Palette.muted).multilineTextAlignment(.center).frame(maxWidth: 440)
                         Button("Go to the library") { model.show(.library) }.buttonStyle(MainButton())
                     }
-                    .frame(maxWidth: .infinity).padding(.vertical, 110)
+                    .frame(maxWidth: .infinity).padding(.vertical, room == .wide ? 110 : room == .tall ? 72 : 12)
                 } else {
                     Picker("Show", selection: $kind) { ForEach(Kind.allCases, id: \.self) { Text($0.name).tag($0) } }.pickerStyle(.segmented).frame(maxWidth: 420)
                     if groups.isEmpty { Text("No note matches.").font(.folio(16)).foregroundStyle(Palette.muted) }
@@ -91,7 +94,7 @@ struct NotesView: View {
                     section(group.book, group.notes)
                 }
             }
-            .padding(32)
+            .padding(room.margin)
             .frame(maxWidth: 900, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
@@ -108,23 +111,25 @@ struct NotesView: View {
         .fileExporter(isPresented: Binding { export != nil } set: { if !$0 { export = nil } }, item: export, contentTypes: [export?.type ?? .json], defaultFilename: export?.name) { _ in }
     }
 
+    private func exportAll(_ groups: [(book: Book, notes: [Annotation])]) -> some View {
+        Button("Export all", systemImage: "square.and.arrow.up") {
+            let notes = groups.flatMap(\.notes)
+            guard let data = try? notesToJSON(groups.map(\.book), notes, exportedAt: isoStamp(.now)) else { return }
+            export = ExportFile(name: "folio-notes.json", type: .json, data: data)
+        }
+        .buttonStyle(QuietButton()).disabled(groups.isEmpty)
+    }
+
     private func section(_ book: Book, _ notes: [Annotation]) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
+        let row = room == .tall ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        return VStack(alignment: .leading, spacing: 0) {
+            row {
                 Text(verbatim: book.title).font(.title(22, for: book.title)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
-                Spacer()
-                if Assistant.shared.isReady {
-                    Button("Ask about these", systemImage: "sparkles") {
-                        let pages = Dictionary(grouping: notes) { $0.locator.pageIndex ?? 0 }.sorted { $0.key < $1.key }
-                            .map { page, notes in AIPage(number: page + 1, text: notes.map { $0.personalText.isEmpty ? $0.quote : "\($0.quote)\nReader's note: \($0.personalText)" }.joined(separator: "\n\n")) }
-                        asking = AskSource(name: "Your notes in this book", title: book.title, pages: pages, bookId: book.id)
-                    }
-                    .buttonStyle(QuietButton())
+                if room != .tall { Spacer() }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { actions(book, notes) }.lineLimit(1)
+                    VStack(alignment: .leading, spacing: 10) { actions(book, notes) }
                 }
-                Button("Markdown", systemImage: "square.and.arrow.up") {
-                    export = ExportFile(name: safeFileName(book.title) + ".md", type: UTType("net.daringfireball.markdown") ?? .plainText, data: Data(notesToMarkdown(book, notes).utf8))
-                }
-                .buttonStyle(QuietButton())
             }
             .padding(.top, 12).padding(.bottom, 10)
             ForEach(notes) { note in
@@ -137,6 +142,21 @@ struct NotesView: View {
                 .padding(.vertical, 14)
             }
         }
+    }
+
+    @ViewBuilder private func actions(_ book: Book, _ notes: [Annotation]) -> some View {
+        if Assistant.shared.isReady {
+            Button("Ask about these", systemImage: "sparkles") {
+                let pages = Dictionary(grouping: notes) { $0.locator.pageIndex ?? 0 }.sorted { $0.key < $1.key }
+                    .map { page, notes in AIPage(number: page + 1, text: notes.map { $0.personalText.isEmpty ? $0.quote : "\($0.quote)\nReader's note: \($0.personalText)" }.joined(separator: "\n\n")) }
+                asking = AskSource(name: "Your notes in this book", title: book.title, pages: pages, bookId: book.id)
+            }
+            .buttonStyle(QuietButton())
+        }
+        Button("Markdown", systemImage: "square.and.arrow.up") {
+            export = ExportFile(name: safeFileName(book.title) + ".md", type: UTType("net.daringfireball.markdown") ?? .plainText, data: Data(notesToMarkdown(book, notes).utf8))
+        }
+        .buttonStyle(QuietButton())
     }
 }
 
@@ -156,6 +176,7 @@ struct NotesPanel: View {
     @Environment(AppModel.self) private var model
     let book: Book
     let reader: PdfReader
+    let chosen: () -> Void
     let edit: (Annotation) -> Void
 
     var body: some View {
@@ -166,8 +187,8 @@ struct NotesPanel: View {
                 if notes.isEmpty { Text("Hold a word on the page and drag to select. Then highlight it or write a note.").font(.folio(15)).foregroundStyle(Palette.muted) }
                 ForEach(notes) { note in
                     HStack(alignment: .top) {
-                        Button { reader.go(to: note.locator.pageIndex ?? 0) } label: { NoteText(note: note) }.buttonStyle(.plain)
-                        Button("Edit", systemImage: "square.and.pencil") { edit(note) }.labelStyle(.iconOnly).frame(width: 44, height: 44)
+                        Button { reader.go(to: note.locator.pageIndex ?? 0); chosen() } label: { NoteText(note: note) }.buttonStyle(.plain)
+                        Button("Edit", systemImage: "square.and.pencil") { edit(note) }.labelStyle(.iconOnly).frame(width: 44, height: 44).contentShape(.rect)
                     }
                     .padding(.vertical, 12)
                     Divider().overlay(Palette.line)

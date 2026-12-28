@@ -2,9 +2,10 @@ import Charts
 import FolioCore
 import SwiftUI
 
-/// The reader's own numbers, counted and kept on this iPad.
+/// The reader's own numbers, counted and kept on this device.
 struct StatisticsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.room) private var room
     @State private var span = ReadingStatistics.Span.week
     @State private var picked: Date?
 
@@ -21,7 +22,7 @@ struct StatisticsView: View {
                     }
                 }
                 if stats.total == 0 {
-                    Text("Read for a while and your time, pages and days appear here. They are counted on this iPad and never sent anywhere.")
+                    Text("Read for a while and your time, pages and days appear here. They are counted on this device and never sent anywhere.")
                         .font(.folio(16)).foregroundStyle(Palette.muted).frame(maxWidth: 520, alignment: .leading)
                 } else {
                     today(stats)
@@ -30,7 +31,7 @@ struct StatisticsView: View {
                 counts(stats)
                 if stats.total > 0 { books(stats) }
             }
-            .padding(32)
+            .padding(room.margin)
             .frame(maxWidth: 900, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
@@ -57,10 +58,10 @@ struct StatisticsView: View {
         let inHours = (bars.map(\.seconds).max() ?? 0) >= 7200
         let scale = inHours ? 3600.0 : 60
         return VStack(alignment: .leading, spacing: 14) {
-            HStack {
+            (room == .tall ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout())) {
                 Text(shown.map { "\(day($0.start)): \(time($0.seconds))" } ?? "\(Text(inHours ? "Hours" : "Minutes")) · \(time(bars.reduce(0) { $0 + $1.seconds }))")
                     .font(.folio(15, .medium)).foregroundStyle(Palette.text).monospacedDigit()
-                Spacer()
+                if room != .tall { Spacer() }
                 Picker("Period", selection: $span) {
                     Text("7 days").tag(ReadingStatistics.Span.week)
                     Text("30 days").tag(ReadingStatistics.Span.month)
@@ -69,7 +70,7 @@ struct StatisticsView: View {
                 .pickerStyle(.segmented).frame(maxWidth: 320)
             }
             Chart(bars) { bar in
-                BarMark(x: .value("Day", bar.start, unit: unit), y: .value("Time", bar.seconds / scale), width: span == .month ? .ratio(0.7) : .fixed(24))
+                BarMark(x: .value("Day", bar.start, unit: unit), y: .value("Time", bar.seconds / scale), width: span == .month || room == .tall ? .ratio(0.7) : .fixed(24))
                     .clipShape(.rect(topLeadingRadius: 4, topTrailingRadius: 4))
                     .foregroundStyle(Palette.button.opacity(shown == nil || shown == bar ? 1 : 0.4))
                     .accessibilityLabel(day(bar.start)).accessibilityValue(time(bar.seconds))
@@ -85,7 +86,7 @@ struct StatisticsView: View {
             }
             .chartXAxis {
                 AxisMarks(values: .stride(by: span == .year ? .month : .day, count: span == .month ? 5 : 1)) { _ in
-                    AxisValueLabel(format: span == .week ? .dateTime.weekday(.abbreviated) : span == .month ? .dateTime.day().month(.abbreviated) : .dateTime.month(.abbreviated), centered: span != .month)
+                    AxisValueLabel(format: span == .week ? .dateTime.weekday(room == .tall ? .narrow : .abbreviated) : span == .month ? .dateTime.day().month(.abbreviated) : .dateTime.month(room == .tall ? .narrow : .abbreviated), centered: span != .month)
                         .font(.folio(12)).foregroundStyle(Palette.muted)
                 }
             }
