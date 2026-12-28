@@ -286,7 +286,7 @@ final class AppModel {
         for provider in providers {
             let types = provider.registeredTypeIdentifiers.compactMap { UTType($0) }
             let name = provider.suggestedName ?? ""
-            guard let type = types.first(where: { $0.conforms(to: .pdf) }) ?? types.first(where: { $0.conforms(to: .data) }) else {
+            guard let type = BookFiles.best(of: types) else {
                 out.yield(Arrival(name: name))
                 continue
             }
@@ -396,7 +396,7 @@ final class AppModel {
         } else if added.isEmpty, known.isEmpty, refused.count == 1 {
             explain(refused[0].reason)
         } else {
-            var lines = refused.prefix(6).map { "\u{2068}\($0.name)\u{2069}: " + String(localized: Self.reason($0.reason)) }
+            var lines = refused.prefix(6).map { "\u{2068}\($0.name)\u{2069}: " + String(localized: BookFiles.reason($0.reason)) }
             if refused.count > 6 { lines.append(String(localized: "Other files not added: \(refused.count - 6)")) }
             if !known.isEmpty { lines.append(String(localized: "Already in your library: \(known.count)")) }
             if !added.isEmpty { lines.append(String(localized: "Books added: \(added.count)")) }
@@ -429,19 +429,7 @@ final class AppModel {
         sessions = try await library.sessions()
     }
 
-    private func explain(_ reason: LibraryError?) { say("This file was not added", Text(Self.reason(reason))) }
-
-    private static func reason(_ error: LibraryError?) -> LocalizedStringResource {
-        switch error {
-        case .epubNotYet: "Folio for iPad opens PDF for now. EPUB works in the web version and comes here next."
-        case .unsupported: "It is not a PDF."
-        case .corrupt: "The PDF is damaged and cannot be read."
-        case .password: "This PDF has a password. Save a copy without it and add that copy."
-        case .noSpace: "The device is out of space."
-        case .unreadable: "The file could not be read. If it is in iCloud Drive, download it first."
-        default: "Something went wrong while saving. Try again."
-        }
-    }
+    private func explain(_ reason: LibraryError?) { say("This file was not added", Text(BookFiles.reason(reason))) }
 
     private func say(_ title: LocalizedStringKey, _ text: LocalizedStringKey) { say(title, Text(text)) }
     private func say(_ title: LocalizedStringKey, _ text: LocalizedStringKey, book: Book) { say(title, Text(text), book: book) }
