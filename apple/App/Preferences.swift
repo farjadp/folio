@@ -21,7 +21,7 @@ enum InterfaceFont: String, CaseIterable, Identifiable {
         switch self {
         case .vazirmatn: "Vazirmatn"
         case .classic: "Classic book"
-        case .system: "iPad font"
+        case .system: "System font"
         }
     }
 }
@@ -77,7 +77,7 @@ enum TurnStyle: String, CaseIterable, Identifiable {
     }
 }
 
-/// How Folio looks and behaves on this iPad. Never leaves it, and holds no book text and no keys.
+/// How Folio looks and behaves on this device. Never leaves it, and holds no book text and no keys.
 @MainActor @Observable
 final class Preferences {
     static let shared = Preferences()
@@ -89,6 +89,9 @@ final class Preferences {
         nil
         #endif
     }
+
+    /// No iPhone works with an Apple Pencil, so there a finger is the only pen. This is about the hardware, not about the layout.
+    static let hasPencil = UIDevice.current.userInterfaceIdiom != .phone
 
     @ObservationIgnored private let store: UserDefaults
 
@@ -122,7 +125,8 @@ final class Preferences {
         singlePage = flag("singlePage", false)
         sort = choice("sort", .recent)
         markColor = choice("markColor", .sun)
-        fingerDraws = flag("fingerDraws", !UIPencilInteraction.prefersPencilOnlyDrawing)
+        // Without a Pencil the reader says so first, see `ReaderView.takePen`.
+        fingerDraws = flag("fingerDraws", Self.hasPencil && !UIPencilInteraction.prefersPencilOnlyDrawing)
         staysAwake = flag("staysAwake", false)
         turnStyle = choice("turnStyle", .curl)
         // Obeys the silent switch, see Sound.

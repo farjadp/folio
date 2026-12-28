@@ -82,7 +82,7 @@ struct AskPanel: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("The text above and the title of the book leave this iPad and go to \(assistant.provider.name) with your own key. Their terms and prices apply. Folio sends nothing by itself.")
+            Text("The text above and the title of the book leave this device and go to \(assistant.provider.name) with your own key. Their terms and prices apply. Folio sends nothing by itself.")
         }
         .onDisappear { work?.cancel() }
     }

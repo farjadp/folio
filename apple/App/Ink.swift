@@ -210,10 +210,14 @@ final class PenGesture: UIGestureRecognizer {
     /// What arrived since the last report, in the coordinates of the view.
     private(set) var fresh: [(point: CGPoint, pressure: Double)] = []
     private var touch: UITouch?
+    private var startedAt = CGPoint.zero
+    /// Ends the wait for a second finger.
+    private var wait: Task<Void, Never>?
 
     private func read(_ event: UIEvent?) {
         guard let touch else { return }
-        fresh = (event?.coalescedTouches(for: touch) ?? [touch]).map {
+        // While a finger waits, its points are kept, so the line starts where the finger came down.
+        fresh = (state == .possible ? fresh : []) + (event?.coalescedTouches(for: touch) ?? [touch]).map {
             ($0.preciseLocation(in: view), $0.type == .pencil && $0.maximumPossibleForce > 0 ? min(Double($0.force / $0.maximumPossibleForce) * 1.6, 1) : 0.5)
         }
     }
@@ -225,20 +229,34 @@ final class PenGesture: UIGestureRecognizer {
             return
         }
         touch = touches.first
+        startedAt = touch?.location(in: view) ?? .zero
         read(event)
-        state = .began
+        // Two fingers never land at the same instant. Drawing at once with the first would take the zoom away.
+        if touch?.type == .pencil { return state = .began }
+        wait = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(120))
+            guard let self, !Task.isCancelled, state == .possible, touch != nil else { return }
+            state = .began
+        }
     }
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
         guard let touch, touches.contains(touch) else { return }
         read(event)
-        state = .changed
+        if state == .possible {
+            let now = touch.location(in: view)
+            if hypot(now.x - startedAt.x, now.y - startedAt.y) > 6 { state = .began }
+        } else {
+            state = .changed
+        }
     }
     override func touchesEnded(_ touches: Set<UITouch>, with _: UIEvent) {
         guard let touch, touches.contains(touch) else { return }
+        // A short tap is a dot. Going straight to the end still reports it, see `PagesView.drew`.
         state = .ended
     }
     override func touchesCancelled(_: Set<UITouch>, with _: UIEvent) { state = .cancelled }
     override func reset() {
+        wait?.cancel()
         touch = nil
         fresh = []
     }
@@ -248,30 +266,28 @@ struct InkBar: View {
     @Bindable var ink: InkBook
 
     var body: some View {
-        HStack(spacing: 4) {
-            tool(.pen, "Pen", "pencil.tip")
-            tool(.marker, "Marker", "highlighter")
-            tool(.eraser, "Eraser", "eraser")
-            divider
-            if ink.tool != .eraser {
-                ForEach(InkBook.colors, id: \.hex) { c in
-                    Button { ink.color = c.hex } label: { Dot(color: Color(hex: UInt32(c.hex.dropFirst(), radix: 16)!), selected: ink.color == c.hex) }
-                        .buttonStyle(.plain).accessibilityLabel(c.name).accessibilityAddTraits(ink.color == c.hex ? .isSelected : [])
-                }
-                Menu {
-                    Picker("Line width", selection: $ink.width) {
-                        Text("Thin").tag(0.6)
-                        Text("Normal").tag(1.0)
-                        Text("Thick").tag(1.8)
-                    }
-                } label: { icon("lineweight") }
-                    .accessibilityLabel("Line width")
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 4) {
+                tools
                 divider
+                if ink.tool != .eraser {
+                    inks
+                    divider
+                }
+                history
+                divider
+                done
             }
-            Button { ink.undo() } label: { icon("arrow.uturn.backward") }.disabled(!ink.canUndo).accessibilityLabel("Undo").keyboardShortcut("z")
-            Button { ink.redo() } label: { icon("arrow.uturn.forward") }.disabled(!ink.canRedo).accessibilityLabel("Redo").keyboardShortcut("z", modifiers: [.command, .shift])
-            divider
-            Button { ink.tool = nil } label: { Text("Done").font(.folio(15, .semibold)).padding(.horizontal, 12).frame(minHeight: 44) }
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    tools
+                    divider
+                    history
+                    Spacer(minLength: 0)
+                    done
+                }
+                HStack(spacing: 4) { inks }.opacity(ink.tool == .eraser ? 0.3 : 1).disabled(ink.tool == .eraser)
+            }
         }
         .buttonStyle(.plain)
         .foregroundStyle(Palette.ink)
@@ -282,6 +298,34 @@ struct InkBar: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ink-bar")
     }
+
+    @ViewBuilder private var tools: some View {
+        tool(.pen, "Pen", "pencil.tip")
+        tool(.marker, "Marker", "highlighter")
+        tool(.eraser, "Eraser", "eraser")
+    }
+
+    @ViewBuilder private var inks: some View {
+        ForEach(InkBook.colors, id: \.hex) { c in
+            Button { ink.color = c.hex } label: { Dot(color: Color(hex: UInt32(c.hex.dropFirst(), radix: 16)!), selected: ink.color == c.hex) }
+                .buttonStyle(.plain).accessibilityLabel(c.name).accessibilityAddTraits(ink.color == c.hex ? .isSelected : [])
+        }
+        Menu {
+            Picker("Line width", selection: $ink.width) {
+                Text("Thin").tag(0.6)
+                Text("Normal").tag(1.0)
+                Text("Thick").tag(1.8)
+            }
+        } label: { icon("lineweight") }
+            .accessibilityLabel("Line width")
+    }
+
+    @ViewBuilder private var history: some View {
+        Button { ink.undo() } label: { icon("arrow.uturn.backward") }.disabled(!ink.canUndo).accessibilityLabel("Undo").keyboardShortcut("z")
+        Button { ink.redo() } label: { icon("arrow.uturn.forward") }.disabled(!ink.canRedo).accessibilityLabel("Redo").keyboardShortcut("z", modifiers: [.command, .shift])
+    }
+
+    private var done: some View { Button { ink.tool = nil } label: { Text("Done").font(.folio(15, .semibold, max: 22)).lineLimit(1).padding(.horizontal, 12).frame(minHeight: 44) } }
 
     private var divider: some View { Rectangle().fill(Palette.line).frame(width: 1, height: 26).padding(.horizontal, 4) }
     private func icon(_ symbol: String) -> some View { Image(systemName: symbol).font(.system(size: 18)).frame(width: 44, height: 44).contentShape(.rect) }

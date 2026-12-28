@@ -105,7 +105,7 @@ final class Assistant {
         case .declined: "The model declined to answer. Ask in another way, or choose another provider."
         case .offline: "There is no connection. Your book and notes work without it."
         case .interrupted: "The answer stopped before its end. Ask again for the rest."
-        default: error is KeyStoreError ? "The iPad could not open its Keychain. Unlock the iPad and try again." : "The provider had a problem. Try again later."
+        default: error is KeyStoreError ? "The device could not open its Keychain. Unlock it and try again." : "The provider had a problem. Try again later."
         }
     }
 }
