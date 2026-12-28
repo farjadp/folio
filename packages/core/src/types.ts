@@ -91,16 +91,50 @@ export interface ReadingSession {
   pagesTurned?: number;
 }
 
-/** Extra paper beside a page. Contract only: no client shows it yet (card F09). */
+/**
+ * Paper beside the book: the margin of an opening, or a blank sheet put in at a page. First written by the iPad app, database version 3.
+ * It travels in a backup as the optional tables `sheets` and `sheetInk`. Older code ignores both, so it never draws this ink on a page.
+ * How wide the margin is, on which side and whether it is open belong to the device, not to the book, and are not stored here.
+ */
 export interface MarginSheet {
+  /** A margin has the id from marginId(), so two devices make the same one. A sheet has a random id. */
   id: string;
   editionId: string;
+  /** The page it belongs to. For a margin the first page of the printed opening, see marginPage(), however many pages are shown. */
   anchor: Locator;
+  kind: "margin" | "sheet";
+  /** Order of the sheets at one page, then createdAt, then id. 0 for a margin. */
   ordinal: number;
-  side: "leading" | "trailing";
-  /** Fraction of the page width. */
-  width: number;
+  /** "plain", "ruled" or "dotted". Show an unknown style as plain and keep its name. */
   paperStyle: string;
+  /** What the reader typed. */
+  text: string;
+  /** Put away by the reader. Nothing is deleted. */
+  folded: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * A stroke on a MarginSheet. A shape of its own and not an InkStroke with one more field: older code would draw that on the book.
+ */
+export interface SheetStroke {
+  id: string;
+  editionId: string;
+  sheetId: string;
+  tool: "pen" | "marker";
+  color: string;
+  /** See InkStroke.opacity. */
+  opacity?: number;
+  /** Fraction of the paper width. */
+  width: number;
+  /** x and y are both fractions of the paper width, origin top-left. Paper grows downwards, so y can pass 1. pressure 0..1. */
+  points: [x: number, y: number, pressure: number][];
+  /** Draw order on the sheet. */
+  order: number;
+  createdAt: string;
+  /** Set when the stroke was moved after it was drawn. */
+  updatedAt?: string;
 }
 
 /** A word saved for LingOS. Contract only: no client creates it yet (card K05). */
@@ -143,6 +177,8 @@ export interface InkStroke {
   pageIndex: number;
   tool: "pen" | "marker";
   color: string;
+  /** 0..1. Without it a pen is solid and a marker is 0.35. Older code ignores it and draws the stroke that way. */
+  opacity?: number;
   /** Fraction of the unrotated page width. */
   width: number;
   /** x, y normalized like NormPoint; pressure 0..1. */

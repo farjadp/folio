@@ -1,0 +1,152 @@
+{
+  "page": [
+    {
+      "page": 0,
+      "margin": 0,
+      "id": "margin~e1~0"
+    },
+    {
+      "page": 1,
+      "margin": 1,
+      "id": "margin~e1~1"
+    },
+    {
+      "page": 2,
+      "margin": 1,
+      "id": "margin~e1~1"
+    },
+    {
+      "page": 3,
+      "margin": 3,
+      "id": "margin~e1~3"
+    },
+    {
+      "page": 4,
+      "margin": 3,
+      "id": "margin~e1~3"
+    }
+  ],
+  "join": [
+    {
+      "mine": "",
+      "other": "second",
+      "expect": "second"
+    },
+    {
+      "mine": "first",
+      "other": "",
+      "expect": "first"
+    },
+    {
+      "mine": "first",
+      "other": "second",
+      "expect": "first\n\nsecond"
+    },
+    {
+      "mine": "first\n\nsecond",
+      "other": "second",
+      "expect": "first\n\nsecond"
+    },
+    {
+      "mine": "یکی",
+      "other": "یکی و دیگری",
+      "expect": "یکی و دیگری"
+    }
+  ],
+  "sheets": [
+    {
+      "id": "margin~e1~1",
+      "editionId": "e1",
+      "anchor": {
+        "v": 1,
+        "kind": "pdf",
+        "editionId": "e1",
+        "pageIndex": 1
+      },
+      "kind": "margin",
+      "ordinal": 0,
+      "paperStyle": "plain",
+      "text": "چرا سکوت پیش از شناخت می‌آید؟",
+      "folded": false,
+      "createdAt": "2026-12-28T10:00:00.000Z",
+      "updatedAt": "2026-12-28T10:00:00.000Z"
+    },
+    {
+      "id": "s1",
+      "editionId": "e1",
+      "anchor": {
+        "v": 1,
+        "kind": "pdf",
+        "editionId": "e1",
+        "pageIndex": 2
+      },
+      "kind": "sheet",
+      "ordinal": 1,
+      "paperStyle": "ruled",
+      "text": "",
+      "folded": true,
+      "createdAt": "2026-12-28T10:00:00.000Z",
+      "updatedAt": "2026-12-28T10:00:00.000Z"
+    },
+    {
+      "id": "s2",
+      "editionId": "e1",
+      "anchor": {
+        "v": 1,
+        "kind": "pdf",
+        "editionId": "e1",
+        "pageIndex": 2
+      },
+      "kind": "sheet",
+      "ordinal": 2,
+      "paperStyle": "grid",
+      "text": "a style from later",
+      "folded": false,
+      "createdAt": "2026-12-28T10:00:00.000Z",
+      "updatedAt": "2026-12-28T10:00:00.000Z"
+    }
+  ],
+  "sheetInk": [
+    {
+      "id": "k1",
+      "editionId": "e1",
+      "sheetId": "margin~e1~1",
+      "tool": "pen",
+      "color": "#254778",
+      "width": 0.0035,
+      "points": [
+        [
+          0.1,
+          0.2,
+          0.5
+        ],
+        [
+          0.4,
+          2.75,
+          0.6
+        ]
+      ],
+      "order": 1,
+      "createdAt": "2026-12-28T10:00:00.000Z"
+    },
+    {
+      "id": "k2",
+      "editionId": "e1",
+      "sheetId": "s1",
+      "tool": "marker",
+      "color": "#B39B68",
+      "opacity": 0.25,
+      "width": 0.024,
+      "points": [
+        [
+          0.5,
+          0.5,
+          0.5
+        ]
+      ],
+      "order": 1,
+      "createdAt": "2026-12-28T10:00:00.000Z",
+      "updatedAt": "2026-12-28T10:00:00.000Z"
+    }
+  ]
+}
