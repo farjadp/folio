@@ -68,6 +68,7 @@ One record per row: `{ v, type, id, clock, rev, at, by, deleted?, data }`. `data
 | `ink` | book | Strokes join by id. A moved stroke: the later one stays |
 | `sheet` (margins and inserted sheets) | book | Different words on both: the later stays, the other becomes a folded sheet at the same place. An empty one gives way to words. If only fold or paper differ, no copy |
 | `sheetInk` | sheet | As `ink` |
+| `sheetItem` (text box, picture, sticker) | sheet | The later one stays. A text box with other words on both: the other one stays too, directly below it. An empty one gives way to words |
 
 - `clock` counts the revisions of each device and shows whether one version was made knowing the other. Wall-clock time never decides that. "Later" means `rev`, then `at`, then device id, then text, so every device gives the same answer.
 - Deleted on one device and edited unseen on another: the edit stays.
@@ -77,7 +78,9 @@ One record per row: `{ v, type, id, clock, rev, at, by, deleted?, data }`. `data
 
 **A new kind** needs its shape and name in `sync.ts`, a table in each app, and cases in the fixture. The server needs no change. An app that does not know a kind leaves it alone and reads it after an update. An app that knows it but has no table yet (the website and margins) says so with `kinds`; the records wait beside the library.
 
-`SheetItem` (text, pictures and stickers on a sheet) is planned in the margins branch and **not in the contract yet**. It will be one more kind inside a sheet. Its pictures are files named by checksum, like books: the item may arrive before its picture, and the clean-up in `files.ts` must then count items as well as books before it removes a file.
+**Pictures on a sheet** are files named by checksum, sealed like books, one file for all items that show it. They go up before books, and every device that can show sheets fetches them by itself. The item may arrive before its picture: the app shows a placeholder, `filesPending` stays true, and the next sync tries again. A picture that no item needs is removed from the server once it is 30 days old. A device that has it and wants it again, for example after an undo, sends it again after its next start.
+
+Without a common older version, sync cannot tell which side changed the words. So when one device rewrites a text box while another only moves it, the old words can stay as an extra box.
 
 ### One sync
 
@@ -85,9 +88,9 @@ One record per row: `{ v, type, id, clock, rev, at, by, deleted?, data }`. `data
 2. **Pull** every record after the last seen version, merge, and write all of it in one transaction. If the reader changed one of those rows meanwhile, nothing is written and the round repeats.
 3. **Push** changed records with the version they were made from. The server refuses a change based on an old version.
 4. **Take in** books from the extension.
-5. **Upload** missing book files in parts of 4 MB. An interrupted upload continues with the missing part.
+5. **Upload** missing pictures and book files in parts of 4 MB. An interrupted upload continues with the missing part.
 
-Other devices get books and notes at once, and each file when the reader opens that book. A file is kept only if its SHA-256 matches.
+Other devices get books, notes and pictures at once, and each book file when the reader opens that book. A file is kept only if its SHA-256 matches.
 
 ### Server
 
@@ -174,7 +177,7 @@ Nothing below is built. This branch does not touch `apps/` or `apple/`.
 5. A book whose file is not here: offer `download(edition)`; say so when it is not complete (`notUploaded`).
 6. Show `conflictOf` copies beside the original.
 7. Call `acceptBooks` with the same import, for the extension without a server.
-8. When margins get tables, add them to `TABLES` in `idb.ts`. The waiting records then appear.
+8. When margins get tables, add them to `TABLES` in `idb.ts`, and `pictures` to `idbFiles`. The waiting records then appear, and the pictures follow.
 9. **CSP:** each owner has another address, and the policy is fixed when the site is built. Either the policy allows `connect-src https:`, which weakens the protection against a hostile book, or each owner builds the reader with their own address. To be decided before the website uses this (section 11).
 
 Screens: set up, enter or scan a code, show and change the code, devices with "remove", add an extension, turn off, delete everything.
@@ -183,7 +186,7 @@ Screens: set up, enter or scan a code, show and change the code, devices with "r
 
 One Swift implementation serves both. Port `sync.ts`, `seal.ts` and `connect.ts` and pass the three fixture files first; then `engine.ts` (about 460 lines) and `client.ts`.
 
-1. Tables for entries, deletions, uploads and state in the library's own database. Record deletes in the same transaction.
+1. Tables for entries, deletions, uploads and state in the library's own database. Record deletes in the same transaction: on the iPad that includes `changeSheetItems` and `deleteSheet` in `Library.swift`. For a sheet or a book, its own delete is enough.
 2. Compare text by UTF-16 code units, not with Swift's `String` order.
 3. Keep fields you do not know when you write a row back. New optional fields: `conflictOf`, `Book.source`.
 4. Connection, library key and device id go into the Keychain. The device id must be `ThisDeviceOnly`.
@@ -196,14 +199,14 @@ All on one Mac on 2026-12-28. The table needs no Cloudflare account.
 
 | What | Command | Result |
 |---|---|---|
-| Contract, merge, encryption, codes | `npm test -w @folio/core` | 138 passed |
-| Engine with two and three devices, margins, random histories; client, extension and server together | `npm test -w @folio/sync` | 79 passed |
+| Contract, merge, encryption, codes | `npm test -w @folio/core` | 150 passed |
+| Engine with two and three devices, margins, items, random histories; client, pictures, extension and server together | `npm test -w @folio/sync` | 83 passed |
 | The web reader's own database in Chromium, with a reload | `npm run test:browser -w @folio/sync` | 4 passed |
 | Web reader, end to end | `npm run e2e` | 19 of 20. "Search inside EPUB and PDF" also fails on `main` |
 
 - The tests use the real Worker in `workerd`, Cloudflare's runtime, with its local D1 and R2. The folder was also copied out of the repository, installed alone, built with `wrangler deploy --dry-run`, and run with `wrangler dev`; two devices then connected, synced, exchanged a file and erased the server.
 - Among the client's tests: a claim by a stranger, wrong and old codes, a removed device, lost answers, a cut upload, a full server, a server without R2, and an extension token tried on 20 other requests.
-- The fixtures of version 0.1 were run in Swift by a throwaway program. **The new cases (sheets, connection) have not been run in Swift.**
+- The merge and order cases, with sheets and items, were also run in Swift by a throwaway program: 75 of 75 comparisons. The encryption values passed there earlier. **The connection cases have not been run in Swift.**
 
 **On Cloudflare, 2026-12-28.** Deployed with Wrangler to the owner's account, without R2, and tried with made-up data from Ontario; the database was in eastern North America. The test script is not in the repository.
 
