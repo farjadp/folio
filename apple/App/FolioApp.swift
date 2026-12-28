@@ -28,9 +28,11 @@ struct RootView: View {
                 if let book = model.openBook {
                     ReaderView(book: book, file: model.file(of: book), start: model.target ?? model.positions[book.edition.id]?.locator.pageIndex)
                         .id("\(book.id) \(book.direction.rawValue) \(model.target ?? -1)")
+                } else if let open = model.shelf.open {
+                    NotebookView(open: open).id(open.id)
                 } else {
                     switch model.screen {
-                    case .library: LibraryView()
+                    case .library: LibraryRoom()
                     case .notes: NotesView()
                     case .statistics: StatisticsView()
                     case .settings: SettingsView()

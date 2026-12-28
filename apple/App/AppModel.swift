@@ -30,6 +30,8 @@ final class AppModel {
     /// Text boxes, pictures and stickers on them.
     private(set) var items: [SheetItem] = []
     private(set) var sessions: [ReadingSession] = []
+    /// Notebooks that belong to no book.
+    @ObservationIgnored private(set) lazy var shelf = NotebookShelf(app: self)
     /// nil when nothing is being imported.
     private(set) var importProgress: Double?
     private(set) var notice: Notice?
@@ -76,11 +78,13 @@ final class AppModel {
     func file(of book: Book) -> URL? { library?.file(of: book.edition) }
 
     func open(_ book: Book, at page: Int? = nil) {
+        shelf.close()
         target = page
         openBook = book
     }
     func show(_ screen: Screen) {
         self.screen = screen
+        shelf.close()
         openBook = nil
         isFocused = false
     }
@@ -278,7 +282,7 @@ final class AppModel {
         do {
             let added = try await library.restore(from: url)
             try await reload()
-            say("The backup is restored", "Books added: \(added.books). Notes added or updated: \(added.notes). What you already had is still here.")
+            say("The backup is restored", "Books added: \(added.books). Notes added or updated: \(added.notes). Notebooks added or updated: \(added.notebooks). What you already had is still here.")
         } catch BackupError.notFolio {
             say(title, "This is not a Folio backup.")
         } catch BackupError.newerVersion {
@@ -294,7 +298,12 @@ final class AppModel {
 
     func librarySize() async -> Int { await library?.size() ?? 0 }
 
-    private func write(_ work: @escaping (Library) async throws -> Void) {
+    /// The library, once everything before is saved.
+    func settled() async -> Library? {
+        await lastWrite?.value
+        return library
+    }
+    func write(_ work: @escaping (Library) async throws -> Void) {
         guard let library else { return }
         // One after another, so an old version of a note can never land after a new one.
         let before = lastWrite
@@ -364,6 +373,7 @@ final class AppModel {
         sheets = try await library.sheets()
         items = try await library.sheetItems()
         sessions = try await library.sessions()
+        try await shelf.load(from: library)
     }
 
     private func explain(_ error: Error) {

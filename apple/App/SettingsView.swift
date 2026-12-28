@@ -74,10 +74,10 @@ struct SettingsView: View {
                                 if isWorking { Spacer(); ProgressView() }
                             }
                         }
-                        .disabled(isWorking || model.books.isEmpty)
+                        .disabled(isWorking || (model.books.isEmpty && model.shelf.notebooks.isEmpty))
                         Button("Restore from a backup") { isRestoring = true }.disabled(isWorking)
                         LabeledContent("Library on this iPad") { Text(Int64(size), format: .byteCount(style: .file)) }
-                    } header: { head("Backup") } footer: { foot("One file with your books, notes, handwriting and statistics. It also opens in the web version. It is not encrypted, and API keys are never in it.") }
+                    } header: { head("Backup") } footer: { foot("One file with your books, notebooks, notes, handwriting and statistics. It also opens in the web version, which does not show notebooks yet. It is not encrypted, and API keys are never in it.") }
 
                     Section {
                         LabeledContent("Version") { Text(verbatim: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") }
