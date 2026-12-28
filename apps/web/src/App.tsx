@@ -15,14 +15,14 @@ export function openNote(bookId: string, a: Annotation) {
   openBook(bookId);
 }
 
-const TABS: [string, string, IconName][] = [["", "کتابخانه", "library"], ["reading", "خواندن", "reading"], ["notes", "یادداشت‌ها", "notes"], ["settings", "تنظیمات", "gear"]];
+const TABS: [string, string, IconName][] = [["", "کتابخانه", "library"], ["reading", "در حال خواندن", "reading"], ["notes", "یادداشت‌ها", "notes"], ["settings", "تنظیمات", "gear"]];
 
 function Rail({ page }: { page: string }) {
   return (
     <header className="rail">
       <a className="brand" href="#/" aria-label="Folio، کتابخانه">
-        <img src="./favicon.svg" alt="" width="40" height="40" />
-        <span lang="en" dir="ltr">Folio</span>
+        <img src="./favicon.svg" alt="" width="44" height="44" />
+        <span lang="en" dir="ltr">FOLIO</span>
       </a>
       <nav aria-label="بخش‌ها">
         {TABS.map(([to, name, icon]) => (
