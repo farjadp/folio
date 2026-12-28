@@ -1,0 +1,139 @@
+@import "tailwindcss";
+@import "@fontsource-variable/vazirmatn/wght.css";
+@import "@fontsource-variable/crimson-pro/wght.css";
+@import "@fontsource/amiri/arabic-400.css";
+@import "@fontsource/amiri/arabic-700.css";
+
+/* The values of apple/App/Theme.swift and apps/web/src/tokens.css. */
+:root {
+  --desk: #e6e2d9;
+  --bg: #f8f4eb;
+  --sheet: #fefcf8;
+  --text: #35332f;
+  --ink: #192d42;
+  --muted: #615e59;
+  --line: #d9d4c8;
+  --cloth: #192d42;
+  --button: #192d42;
+  --on-button: #f8f4eb;
+  --clay: #8f4c38;
+  --mark: #fbdfa7;
+  --edge: #c9c6be;
+  --shade: 53 51 47;
+  color-scheme: light;
+}
+/* Night is written twice: once for the system's choice, once for the reader's own. CSS has no way to share them. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --desk: #04131f; --bg: #071d31; --sheet: #0d2438; --text: #ece6d9; --ink: #ece6d9; --muted: #c9c6be; --line: #35485e;
+    --cloth: #20384f; --button: #b39b68; --on-button: #071d31; --clay: #eda995; --mark: #56441a; --edge: #35485e; --shade: 0 0 0;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --desk: #04131f; --bg: #071d31; --sheet: #0d2438; --text: #ece6d9; --ink: #ece6d9; --muted: #c9c6be; --line: #35485e;
+  --cloth: #20384f; --button: #b39b68; --on-button: #071d31; --clay: #eda995; --mark: #56441a; --edge: #35485e; --shade: 0 0 0;
+  color-scheme: dark;
+}
+
+/* A window with room for larger print on the pages of the open book. */
+@custom-variant tall (@media (min-height: 860px));
+
+@theme inline {
+  --color-*: initial;
+  --color-desk: var(--desk);
+  --color-bg: var(--bg);
+  --color-sheet: var(--sheet);
+  --color-text: var(--text);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-cloth: var(--cloth);
+  --color-button: var(--button);
+  --color-on-button: var(--on-button);
+  --color-clay: var(--clay);
+  --color-mark: var(--mark);
+  --color-navy: #192d42;
+  --color-brass: #b39b68;
+  --color-ivory: #f8f4eb;
+  --font-ui: "Vazirmatn Variable", system-ui, sans-serif;
+  /* Crimson Pro has no Persian letters, so Amiri draws those. */
+  --font-print: "Crimson Pro Variable", "Amiri", Georgia, "Noto Naskh Arabic", serif;
+}
+
+@layer base {
+  html { background: var(--bg); color: var(--text); font-family: var(--font-ui); scrollbar-color: var(--edge) transparent; }
+  ::selection { background: var(--mark); color: var(--text); }
+  :focus-visible { outline: 3px solid var(--color-brass); outline-offset: 3px; border-radius: 4px; }
+  /* Amiri sits lower and smaller than Crimson Pro at the same size. */
+  :lang(fa) { --print-leading: 1.95; }
+  :lang(en) { --print-leading: 1.6; }
+}
+
+@utility print { font-family: var(--font-print); line-height: var(--print-leading); }
+@utility press {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding-inline: 1.25rem; border-radius: 8px;
+  background: var(--button); color: var(--on-button); font-weight: 600; font-family: var(--font-ui); font-size: 1rem; line-height: 1.4;
+  &:hover { background: color-mix(in srgb, var(--button) 88%, var(--color-brass)); }
+  &:disabled { opacity: 0.6; }
+}
+@utility quiet-link {
+  color: var(--ink); text-decoration: underline; text-decoration-color: var(--color-brass); text-decoration-thickness: 2px; text-underline-offset: 0.35em;
+  &:hover { text-decoration-color: currentcolor; }
+}
+@utility field {
+  min-height: 48px; width: 100%; padding-inline: 0.9rem; border: 1px solid var(--muted); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 1rem;
+}
+@utility plate {
+  display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px;
+}
+
+/* The open book of the home page.
+   Without JavaScript, on phones, with Reduce Motion, or when the text does not fit: loose sheets, one under the other.
+   With html.turn (set by first.js, before the first paint): one open book, and scrolling turns its pages. */
+@layer components {
+  .leaf {
+    position: relative; display: flex; flex-direction: column; padding: 2rem 1.5rem 3.5rem; background: var(--sheet); border-radius: 3px;
+    box-shadow: 0 1px 0 var(--edge), 0 14px 30px -18px rgb(var(--shade) / 0.45);
+  }
+  .leaf::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+  /* The light falls away towards the spine: at the end of a first page, at the start of a second one. */
+  .leaf:nth-child(odd)::after { background: linear-gradient(to var(--spine), transparent 88%, rgb(var(--shade) / 0.13)); }
+  .leaf:nth-child(even)::after { background: linear-gradient(to var(--fore), transparent 88%, rgb(var(--shade) / 0.13)); }
+  [dir="ltr"] { --spine: right; --fore: left; }
+  [dir="rtl"] { --spine: left; --fore: right; }
+  .leaf-no { position: absolute; bottom: 1.1rem; }
+  .leaf:nth-child(odd) .leaf-no { inset-inline-start: 1.5rem; }
+  .leaf:nth-child(even) .leaf-no { inset-inline-end: 1.5rem; }
+  .book-tools, .fold, .cast, .stack, .ribbon { display: none; }
+}
+
+/* Outside the layers, so that it wins over the classes of the loose sheets. */
+html.turn {
+  .book-track { height: calc(4 * 95vh + 100vh - 72px); /* Five spreads, four turns. */ }
+  .book-stage { position: sticky; top: 72px; height: calc(100vh - 72px); min-height: 560px; display: grid; place-content: center; justify-items: center; gap: 14px; overflow: clip; }
+  .book {
+    position: relative; display: block; width: min(1200px, 100vw - 128px, (100vh - 190px) * 1.62); height: min(100vh - 190px, 740px); max-width: none; padding: 0; margin: 0;
+    &::before { content: ""; position: absolute; inset: -11px -14px; background: var(--cloth); border-radius: 7px; box-shadow: 0 30px 50px -26px rgb(var(--shade) / 0.7), 0 2px 4px rgb(var(--shade) / 0.25); }
+  }
+  .leaf {
+    position: absolute; top: 0; width: 50%; height: 100%; overflow: hidden; padding: clamp(1.75rem, 4.2vh, 3rem) clamp(2rem, 3.4vw, 3.4rem) 3.4rem; border-radius: 0; box-shadow: none;
+  }
+  .leaf:nth-child(odd) { inset-inline-start: 0; }
+  .leaf:nth-child(even) { inset-inline-start: 50%; }
+  /* Until the script has placed them. Clipped pages stay in the page for screen readers and for Find. */
+  .leaf:nth-child(n + 3) { clip-path: inset(0 100% 0 0); }
+  .leaf:nth-child(odd) .leaf-no { inset-inline-start: clamp(2rem, 3.4vw, 3.4rem); }
+  .leaf:nth-child(even) .leaf-no { inset-inline-end: clamp(2rem, 3.4vw, 3.4rem); }
+  .book-tools { display: flex; }
+  .fold, .cast { display: block; position: absolute; top: 0; height: 100%; left: 50%; pointer-events: none; opacity: 0; z-index: 60; }
+  .fold { width: 130px; margin-left: -90px; background: linear-gradient(to right, transparent, rgb(var(--shade) / 0.1) 30%, rgb(255 255 255 / 0.16) 52%, rgb(var(--shade) / 0.24) 69%, rgb(var(--shade) / 0.3) 69.5%, transparent); }
+  .cast { width: 46px; margin-left: -46px; background: linear-gradient(to left, rgb(var(--shade) / 0.24), transparent); }
+  /* The turn is drawn for a book that opens from the left; a Persian one is its mirror image. */
+  &[dir="rtl"] .fold { margin-left: -40px; transform-origin: center; background: linear-gradient(to left, transparent, rgb(var(--shade) / 0.1) 30%, rgb(255 255 255 / 0.16) 52%, rgb(var(--shade) / 0.24) 69%, rgb(var(--shade) / 0.3) 69.5%, transparent); }
+  &[dir="rtl"] .cast { margin-left: 0; background: linear-gradient(to right, rgb(var(--shade) / 0.24), transparent); }
+  .stack { display: block; position: absolute; top: 3px; bottom: 3px; width: 11px; background: repeating-linear-gradient(to right, var(--sheet) 0 1.5px, var(--edge) 1.5px 2.5px); }
+  .stack-read { inset-inline-end: 100%; }
+  .stack-left { inset-inline-start: 100%; }
+  .ribbon { display: block; position: absolute; top: calc(100% - 4px); left: calc(50% - 7px); width: 14px; height: 40px; background: var(--color-brass); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%); }
+}
