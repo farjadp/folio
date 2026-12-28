@@ -254,11 +254,7 @@ struct EpubReaderView: View {
 
     private func footnote(_ note: EpubReader.Footnote, _ reader: EpubReader) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            ViewThatFits(in: .vertical) {
-                words(note.text)
-                ScrollView { words(note.text) }
-            }
-            .frame(maxHeight: 220)
+            Group { if note.text.count > 400 { ScrollView { words(note.text) }.frame(height: 220) } else { words(note.text) } }
             .environment(\.layoutDirection, guessDirection(note.text) == .rtl ? .rightToLeft : .leftToRight)
             HStack {
                 Button("Go to the note") {

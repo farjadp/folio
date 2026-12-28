@@ -178,7 +178,13 @@ final class EpubReadingTests: FolioTestCase {
         keep("e13-notebook")
         app.buttons["Go to page"].firstMatch.tap()
         page(app, "Part 1, page 1 of", timeout: 90)
+        app.buttons["Next page"].tap()
+        page(app, "Part 1, page 2 of")
         app.buttons["Statistics"].firstMatch.tap()
+        // Two pages lie open, so one turn is two pages. The first run may have saved its own turn before it was stopped.
+        let turned = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Pages turned' AND (label CONTAINS '2' OR label CONTAINS '3' OR label CONTAINS '4')")).firstMatch
+        let number = app.staticTexts.matching(NSPredicate(format: "label == '2' OR label == '4' OR label == '3'")).firstMatch
+        XCTAssertTrue(turned.waitForExistence(timeout: 5) || number.waitForExistence(timeout: 5))
         rest()
         keep("e14-statistics")
     }

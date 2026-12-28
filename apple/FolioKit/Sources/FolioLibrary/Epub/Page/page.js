@@ -33,7 +33,12 @@
     for (const prop of [...style]) {
       const v = style.getPropertyValue(prop);
       // "serif" alone would be a typeface without good Persian letters. A face the book names itself comes first and stays.
-      if (prop === "font-family") style.setProperty(prop, v.replace(/(^|,)\s*serif\s*(?=,|$)/g, "$1 var(--serif)"), style.getPropertyPriority(prop));
+      // A named face that is not on this iPad falls back to ours too.
+      if (prop === "font-family" && v && !/var\(|^(inherit|initial|unset|revert|revert-layer)$/.test(v)) {
+        const ours = v.replace(/(^|,)\s*serif\s*(?=,|$)/g, "$1 var(--serif)");
+        const ends = /var\(|(^|,)\s*(sans-serif|monospace|cursive|fantasy|math|system-ui|ui-[a-z-]+)\s*$/.test(ours);
+        style.setProperty(prop, ends ? ours : `${ours}, var(--serif)`, style.getPropertyPriority(prop));
+      }
       if (/url\(|image-set\(|expression\(/i.test(v) || (prop === "position" && /fixed|sticky/.test(v))) style.removeProperty(prop);
     }
   }
