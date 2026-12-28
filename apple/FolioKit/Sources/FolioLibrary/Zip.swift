@@ -72,10 +72,14 @@ final class ZipWriter {
 
 /// Reads entries by name. Names are only keys, never paths, so an entry cannot be written outside its place.
 final class ZipReader {
-    private struct Entry { var method: Int, crc: UInt32, packed: Int, size: Int, offset: Int }
+    private struct Entry { var method: Int, crc: UInt32, packed: Int, size: Int, offset: Int, isLocked: Bool }
     private let file: Data
     private var entries: [String: Entry] = [:]
     var names: [String] { Array(entries.keys) }
+    /// What the archive says each entry will be when opened. `data` never gives more than this.
+    var sizes: [Int] { entries.values.map(\.size) }
+    var hasLockedEntries: Bool { entries.values.contains(where: \.isLocked) }
+    func size(of name: String) -> Int? { entries[name]?.size }
 
     init(url: URL) throws {
         file = try Data(contentsOf: url, options: .alwaysMapped)
@@ -92,7 +96,7 @@ final class ZipReader {
             let name = file.u16(at + 28)
             guard at + 46 + name <= file.count else { throw ZipError.damaged }
             let key = String(decoding: file[(at + 46) ..< (at + 46 + name)], as: UTF8.self)
-            entries[key] = Entry(method: file.u16(at + 10), crc: UInt32(file.u32(at + 16)), packed: file.u32(at + 20), size: file.u32(at + 24), offset: file.u32(at + 42))
+            entries[key] = Entry(method: file.u16(at + 10), crc: UInt32(file.u32(at + 16)), packed: file.u32(at + 20), size: file.u32(at + 24), offset: file.u32(at + 42), isLocked: file.u16(at + 8) & 1 == 1)
             at += 46 + name + file.u16(at + 30) + file.u16(at + 32)
         }
     }

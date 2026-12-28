@@ -3,7 +3,7 @@ import FolioCore
 import Foundation
 
 public enum LibraryError: Error, Equatable, Sendable {
-    case unsupported, epubNotYet, corrupt, password, noSpace, unreadable
+    case unsupported, corrupt, password, drm, tooLarge, noSpace, unreadable
     /// The data was written by a newer Folio. It is left alone.
     case newerData
 }
@@ -48,12 +48,14 @@ public actor Library {
 
         let (hash, size) = try await Self.copy(source, to: temporary, progress: progress)
         if let book = try books(sha256: hash).first { return .duplicate(book) }
-        let meta = try readPdf(at: temporary)
+        // Looks at the bytes, not at the name.
+        let format: BookFormat = try Self.isArchive(temporary) ? .epub : .pdf
+        let meta = try format == .epub ? readEpub(at: temporary) : readPdf(at: temporary)
         try Task.checkCancellation()
 
         let at = stamp()
         let name = source.lastPathComponent
-        let edition = Edition(id: UUID().uuidString.lowercased(), format: .pdf, fileName: name, sha256: hash, sizeBytes: size, importedAt: at)
+        let edition = Edition(id: UUID().uuidString.lowercased(), format: format, fileName: name, sha256: hash, sizeBytes: size, importedAt: at)
         let book = Book(
             id: UUID().uuidString.lowercased(), title: bookTitle(meta.title, fileName: name),
             author: meta.author, direction: meta.direction, cover: meta.cover, edition: edition, createdAt: at, updatedAt: at
@@ -130,7 +132,13 @@ public actor Library {
     /// Looks at the bytes, not at the name.
     private static func checkKind(_ head: Data) throws {
         if head.prefix(1024).range(of: Data("%PDF-".utf8)) != nil { return }
-        throw head.starts(with: [0x50, 0x4B]) ? LibraryError.epubNotYet : LibraryError.unsupported
+        guard head.starts(with: [0x50, 0x4B, 3, 4]) else { throw LibraryError.unsupported }
+    }
+    /// An EPUB is a ZIP archive. Whether it really is a book is checked when it is read.
+    private static func isArchive(_ url: URL) throws -> Bool {
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        return try file.read(upToCount: 4) == Data([0x50, 0x4B, 3, 4])
     }
 
     // MARK: Records
@@ -241,7 +249,7 @@ public actor Library {
         else { throw BackupError.notFolio }
         guard manifest.version <= BackupManifest.version else { throw BackupError.newerVersion }
         guard let json = try? zip.data("data.json", limit: 1 << 30), sha256(json) == manifest.dataSha256,
-              let incoming = try? JSONDecoder().decode(LibraryData.self, from: json), incoming.isWhole(manifest)
+              let incoming = try? JSONDecoder().decode(LibraryData.self, from: mendHalfLetters(json)), incoming.isWhole(manifest)
         else { throw BackupError.damaged }
 
         var staged: [(from: URL, to: URL)] = []

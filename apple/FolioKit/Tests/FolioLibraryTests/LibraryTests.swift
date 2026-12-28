@@ -84,7 +84,7 @@ final class LibraryTests: XCTestCase {
         try await assertImportFails(.unsupported, write(Data("hello".utf8), "a.pdf"))
         try await assertImportFails(.corrupt, write(Data(), "empty.pdf"))
         try await assertImportFails(.corrupt, write(Data("%PDF-1.7\nnothing else".utf8), "broken.pdf"))
-        try await assertImportFails(.epubNotYet, write(Data([0x50, 0x4B, 3, 4]), "book.epub"))
+        try await assertImportFails(.corrupt, write(Data([0x50, 0x4B, 3, 4]), "book.epub"))
         try await assertImportFails(.unreadable, root.appendingPathComponent("missing.pdf"))
         let locked = root.appendingPathComponent("locked.pdf")
         let document = try XCTUnwrap(PDFDocument(url: fixture("english")))

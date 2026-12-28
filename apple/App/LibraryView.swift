@@ -178,14 +178,14 @@ struct LibraryView: View {
     }
 
     private var addButton: some View {
-        Button("Add PDF", systemImage: "plus") { pick(several: false) }
+        Button("Add book", systemImage: "plus") { pick(several: false) }
             .buttonStyle(MainButton())
             .contextMenu { Button("Add several files", systemImage: "plus.square.on.square") { pick(several: true) } }
         .disabled(!model.isReady)
         .accessibilityIdentifier("add")
     }
 
-    /// Only there when a PDF was copied in another app. Looking at the kind of content does not read it, so the system asks nothing.
+    /// Only there when a book was copied in another app. Looking at the kind of content does not read it, so the system asks nothing.
     @ViewBuilder private var pasteButton: some View {
         if canPaste { PasteButton(supportedContentTypes: BookFiles.accepted, payloadAction: model.receive).tint(Palette.button).disabled(!model.isReady) }
     }
@@ -193,7 +193,7 @@ struct LibraryView: View {
     private var empty: some View {
         VStack(spacing: 16) {
             Text("Bring your first book").font(.folio(24, .semibold)).foregroundStyle(Palette.ink)
-            Text("Choose a PDF from Files, drag it here, or share it to Folio from another app such as Telegram. Folio keeps its own copy on this device and never changes your file.")
+            Text("Choose a PDF or an EPUB from Files, drag it here, or share it to Folio from another app such as Telegram. Folio keeps its own copy on this device and never changes your file.")
                 .font(.folio(16)).foregroundStyle(Palette.muted).multilineTextAlignment(.center).frame(maxWidth: 440)
             addButton
             pasteButton

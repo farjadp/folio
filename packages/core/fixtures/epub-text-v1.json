@@ -1,0 +1,1220 @@
+{
+ "note": "Made by make-epub-text.mjs with the web reader. Do not edit.",
+ "version": 1,
+ "books": [
+  {
+   "name": "odd",
+   "title": "Odd",
+   "author": "",
+   "language": "en",
+   "direction": null,
+   "toc": [],
+   "chapters": [
+    {
+     "href": "c0.xhtml",
+     "about": "line ends",
+     "text": "one\ntwo\nthree\nfour\nfive",
+     "length": 23,
+     "sha256": "42064da518ab63d9fbf594e39f6147ee429d6c1637b0855b4894f7a6d68d2df1",
+     "places": [
+      {
+       "start": 0,
+       "end": 3,
+       "quote": "one",
+       "prefix": "",
+       "suffix": "\ntwo\nthree\nfour\nfive",
+       "progression": 0
+      },
+      {
+       "start": 7,
+       "end": 23,
+       "quote": "\nthree\nfour\nfive",
+       "prefix": "one\ntwo",
+       "suffix": "",
+       "progression": 0.30434782608695654
+      },
+      {
+       "start": 14,
+       "end": 23,
+       "quote": "four\nfive",
+       "prefix": "one\ntwo\nthree\n",
+       "suffix": "",
+       "progression": 0.6086956521739131
+      },
+      {
+       "start": 22,
+       "end": 23,
+       "quote": "e",
+       "prefix": "one\ntwo\nthree\nfour\nfiv",
+       "suffix": "",
+       "progression": 0.9565217391304348
+      }
+     ]
+    },
+    {
+     "href": "c1.xhtml",
+     "about": "cdata and comments",
+     "text": "a <b>kept as text</b> & z",
+     "length": 25,
+     "sha256": "3582fa7191232bc746bad004c77184534b87a84f07a960f34fbb0328ed37249d",
+     "places": [
+      {
+       "start": 0,
+       "end": 3,
+       "quote": "a <",
+       "prefix": "",
+       "suffix": "b>kept as text</b> & z",
+       "progression": 0
+      },
+      {
+       "start": 7,
+       "end": 25,
+       "quote": "pt as text</b> & z",
+       "prefix": "a <b>ke",
+       "suffix": "",
+       "progression": 0.28
+      },
+      {
+       "start": 16,
+       "end": 25,
+       "quote": "t</b> & z",
+       "prefix": "a <b>kept as tex",
+       "suffix": "",
+       "progression": 0.64
+      },
+      {
+       "start": 24,
+       "end": 25,
+       "quote": "z",
+       "prefix": "a <b>kept as text</b> & ",
+       "suffix": "",
+       "progression": 0.96
+      }
+     ]
+    },
+    {
+     "href": "c2.xhtml",
+     "about": "dropped parts",
+     "text": "inend",
+     "length": 5,
+     "sha256": "7ba8d425765f15375f5423dfac863b77bcd249dee72c15d4ab2ae73144c4d099",
+     "places": [
+      {
+       "start": 0,
+       "end": 3,
+       "quote": "ine",
+       "prefix": "",
+       "suffix": "nd",
+       "progression": 0
+      },
+      {
+       "start": 1,
+       "end": 5,
+       "quote": "nend",
+       "prefix": "i",
+       "suffix": "",
+       "progression": 0.2
+      },
+      {
+       "start": 3,
+       "end": 5,
+       "quote": "nd",
+       "prefix": "ine",
+       "suffix": "",
+       "progression": 0.6
+      },
+      {
+       "start": 4,
+       "end": 5,
+       "quote": "d",
+       "prefix": "inen",
+       "suffix": "",
+       "progression": 0.8
+      }
+     ]
+    },
+    {
+     "href": "c3.xhtml",
+     "about": "unknown tags",
+     "text": "a kept inside bonetwo",
+     "length": 21,
+     "sha256": "88ebfa29003141ec981a717c4dc1c3223e53aa65f7bc081793f31aa4e24b1a57",
+     "places": [
+      {
+       "start": 0,
+       "end": 3,
+       "quote": "a k",
+       "prefix": "",
+       "suffix": "ept inside bonetwo",
+       "progression": 0
+      },
+      {
+       "start": 6,
+       "end": 21,
+       "quote": " inside bonetwo",
+       "prefix": "a kept",
+       "suffix": "",
+       "progression": 0.2857142857142857
+      },
+      {
+       "start": 13,
+       "end": 21,
+       "quote": " bonetwo",
+       "prefix": "a kept inside",
+       "suffix": "",
+       "progression": 0.6190476190476191
+      },
+      {
+       "start": 20,
+       "end": 21,
+       "quote": "o",
+       "prefix": "a kept inside bonetw",
+       "suffix": "",
+       "progression": 0.9523809523809523
+      }
+     ]
+    },
+    {
+     "href": "c4.xhtml",
+     "about": "svg and math",
+     "text": "xy a=2 z",
+     "length": 8,
+     "sha256": "de629561c93b490c441ea54c8af50bfe85c697651483015492cbe20cdbcb00d7",
+     "places": [
+      {
+       "start": 0,
+       "end": 3,
+       "quote": "xy ",
+       "prefix": "",
+       "suffix": "a=2 z",
+       "progression": 0
+      },
+      {
+       "start": 2,
+       "end": 8,
+       "quote": " a=2 z",
+       "prefix": "xy",
+       "suffix": "",
+       "progression": 0.25
+      },
+      {
+       "start": 5,
+       "end": 8,
+       "quote": "2 z",
+       "prefix": "xy a=",
+       "suffix": "",
+       "progression": 0.625
+      },
+      {
+       "start": 7,
+       "end": 8,
+       "quote": "z",
+       "prefix": "xy a=2 ",
+       "suffix": "",
+       "progression": 0.875
+      }
+     ]
+    },
+    {
+     "href": "c5.xhtml",
+     "about": "ruby and tables",
+     "text": "漢(kan)c12",
+     "length": 9,
+     "sha256": "027e9963595539c6f84091070ec8361ae0db54ce9229e455c4c2b280ba725d7b",
+     "places": [
+      {
+       "start": 0,
+       "end": 3,
+       "quote": "漢(k",
+       "prefix": "",
+       "suffix": "an)c12",
+       "progression": 0
+      },
+      {
+       "start": 2,
+       "end": 9,
+       "quote": "kan)c12",
+       "prefix": "漢(",
+       "suffix": "",
+       "progression": 0.2222222222222222
+      },
+      {
+       "start": 5,
+       "end": 9,
+       "quote": ")c12",
+       "prefix": "漢(kan",
+       "suffix": "",
+       "progression": 0.5555555555555556
+      },
+      {
+       "start": 8,
+       "end": 9,
+       "quote": "2",
+       "prefix": "漢(kan)c1",
+       "suffix": "",
+       "progression": 0.8888888888888888
+      }
+     ]
+    },
+    {
+     "href": "c6.xhtml",
+     "about": "wide letters",
+     "text": "🙂 family 👩‍👩‍👧 é  nbsp 📖 & <tag>",
+     "length": 38,
+     "sha256": "fbc2d683a39e51c9fdb7aeb3ad4fb720a9d4ca404875ae1e5aaf341ed87a3858",
+     "places": [
+      {
+       "start": 0,
+       "end": 3,
+       "quote": "🙂 ",
+       "prefix": "",
+       "suffix": "family 👩‍👩‍👧 é  nbsp 📖 & <t",
+       "progression": 0
+      },
+      {
+       "start": 24,
+       "end": 38,
+       "quote": "bsp 📖 & <tag>",
+       "prefix": "🙂 family 👩‍👩‍👧 é  n",
+       "suffix": "",
+       "progression": 0.631578947368421
+      },
+      {
+       "start": 36,
+       "end": 38,
+       "quote": "g>",
+       "prefix": "amily 👩‍👩‍👧 é  nbsp 📖 & <ta",
+       "suffix": "",
+       "progression": 0.9473684210526315
+      }
+     ]
+    },
+    {
+     "href": "c7.xhtml",
+     "about": "Persian",
+     "text": "می‌خواهم «کتاب» را در ۱۴۰۴ (2025) بخوانم؛ كتاب عربي هم هست.",
+     "length": 59,
+     "sha256": "02e6ccf4d67bb95bac9a01b74d2b589f18f3459bd0af2ad92a52d496a32e08a8",
+     "places": [
+      {
+       "start": 1,
+       "end": 4,
+       "quote": "ی‌خ",
+       "prefix": "م",
+       "suffix": "واهم «کتاب» را در ۱۴۰۴ (2025) بخ",
+       "progression": 0.01694915254237288
+      },
+      {
+       "start": 18,
+       "end": 58,
+       "quote": " در ۱۴۰۴ (2025) بخوانم؛ كتاب عربي هم هست",
+       "prefix": "می‌خواهم «کتاب» را",
+       "suffix": ".",
+       "progression": 0.3050847457627119
+      },
+      {
+       "start": 37,
+       "end": 59,
+       "quote": "انم؛ كتاب عربي هم هست.",
+       "prefix": "اهم «کتاب» را در ۱۴۰۴ (2025) بخو",
+       "suffix": "",
+       "progression": 0.6271186440677966
+      },
+      {
+       "start": 57,
+       "end": 59,
+       "quote": "ت.",
+       "prefix": "۴ (2025) بخوانم؛ كتاب عربي هم هس",
+       "suffix": "",
+       "progression": 0.9661016949152542
+      }
+     ]
+    },
+    {
+     "href": "c8.xhtml",
+     "about": "broken XML",
+     "text": "firstsecond   boldbothitaliclinecellafter",
+     "length": 41,
+     "sha256": "542d26db075d2bc6da8d7fd47cedbf97d2eef0831c56fb1714fd135000683e07",
+     "places": [
+      {
+       "start": 0,
+       "end": 3,
+       "quote": "fir",
+       "prefix": "",
+       "suffix": "stsecond   boldbothitaliclinecel",
+       "progression": 0
+      },
+      {
+       "start": 12,
+       "end": 41,
+       "quote": "  boldbothitaliclinecellafter",
+       "prefix": "firstsecond ",
+       "suffix": "",
+       "progression": 0.2926829268292683
+      },
+      {
+       "start": 26,
+       "end": 41,
+       "quote": "iclinecellafter",
+       "prefix": "firstsecond   boldbothital",
+       "suffix": "",
+       "progression": 0.6341463414634146
+      },
+      {
+       "start": 39,
+       "end": 41,
+       "quote": "er",
+       "prefix": "cond   boldbothitaliclinecellaft",
+       "suffix": "",
+       "progression": 0.9512195121951219
+      }
+     ]
+    },
+    {
+     "href": "c9.xhtml",
+     "about": "named entity in XML",
+     "text": "café — end",
+     "length": 10,
+     "sha256": "f1877feb668bbb027bbc4a9fce42231d3c6b5f6dfd2cda2fb35ca9da2e7449ee",
+     "places": [
+      {
+       "start": 0,
+       "end": 3,
+       "quote": "caf",
+       "prefix": "",
+       "suffix": "é — end",
+       "progression": 0
+      },
+      {
+       "start": 3,
+       "end": 10,
+       "quote": "é — end",
+       "prefix": "caf",
+       "suffix": "",
+       "progression": 0.3
+      },
+      {
+       "start": 6,
+       "end": 10,
+       "quote": " end",
+       "prefix": "café —",
+       "suffix": "",
+       "progression": 0.6
+      },
+      {
+       "start": 9,
+       "end": 10,
+       "quote": "d",
+       "prefix": "café — en",
+       "suffix": "",
+       "progression": 0.9
+      }
+     ]
+    },
+    {
+     "href": "c10.xhtml",
+     "about": "no body",
+     "text": "",
+     "length": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "places": []
+    },
+    {
+     "href": "c11.xhtml",
+     "about": "white space",
+     "text": "\n\n    a\t b \n\n x\n  y\n",
+     "length": 20,
+     "sha256": "91b8466300abb09ade5fc431bb2cfd6c8d125060447790412781bec363809d60",
+     "places": [
+      {
+       "start": 6,
+       "end": 20,
+       "quote": "a\t b \n\n x\n  y\n",
+       "prefix": "\n\n    ",
+       "suffix": "",
+       "progression": 0.3
+      },
+      {
+       "start": 12,
+       "end": 20,
+       "quote": "\n x\n  y\n",
+       "prefix": "\n\n    a\t b \n",
+       "suffix": "",
+       "progression": 0.6
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "english",
+   "title": "The Salt Ledger",
+   "author": "Sample Author",
+   "language": "en",
+   "direction": "ltr",
+   "toc": [
+    {
+     "label": "Chapter 1",
+     "target": "OEBPS/text/c0.xhtml#h0",
+     "depth": 0
+    },
+    {
+     "label": "Chapter 2",
+     "target": "OEBPS/text/c1.xhtml#h1",
+     "depth": 0
+    },
+    {
+     "label": "Chapter 3",
+     "target": "OEBPS/text/c2.xhtml#h2",
+     "depth": 0
+    },
+    {
+     "label": "Chapter 4",
+     "target": "OEBPS/text/c3.xhtml#h3",
+     "depth": 0
+    },
+    {
+     "label": "Chapter 5",
+     "target": "OEBPS/text/c4.xhtml#h4",
+     "depth": 0
+    },
+    {
+     "label": "Chapter 6",
+     "target": "OEBPS/text/c5.xhtml#h5",
+     "depth": 0
+    }
+   ],
+   "chapters": [
+    {
+     "href": "OEBPS/text/c0.xhtml",
+     "length": 9375,
+     "sha256": "2289e9145e4b3e5d5f45d86b94d8dc10079a4de832238be004148e5b05cb9e3d",
+     "places": [
+      {
+       "start": 187,
+       "end": 190,
+       "quote": "d t",
+       "prefix": "ast four. She had learned to rea",
+       "suffix": "he weather from the way the rope",
+       "progression": 0.019946666666666668
+      },
+      {
+       "start": 2906,
+       "end": 2946,
+       "quote": "rhaps” until the paper broke.\nWhat she w",
+       "prefix": "eone had underlined the word “pe",
+       "suffix": "anted was simple: a table, a lam",
+       "progression": 0.3099733333333333
+      },
+      {
+       "start": 6000,
+       "end": 6200,
+       "quote": "se before noon. Nobody in the village spoke of the lighthouse before noon. The harbour woke slowly, as if it had to remember its own name. By evening the wind had an opinion about everything. The harb",
+       "prefix": "he village spoke of the lighthou",
+       "suffix": "our woke slowly, as if it had to",
+       "progression": 0.64
+      },
+      {
+       "start": 9093,
+       "end": 9105,
+       "quote": "a counted th",
+       "prefix": " and the mirror into a road. Mar",
+       "suffix": "e boats twice and wrote the smal",
+       "progression": 0.96992
+      }
+     ]
+    },
+    {
+     "href": "OEBPS/text/c1.xhtml",
+     "length": 9142,
+     "sha256": "537b07ef90990aa2197709cfafd8fc16d4d4b7d325e65a4abc3499352056a60e",
+     "places": [
+      {
+       "start": 182,
+       "end": 185,
+       "quote": "ad ",
+       "prefix": "l, which everyone agreed was a b",
+       "suffix": "sign. The old clock struck eleve",
+       "progression": 0.019908116385911178
+      },
+      {
+       "start": 2834,
+       "end": 2874,
+       "quote": "t someone else had begun.\nThe old clock ",
+       "prefix": "olded the paper along a line tha",
+       "suffix": "struck eleven at a quarter past ",
+       "progression": 0.30999781229490264
+      },
+      {
+       "start": 5850,
+       "end": 6050,
+       "quote": "the paper broke. He folded the paper along a line that someone else had begun. She had learned to read the weather from the way the ropes creaked. Rain turned the square into a mirror, and the mirror ",
+       "prefix": "rlined the word “perhaps” until ",
+       "suffix": "into a road. He folded the paper",
+       "progression": 0.6399037409757165
+      },
+      {
+       "start": 8867,
+       "end": 8879,
+       "quote": "ke of the li",
+       "prefix": " noon.\nNobody in the village spo",
+       "suffix": "ghthouse before noon. Nobody in ",
+       "progression": 0.969919054911398
+      }
+     ]
+    },
+    {
+     "href": "OEBPS/text/c2.xhtml",
+     "length": 8311,
+     "sha256": "fa69f08c1484b908fa8d686ff8bfa4d40331297ee66f827f9dae08499ab089de",
+     "places": [
+      {
+       "start": 166,
+       "end": 169,
+       "quote": " th",
+       "prefix": "erlined the word “perhaps” until",
+       "suffix": "e paper broke. A letter arrived ",
+       "progression": 0.019973529057875104
+      },
+      {
+       "start": 2576,
+       "end": 2616,
+       "quote": " with no stamp and three different kinds",
+       "prefix": "t kinds of ink. A letter arrived",
+       "suffix": " of ink. A letter arrived with n",
+       "progression": 0.30995066778967634
+      },
+      {
+       "start": 5319,
+       "end": 5519,
+       "quote": "hthouse before noon. The old clock struck eleven at a quarter past four. She had learned to read the weather from the way the ropes creaked. The old clock struck eleven at a quarter past four.\nNobody ",
+       "prefix": " in the village spoke of the lig",
+       "suffix": "in the village spoke of the ligh",
+       "progression": 0.6399951871014319
+      },
+      {
+       "start": 8061,
+       "end": 8073,
+       "quote": "had learned ",
+       "prefix": "melled of salt and oranges. She ",
+       "suffix": "to read the weather from the way",
+       "progression": 0.9699193839489832
+      }
+     ]
+    },
+    {
+     "href": "OEBPS/text/c3.xhtml",
+     "length": 8730,
+     "sha256": "9a07a1532522f88c9adef120d519d1e51b59c80d9cb4be8a39e2c9cdbe2e8605",
+     "places": [
+      {
+       "start": 174,
+       "end": 177,
+       "quote": "on.",
+       "prefix": "poke of the lighthouse before no",
+       "suffix": " Between the two houses ran a pa",
+       "progression": 0.01993127147766323
+      },
+      {
+       "start": 2706,
+       "end": 2746,
+       "quote": "quarter past four. The ferry left withou",
+       "prefix": "he old clock struck eleven at a ",
+       "suffix": "t its bell, which everyone agree",
+       "progression": 0.3099656357388316
+      },
+      {
+       "start": 5587,
+       "end": 5787,
+       "quote": "in the village spoke of the lighthouse before noon. “You may keep the map,” he said, “but the coast has moved since.”\nBy evening the wind had an opinion about everything. A letter arrived with no stam",
+       "prefix": " the mirror into a road. Nobody ",
+       "suffix": "p and three different kinds of i",
+       "progression": 0.6399770904925544
+      },
+      {
+       "start": 8468,
+       "end": 8480,
+       "quote": "un. Someone ",
+       "prefix": "a line that someone else had beg",
+       "suffix": "had underlined the word “perhaps",
+       "progression": 0.9699885452462772
+      }
+     ]
+    },
+    {
+     "href": "OEBPS/text/c4.xhtml",
+     "length": 9042,
+     "sha256": "bed11327a2b4355f23faafb6cdbeaa2aac9fcde42c0e876d922fa3f96cbb2caf",
+     "places": [
+      {
+       "start": 180,
+       "end": 183,
+       "quote": ". S",
+       "prefix": " it had to remember its own name",
+       "suffix": "omeone had underlined the word “",
+       "progression": 0.019907100199071003
+      },
+      {
+       "start": 2803,
+       "end": 2843,
+       "quote": "nged to neither. The ferry left without ",
+       "prefix": " two houses ran a path that belo",
+       "suffix": "its bell, which everyone agreed ",
+       "progression": 0.30999778809997786
+      },
+      {
+       "start": 5786,
+       "end": 5986,
+       "quote": "She had learned to read the weather from the way the ropes creaked. A letter arrived with no stamp and three different kinds of ink. By evening the wind had an opinion about everything. The harbour wo",
+       "prefix": "perhaps” until the paper broke. ",
+       "suffix": "ke slowly, as if it had to remem",
+       "progression": 0.6399026763990268
+      },
+      {
+       "start": 8770,
+       "end": 8782,
+       "quote": "d three diff",
+       "prefix": " letter arrived with no stamp an",
+       "suffix": "erent kinds of ink. The old cloc",
+       "progression": 0.9699181596991816
+      }
+     ]
+    },
+    {
+     "href": "OEBPS/text/c5.xhtml",
+     "length": 10038,
+     "sha256": "51d506532cd11d9c35725d82b64e10902b7b78c47a91564d992ca2764f0a3511",
+     "places": [
+      {
+       "start": 200,
+       "end": 203,
+       "quote": "rne",
+       "prefix": "smaller number down. She had lea",
+       "suffix": "d to read the weather from the w",
+       "progression": 0.019924287706714484
+      },
+      {
+       "start": 3111,
+       "end": 3151,
+       "quote": " Every page of the ledger smelled of sal",
+       "prefix": "had an opinion about everything.",
+       "suffix": "t and oranges. A letter arrived ",
+       "progression": 0.3099222952779438
+      },
+      {
+       "start": 6424,
+       "end": 6624,
+       "quote": "erent kinds of ink. Someone had underlined the word “perhaps” until the paper broke.\nWhat she wanted was simple: a table, a lamp, and an unfinished sentence. “You may keep the map,” he said, “but the ",
+       "prefix": "ved with no stamp and three diff",
+       "suffix": "coast has moved since.” The harb",
+       "progression": 0.6399681211396693
+      },
+      {
+       "start": 9736,
+       "end": 9748,
+       "quote": " with no sta",
+       "prefix": "t kinds of ink. A letter arrived",
+       "suffix": "mp and three different kinds of ",
+       "progression": 0.9699143255628612
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "persian",
+   "title": "دفتر باران",
+   "author": "نویسندهٔ نمونه",
+   "language": "fa",
+   "direction": "rtl",
+   "toc": [
+    {
+     "label": "فصل اول: کوچه",
+     "target": "OEBPS/text/c0.xhtml#h0",
+     "depth": 0
+    },
+    {
+     "label": "فصل دوم: كتاب‌هاي تاريخي",
+     "target": "OEBPS/text/c1.xhtml#h1",
+     "depth": 0
+    },
+    {
+     "label": "فصل سوم: نامه",
+     "target": "OEBPS/text/c2.xhtml#h2",
+     "depth": 0
+    },
+    {
+     "label": "فصل چهارم: رودخانه",
+     "target": "OEBPS/text/c3.xhtml#h3",
+     "depth": 0
+    },
+    {
+     "label": "فصل پنجم: چراغ",
+     "target": "OEBPS/text/c4.xhtml#h4",
+     "depth": 0
+    }
+   ],
+   "chapters": [
+    {
+     "href": "OEBPS/text/c0.xhtml",
+     "length": 5889,
+     "sha256": "0549fd4a61487ad944a732049776a03ab5d44e313103a731679b9410aab95374",
+     "places": [
+      {
+       "start": 117,
+       "end": 120,
+       "quote": "ح ز",
+       "prefix": "همه‌جا را گرفته بود. باران از صب",
+       "suffix": "ود شروع شده بود و بوی خاک همه‌جا",
+       "progression": 0.019867549668874173
+      },
+      {
+       "start": 1825,
+       "end": 1865,
+       "quote": " کار برد. صدای ورق خوردن کاغذ از هر موسی",
+       "prefix": "henomenology را هوسرل در ۱۹۰۰ به",
+       "suffix": "قی‌ای آرام‌تر بود. او کتاب Being",
+       "progression": 0.30989981321107146
+      },
+      {
+       "start": 3768,
+       "end": 3968,
+       "quote": "می‌کرد. هر یادداشت حاشیه، گفت‌وگویی کوتاه با نویسنده است. مادر گفت: «نامه را روی میز بگذار، فردا می‌خوانیم.» او می‌خواست جمله را تمام کند، اما قلم از نوشتن ایستاد. او می‌خواست جمله را تمام کند، اما قل",
+       "prefix": "های کوچه بود و کسی کلیدش را گم ن",
+       "suffix": "م از نوشتن ایستاد.\nراه خانه را ا",
+       "progression": 0.6398369842078452
+      },
+      {
+       "start": 5712,
+       "end": 5724,
+       "quote": ". کتاب‌خانه ",
+       "prefix": "o در ۱۲ مهر منتشر شد (شمارهٔ 48)",
+       "suffix": "در انتهای کوچه بود و کسی کلیدش ر",
+       "progression": 0.9699439633214467
+      }
+     ]
+    },
+    {
+     "href": "OEBPS/text/c1.xhtml",
+     "length": 6266,
+     "sha256": "197ca65cbb6ca66b1769e12c11c59e1649cb30151cc3019a689cd3fd59c8e4be",
+     "places": [
+      {
+       "start": 125,
+       "end": 128,
+       "quote": "ا ر",
+       "prefix": " از نوشتن ایستاد. پدربزرگ واژه‌ه",
+       "suffix": "ا آرام می‌گفت، انگار هر کدام وزن",
+       "progression": 0.01994893073731248
+      },
+      {
+       "start": 1942,
+       "end": 1982,
+       "quote": "باران از صبح زود شروع شده بود و بوی خاک ",
+       "prefix": "gy را هوسرل در ۱۹۰۰ به کار برد. ",
+       "suffix": "همه‌جا را گرفته بود. پدربزرگ واژ",
+       "progression": 0.3099265879348867
+      },
+      {
+       "start": 4010,
+       "end": 4210,
+       "quote": "شهٔ قدیمی، ساحلی را نشان می‌داد که دیگر نبود. کتاب‌خانه در انتهای کوچه بود و کسی کلیدش را گم نمی‌کرد.\nمادر گفت: «نامه را روی میز بگذار، فردا می‌خوانیم.» نقشهٔ قدیمی، ساحلی را نشان می‌داد که دیگر نبود.",
+       "prefix": " ۱۲ مهر منتشر شد (شمارهٔ 48). نق",
+       "suffix": " چراغ کوچک اتاق تا نیمه‌شب روشن ",
+       "progression": 0.6399616980529843
+      },
+      {
+       "start": 6078,
+       "end": 6090,
+       "quote": "انتهای کوچه ",
+       "prefix": "، فردا می‌خوانیم.» کتاب‌خانه در ",
+       "suffix": "بود و کسی کلیدش را گم نمی‌کرد. ن",
+       "progression": 0.969996808171082
+      }
+     ]
+    },
+    {
+     "href": "OEBPS/text/c2.xhtml",
+     "length": 6268,
+     "sha256": "8b0509ccb1104a4fae9e1d88da0ceeb1fd5c84bfd2d7375709d55ab962307630",
+     "places": [
+      {
+       "start": 125,
+       "end": 128,
+       "quote": "ب ر",
+       "prefix": "هٔ 48). چراغ کوچک اتاق تا نیمه‌ش",
+       "suffix": "وشن بود. نقشهٔ قدیمی، ساحلی را ن",
+       "progression": 0.01994256541161455
+      },
+      {
+       "start": 1943,
+       "end": 1983,
+       "quote": "ند. او کتاب Being and Time را در ۳۲۰ صفح",
+       "prefix": "ده حرف نمی‌زدند؛ فقط چای می‌ریخت",
+       "suffix": "ه خلاصه کرد. راه خانه را از صدای",
+       "progression": 0.30998723675813655
+      },
+      {
+       "start": 4011,
+       "end": 4211,
+       "quote": "بود و کسی کلیدش را گم نمی‌کرد. کسی نمی‌دانست قطار کی می‌رسد، ولی همه منتظر بودند. هر یادداشت حاشیه، گفت‌وگویی کوتاه با نویسنده است. کسی نمی‌دانست قطار کی می‌رسد، ولی همه منتظر بودند. هر یادداشت حاشیه،",
+       "prefix": "انیم.» کتاب‌خانه در انتهای کوچه ",
+       "suffix": " گفت‌وگویی کوتاه با نویسنده است.",
+       "progression": 0.6399170389278876
+      },
+      {
+       "start": 6079,
+       "end": 6091,
+       "quote": "د و کسی کلید",
+       "prefix": "بود.\nکتاب‌خانه در انتهای کوچه بو",
+       "suffix": "ش را گم نمی‌کرد. چراغ کوچک اتاق ",
+       "progression": 0.9698468410976387
+      }
+     ]
+    },
+    {
+     "href": "OEBPS/text/c3.xhtml",
+     "length": 6545,
+     "sha256": "5773b08c1f7d46f53ec868b6e35dfab0444f2505d64fd601a7f83de0ec4935f5",
+     "places": [
+      {
+       "start": 130,
+       "end": 133,
+       "quote": "ا ق",
+       "prefix": "او می‌خواست جمله را تمام کند، ام",
+       "suffix": "لم از نوشتن ایستاد. نشانی دفتر: ",
+       "progression": 0.019862490450725745
+      },
+      {
+       "start": 2028,
+       "end": 2068,
+       "quote": "د شروع شده بود و بوی خاک همه‌جا را گرفته",
+       "prefix": "اد که دیگر نبود. باران از صبح زو",
+       "suffix": " بود. آن‌ها دربارهٔ آینده حرف نم",
+       "progression": 0.3098548510313216
+      },
+      {
+       "start": 4188,
+       "end": 4388,
+       "quote": "بوی خاک همه‌جا را گرفته بود. پنجرهٔ رو به حیاط همیشه نیمه‌باز می‌ماند. آن‌ها دربارهٔ آینده حرف نمی‌زدند؛ فقط چای می‌ریختند.\nدر سال ۱۳۵۷ خانه را فروختند و به شهر دیگری رفتند. کتاب‌خانه در انتهای کوچه ب",
+       "prefix": "باران از صبح زود شروع شده بود و ",
+       "suffix": "ود و کسی کلیدش را گم نمی‌کرد. ما",
+       "progression": 0.639877769289534
+      },
+      {
+       "start": 6348,
+       "end": 6360,
+       "quote": "ری رفتند. آن",
+       "prefix": "۳۵۷ خانه را فروختند و به شهر دیگ",
+       "suffix": "‌ها دربارهٔ آینده حرف نمی‌زدند؛ ",
+       "progression": 0.9699006875477464
+      }
+     ]
+    },
+    {
+     "href": "OEBPS/text/c4.xhtml",
+     "length": 6196,
+     "sha256": "3cc3150efa2a4af90a2ef0196979e495919028e47e0cab481fa6c39a9dd8dd5f",
+     "places": [
+      {
+       "start": 123,
+       "end": 126,
+       "quote": "ه پ",
+       "prefix": "ودند. راه خانه را از صدای رودخان",
+       "suffix": "یدا می‌کردند. او می‌خواست جمله ر",
+       "progression": 0.01985151710781149
+      },
+      {
+       "start": 1920,
+       "end": 1960,
+       "quote": "مهٔ Folio در ۱۲ مهر منتشر شد (شمارهٔ 48)",
+       "prefix": " از نوشتن ایستاد. نسخهٔ 2.5 برنا",
+       "suffix": ". راه خانه را از صدای رودخانه پی",
+       "progression": 0.3098773402194964
+      },
+      {
+       "start": 3965,
+       "end": 4165,
+       "quote": " قطار کی می‌رسد، ولی همه منتظر بودند. هر یادداشت حاشیه، گفت‌وگویی کوتاه با نویسنده است. چراغ کوچک اتاق تا نیمه‌شب روشن بود. آن‌ها دربارهٔ آینده حرف نمی‌زدند؛ فقط چای می‌ریختند. صدای ورق خوردن کاغذ از ",
+       "prefix": " نیمه‌باز می‌ماند. کسی نمی‌دانست",
+       "suffix": "هر موسیقی‌ای آرام‌تر بود. در سال",
+       "progression": 0.6399289864428663
+      },
+      {
+       "start": 6010,
+       "end": 6022,
+       "quote": "ماند. باران ",
+       "prefix": "هٔ رو به حیاط همیشه نیمه‌باز می‌",
+       "suffix": "از صبح زود شروع شده بود و بوی خا",
+       "progression": 0.9699806326662362
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "rich",
+   "title": "Pictures, Tables and Notes",
+   "author": "Sample Author",
+   "language": "en",
+   "direction": "ltr",
+   "toc": [
+    {
+     "label": "Pictures",
+     "target": "OEBPS/text/c0.xhtml",
+     "depth": 0
+    },
+    {
+     "label": "Tables",
+     "target": "OEBPS/text/c1.xhtml",
+     "depth": 0
+    },
+    {
+     "label": "Boats and rain",
+     "target": "OEBPS/text/c1.xhtml#table",
+     "depth": 1
+    }
+   ],
+   "chapters": [
+    {
+     "href": "OEBPS/text/c0.xhtml",
+     "length": 3990,
+     "sha256": "12b8344e8e3369b71dced0bec33d1c2fe818ecd748a712ce036ba87e2a2851f3",
+     "places": [
+      {
+       "start": 79,
+       "end": 82,
+       "quote": "eA ",
+       "prefix": "web page, or this note1.A pictur",
+       "suffix": "letter arrived with no stamp and",
+       "progression": 0.019799498746867168
+      },
+      {
+       "start": 1236,
+       "end": 1276,
+       "quote": "ed of salt and oranges. The harbour woke",
+       "prefix": ". Every page of the ledger smell",
+       "suffix": " slowly, as if it had to remembe",
+       "progression": 0.3097744360902256
+      },
+      {
+       "start": 2553,
+       "end": 2753,
+       "quote": "owly, as if it had to remember its own name. The old clock struck eleven at a quarter past four.\n“You may keep the map,” he said, “but the coast has moved since.” He folded the paper along a line that",
+       "prefix": "e had begun. The harbour woke sl",
+       "suffix": " someone else had begun. She had",
+       "progression": 0.6398496240601503
+      },
+      {
+       "start": 3870,
+       "end": 3882,
+       "quote": " was simple:",
+       "prefix": "ler number down. What she wanted",
+       "suffix": " a table, a lamp, and an unfinis",
+       "progression": 0.9699248120300752
+      }
+     ]
+    },
+    {
+     "href": "OEBPS/text/c1.xhtml",
+     "length": 6232,
+     "sha256": "31e716225521316432a200774cb1b6dd0f1624ca2f35787f50219ef1f49af456",
+     "places": [
+      {
+       "start": 124,
+       "end": 127,
+       "quote": "ted",
+       "prefix": "the habit of going on. Mara coun",
+       "suffix": " the boats twice and wrote the s",
+       "progression": 0.01989730423620026
+      },
+      {
+       "start": 1931,
+       "end": 1971,
+       "quote": "What she wanted was simple: a table, a l",
+       "prefix": "ne that someone else had begun.\n",
+       "suffix": "amp, and an unfinished sentence.",
+       "progression": 0.30985237483953787
+      },
+      {
+       "start": 3988,
+       "end": 4188,
+       "quote": "ed.\nColumn0Column1Column2Column3Column4Column5Column6Column7Column8Column9Column10Column11Column12Column13Column14Column15Column16Column17value0value1value2value3value4value5value6value7value8value9va",
+       "prefix": "her from the way the ropes creak",
+       "suffix": "lue10value11value12value13value1",
+       "progression": 0.6399229781771502
+      },
+      {
+       "start": 6045,
+       "end": 6057,
+       "quote": " arrived wit",
+       "prefix": " agreed was a bad sign. A letter",
+       "suffix": "h no stamp and three different k",
+       "progression": 0.9699935815147626
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "old",
+   "title": "An Older Book",
+   "author": "Second Author",
+   "language": "en",
+   "direction": null,
+   "toc": [
+    {
+     "label": "One",
+     "target": "OEBPS/text/c0.xhtml",
+     "depth": 0
+    },
+    {
+     "label": "Inside one",
+     "target": "OEBPS/text/c0.xhtml#h0",
+     "depth": 1
+    },
+    {
+     "label": "Two",
+     "target": "OEBPS/text/c1.xhtml",
+     "depth": 0
+    }
+   ],
+   "chapters": [
+    {
+     "href": "OEBPS/text/c0.xhtml",
+     "length": 2924,
+     "sha256": "df1035fb281419aa3ca09ca39b1e60d5a7b7c63eba3e7b459ab9d827d2b8c0c5",
+     "places": [
+      {
+       "start": 58,
+       "end": 61,
+       "quote": "led",
+       "prefix": "d”…Every page of the ledger smel",
+       "suffix": " of salt and oranges. She had le",
+       "progression": 0.019835841313269494
+      },
+      {
+       "start": 906,
+       "end": 946,
+       "quote": "rned to read the weather from the way th",
+       "prefix": "st has moved since.” She had lea",
+       "suffix": "e ropes creaked.\nRain turned the",
+       "progression": 0.30984952120383036
+      },
+      {
+       "start": 1871,
+       "end": 2071,
+       "quote": "ld clock struck eleven at a quarter past four.\nEvery page of the ledger smelled of salt and oranges. The harbour woke slowly, as if it had to remember its own name. Every page of the ledger smelled of",
+       "prefix": "ps” until the paper broke. The o",
+       "suffix": " salt and oranges.\nEvery page of",
+       "progression": 0.6398768809849521
+      },
+      {
+       "start": 2836,
+       "end": 2848,
+       "quote": "nd had an op",
+       "prefix": "r number down. By evening the wi",
+       "suffix": "inion about everything. The old ",
+       "progression": 0.9699042407660738
+      }
+     ]
+    },
+    {
+     "href": "OEBPS/text/c1.xhtml",
+     "length": 2288,
+     "sha256": "b9dbb35945c86fce3df5fff449d53369d56da11ba607064dc6417b2ca7632ecb",
+     "places": [
+      {
+       "start": 45,
+       "end": 48,
+       "quote": "bol",
+       "prefix": "d paragraphwith a line breakand ",
+       "suffix": "d crossed italic text & more.Som",
+       "progression": 0.019667832167832168
+      },
+      {
+       "start": 709,
+       "end": 749,
+       "quote": " the two houses ran a path that belonged",
+       "prefix": " coast has moved since.” Between",
+       "suffix": " to neither. The ferry left with",
+       "progression": 0.3098776223776224
+      },
+      {
+       "start": 1464,
+       "end": 1664,
+       "quote": "edger smelled of salt and oranges. By evening the wind had an opinion about everything. The harbour woke slowly, as if it had to remember its own name.\nBetween the two houses ran a path that belonged ",
+       "prefix": "oved since.” Every page of the l",
+       "suffix": "to neither. Nobody in the villag",
+       "progression": 0.6398601398601399
+      },
+      {
+       "start": 2219,
+       "end": 2231,
+       "quote": "bad sign. No",
+       "prefix": "ll, which everyone agreed was a ",
+       "suffix": "body in the village spoke of the",
+       "progression": 0.9698426573426573
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "hostile",
+   "title": "Hostile",
+   "author": "x",
+   "language": "en",
+   "direction": "ltr",
+   "toc": [
+    {
+     "label": "Trap",
+     "target": "OEBPS/text/c0.xhtml#h0",
+     "depth": 0
+    }
+   ],
+   "chapters": [
+    {
+     "href": "OEBPS/text/c0.xhtml",
+     "length": 72,
+     "sha256": "4d9988ff1ab46d2c236c5906ba817a7dc293efea29eec5c4134ec05b7b6a1211",
+     "places": [
+      {
+       "start": 1,
+       "end": 4,
+       "quote": "Tra",
+       "prefix": "\n",
+       "suffix": "p\nText that must stay.\n\nscript l",
+       "progression": 0.013888888888888888
+      },
+      {
+       "start": 22,
+       "end": 62,
+       "quote": "tay.\n\nscript link phone link\nstyled\n\n\n\nL",
+       "prefix": "\nTrap\nText that must s",
+       "suffix": "ast words.",
+       "progression": 0.3055555555555556
+      },
+      {
+       "start": 46,
+       "end": 72,
+       "quote": "link\nstyled\n\n\n\nLast words.",
+       "prefix": "t must stay.\n\nscript link phone ",
+       "suffix": "",
+       "progression": 0.6388888888888888
+      },
+      {
+       "start": 69,
+       "end": 72,
+       "quote": "ds.",
+       "prefix": "nk phone link\nstyled\n\n\n\nLast wor",
+       "suffix": "",
+       "progression": 0.9583333333333334
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
