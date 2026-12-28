@@ -96,4 +96,23 @@ final class ImportTests: FolioTestCase {
         XCTAssertTrue(app.alerts["بعضی فایل‌ها اضافه نشد"].waitForExistence(timeout: 20))
         keep("62-refused-persian")
     }
+
+    /// With one file a tap is enough. "Open" is only there when files are marked first.
+    func testOneTapIsEnoughUnlessSeveralAreWanted() throws {
+        let app = try launch(language: "en")
+        let add = app.buttons["add"].firstMatch, cancel = app.buttons["Cancel"].firstMatch, open = app.buttons["Open"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.tap()
+        XCTAssertTrue(cancel.waitForExistence(timeout: 15))
+        XCTAssertFalse(open.waitForExistence(timeout: 3))
+        cancel.tap()
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: 10))
+
+        add.press(forDuration: 1.2)
+        let several = app.buttons["Add several files"]
+        XCTAssertTrue(several.waitForExistence(timeout: 5))
+        several.tap()
+        XCTAssertTrue(open.waitForExistence(timeout: 15))
+        app.buttons["Cancel"].firstMatch.tap()
+    }
 }

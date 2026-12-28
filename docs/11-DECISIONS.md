@@ -112,6 +112,8 @@ Xcode 27.3, iPad Pro 11-inch (M5) simulators with iPadOS 27.2. No real iPad.
 **Adding: what was wrong.** Seen in a Release build with the system's own picker.
 
 - A PDF without the `.pdf` ending and every EPUB were gray in the picker, with no reason given. Now they can be chosen, and the bytes decide.
+- The picker allowed several files, so a tap only marked a file and "Open" had to follow. A screenshot from the owner's iPad shows this: nothing marked, "Open" gray, EPUB gray. That the owner missed "Open" or chose an EPUB is likely, not confirmed. Now "Add PDF" takes one file and one tap adds it, because one book at a time is the usual case. Several files at once are behind a long press on the same button. Dropping also takes several.
+- An EPUB can be chosen and the reader is told that Folio for iPad cannot open it yet. `BookFiles.swift` holds the accepted types and every reason in one place, so a new format changes that file, `CFBundleDocumentTypes` and the library.
 - Of three refused files only one was reported. Now one message names every file and its reason. An error of the picker, a dropped file that never came, and a library that could not be opened also have a message.
 - A file that waits for a download no longer holds up saving notes, and Cancel works while it waits.
 - Ordinary, scanned, Persian-named and 240 MB files, `.PDF`, several at once, and a PDF locked only against changes were accepted. A PDF with a password was refused with its reason.
