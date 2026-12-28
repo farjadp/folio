@@ -27,6 +27,8 @@ final class AppModel {
     private(set) var annotations: [Annotation] = []
     /// Margins and inserted sheets of every book.
     private(set) var sheets: [MarginSheet] = []
+    /// Text boxes, pictures and stickers on them.
+    private(set) var items: [SheetItem] = []
     private(set) var sessions: [ReadingSession] = []
     /// nil when nothing is being imported.
     private(set) var importProgress: Double?
@@ -178,7 +180,36 @@ final class AppModel {
     /// With the ink on it.
     func delete(_ sheet: MarginSheet) {
         sheets.removeAll { $0.id == sheet.id }
+        items.removeAll { $0.sheetId == sheet.id }
         write { try await $0.deleteSheet(sheet.id) }
+    }
+    func items(of book: Book) -> [SheetItem] { items.filter { $0.editionId == book.edition.id } }
+    func items(on sheet: MarginSheet) -> [SheetItem] { items.filter { $0.sheetId == sheet.id }.sorted(by: SheetItem.byOrder) }
+    func changeItems(of book: Book, add: [SheetItem], remove: [SheetItem]) {
+        let gone = Set((add + remove).map(\.id))
+        items = items.filter { !gone.contains($0.id) } + add
+        // The first item on an empty margin makes the margin.
+        for sheet in Set(add.map(\.sheetId)) { change(sheet, of: book) { _ in } }
+        write { try await $0.changeSheetItems(add: add, remove: remove.map(\.id)) }
+    }
+    func file(of asset: SheetAsset) -> URL? { library?.file(of: asset) }
+    /// A smaller copy in the library, or nothing and a message why.
+    func addPicture(_ data: Data?) async -> SheetAsset? {
+        let title: LocalizedStringKey = "The picture was not added"
+        guard let library else { return nil }
+        do {
+            guard let data else { throw LibraryError.unreadable }
+            return try await library.addPicture(data)
+        } catch LibraryError.noSpace {
+            say(title, "The device is out of space.")
+        } catch LibraryError.tooLarge {
+            say(title, "It is too large. Make a smaller copy and add that.")
+        } catch LibraryError.unreadable {
+            say(title, "The file could not be read. If it is in iCloud Drive, download it first.")
+        } catch {
+            say(title, "Folio cannot open this kind of picture, or it is damaged.")
+        }
+        return nil
     }
     /// Which sheets have handwriting, for the notebook.
     func inkedSheets() async -> Set<String> {
@@ -331,6 +362,7 @@ final class AppModel {
         bookmarks = try await library.bookmarks()
         annotations = try await library.annotations()
         sheets = try await library.sheets()
+        items = try await library.sheetItems()
         sessions = try await library.sessions()
     }
 

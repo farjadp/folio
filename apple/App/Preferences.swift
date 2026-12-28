@@ -105,6 +105,10 @@ final class Preferences {
     var marginOpen: Bool { didSet { store.set(marginOpen, forKey: "marginOpen") } }
     var marginShare: Double { didSet { store.set(marginShare, forKey: "marginShare") } }
     var marginFlipped: Bool { didSet { store.set(marginFlipped, forKey: "marginFlipped") } }
+    /// Text boxes, pictures and stickers beside the pen.
+    var advancedWriting: Bool { didSet { store.set(advancedWriting, forKey: "advancedWriting") } }
+    /// The reader's own words in the handwriting font, when this app has one.
+    var handwriting: Bool { didSet { store.set(handwriting, forKey: "handwriting") } }
     /// For the next inserted sheet.
     var paperStyle: PaperStyle { didSet { store.set(paperStyle.rawValue, forKey: "paperStyle") } }
     var staysAwake: Bool { didSet { store.set(staysAwake, forKey: "staysAwake") } }
@@ -137,6 +141,8 @@ final class Preferences {
         marginOpen = flag("marginOpen", opensMargin)
         marginShare = store.object(forKey: "marginShare") as? Double ?? MarginLayout.share
         marginFlipped = flag("marginFlipped", false)
+        advancedWriting = flag("advancedWriting", false)
+        handwriting = flag("handwriting", true)
         paperStyle = choice("paperStyle", .ruled)
         staysAwake = flag("staysAwake", false)
         turnStyle = choice("turnStyle", .curl)

@@ -130,8 +130,13 @@ struct ReaderView: View {
             Menu {
                 @Bindable var prefs = Preferences.shared
                 Picker("Paper", selection: $prefs.theme) { ForEach(Theme.allCases) { Text($0.name).tag($0) } }
-                Toggle("Color the pages too", isOn: $prefs.tintsPages)
-                Toggle("One page at a time", isOn: $prefs.singlePage)
+                Group {
+                    Toggle("Color the pages too", isOn: $prefs.tintsPages)
+                    Toggle("One page at a time", isOn: $prefs.singlePage)
+                    if Hand.isHere { Toggle("My words in handwriting", isOn: $prefs.handwriting) }
+                }
+                // Without this a menu shows them dimmed, and they cannot be tapped.
+                .toggleStyle(.automatic)
             } label: { symbol("textformat.size", on: false) }
                 .accessibilityLabel("Appearance")
             icon("Focus", "arrow.up.left.and.arrow.down.right", on: false) {

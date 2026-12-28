@@ -96,7 +96,12 @@ final class InkBook {
     private struct Change {
         var added: [Line]
         var removed: [Line]
-        func touches(_ surface: Surface) -> Bool { (added + removed).contains { $0.surface == surface } }
+        var addedItems: [SheetItem] = []
+        var removedItems: [SheetItem] = []
+        func touches(_ surface: Surface) -> Bool {
+            (added + removed).contains { $0.surface == surface } || (addedItems + removedItems).contains { .sheet($0.sheetId) == surface }
+        }
+        var reversed: Change { Change(added: removed, removed: added, addedItems: removedItems, removedItems: addedItems) }
     }
     /// What the pencil is doing between touching and leaving the paper.
     private enum Act {
@@ -111,7 +116,10 @@ final class InkBook {
             if tool != .lasso { unpick() }
             isPencilOnly = false
             // Who takes a tool wants the paper, not the keyboard over it.
-            if tool != nil, tool != oldValue { for paper in papers.allObjects { paper.endEditing(false) } }
+            if tool != nil, tool != oldValue {
+                for paper in papers.allObjects { paper.endEditing(false) }
+                chosen = nil
+            }
         }
     }
     /// The Pencil took the pen by touching the margin. A finger then still turns pages, whatever the setting says.
@@ -124,6 +132,13 @@ final class InkBook {
     private var lines: [Surface: [Line]] = [:]
     private var done: [Change] = []
     private var undone: [Change] = []
+    /// Text boxes, pictures and stickers, by sheet.
+    private var items: [String: [SheetItem]] = [:]
+    /// The item with a frame around it.
+    var chosen: String? { didSet { if chosen != oldValue { for paper in papers.allObjects { paper.itemsChanged() } } } }
+    @ObservationIgnored var onItems: ([SheetItem], [SheetItem]) -> Void = { _, _ in }
+    /// Where the file of a picture is.
+    @ObservationIgnored var picture: (SheetAsset) -> URL? = { _ in nil }
     @ObservationIgnored private var act: Act?
     @ObservationIgnored let sheets = NSHashTable<InkSheet>.weakObjects()
     @ObservationIgnored let papers = NSHashTable<PaperView>.weakObjects()
@@ -158,6 +173,10 @@ final class InkBook {
     func forget(_ surface: Surface) {
         if picked?.surface == surface { picked = nil }
         lines[surface] = nil
+        if case .sheet(let id) = surface {
+            chosen = nil
+            items[id] = nil
+        }
         done.removeAll { $0.touches(surface) }
         undone.removeAll { $0.touches(surface) }
     }
@@ -305,21 +324,127 @@ final class InkBook {
             lines[surface] = (lines(on: surface).filter { !gone.contains($0.id) } + added.filter { $0.surface == surface }).sorted { $0.order < $1.order }
             redraw(surface)
         }
-        onChange(added, change.removed)
+        if !added.isEmpty || !change.removed.isEmpty { onChange(added, change.removed) }
+        applyItems(change)
         if surfaces.contains(where: { if case .page = $0 { true } else { false } }) { onDrawn() }
     }
     func undo() {
-        guard !isWriting, let last = done.popLast() else { return }
+        guard !isWriting else { return }
+        // Words that are being typed are a step of their own.
+        for paper in papers.allObjects { paper.finishItems() }
+        guard let last = done.popLast() else { return }
         unpick()
         undone.append(last)
-        apply(Change(added: last.removed, removed: last.added))
+        apply(last.reversed)
     }
     func redo() {
-        guard !isWriting, let last = undone.popLast() else { return }
+        guard !isWriting else { return }
+        for paper in papers.allObjects { paper.finishItems() }
+        guard let last = undone.popLast() else { return }
         unpick()
         done.append(last)
         apply(last)
     }
+
+    // MARK: Placed items
+
+    func loadItems(_ saved: [SheetItem]) {
+        items = Dictionary(grouping: saved, by: \.sheetId).mapValues { $0.sorted(by: SheetItem.byOrder) }
+        redrawItems()
+    }
+    func items(on sheet: String) -> [SheetItem] { items[sheet] ?? [] }
+    func item(_ id: String) -> SheetItem? { items.values.lazy.flatMap { $0 }.first { $0.id == id } }
+
+    /// Puts a new item on top of the others and chooses it.
+    func place(_ new: SheetItem) {
+        var new = new
+        new.order = (items(on: new.sheetId).map(\.order).max() ?? 0) + 1
+        commit(Change(added: [], removed: [], addedItems: [new]))
+        chosen = new.id
+    }
+    func change(_ id: String, _ edit: (inout SheetItem) -> Void) {
+        for paper in papers.allObjects { paper.finishItems() }
+        guard let old = item(id) else { return }
+        var new = old
+        edit(&new)
+        guard new != old else { return }
+        commit(Change(added: [], removed: [], addedItems: [new], removedItems: [old]))
+    }
+    /// Font, size, color and alignment also change while the words are being typed. Then it all is one step.
+    func restyle(_ id: String, _ edit: (inout SheetItem) -> Void) {
+        guard let typed = papers.allObjects.lazy.compactMap({ $0.typedItem }).first, typed.id == id else { return change(id, edit) }
+        var new = typed
+        edit(&new)
+        hold(new)
+        redrawItems()
+    }
+    func deleteChosen() {
+        for paper in papers.allObjects { paper.finishItems() }
+        guard let id = chosen, let old = item(id) else { return }
+        chosen = nil
+        commit(Change(added: [], removed: [], removedItems: [old]))
+    }
+    func duplicateChosen() {
+        for paper in papers.allObjects { paper.finishItems() }
+        guard let id = chosen, var copy = item(id) else { return }
+        copy.id = newId()
+        copy.x = copy.x < 0.9 ? copy.x + 0.05 : copy.x - 0.05
+        copy.y += 0.05
+        (copy.createdAt, copy.updatedAt) = (isoStamp(.now), isoStamp(.now))
+        place(copy)
+    }
+    func reorderChosen(toFront: Bool) {
+        guard let id = chosen, let old = item(id) else { return }
+        let others = items(on: old.sheetId).filter { $0.id != id }.map(\.order)
+        guard let edge = toFront ? others.max() : others.min() else { return }
+        change(id) { $0.order = toFront ? max(edge + 1, $0.order) : min(edge - 1, $0.order) }
+    }
+
+    /// Saves what is being typed without making a step for Undo.
+    func hold(_ item: SheetItem) {
+        guard let old = self.item(item.id), old != item else { return }
+        var item = item
+        item.updatedAt = isoStamp(.now)
+        items[item.sheetId] = items(on: item.sheetId).map { $0.id == item.id ? item : $0 }
+        onItems([item], [])
+    }
+    /// The whole of what was typed is one step.
+    func finishTyping(_ now: SheetItem?, from before: SheetItem) {
+        guard let now, item(now.id) != nil else { return }
+        let isEmpty = (now.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if isEmpty {
+            if chosen == now.id { chosen = nil }
+            if (before.text ?? "").isEmpty {
+                // It never had a word, so it leaves no trace.
+                for i in done.indices.reversed() where done[i].addedItems.contains(where: { $0.id == now.id }) { done.remove(at: i) }
+                applyItems(Change(added: [], removed: [], removedItems: [before]))
+            } else { commit(Change(added: [], removed: [], removedItems: [before])) }
+        } else if (before.text ?? "").isEmpty, let last = done.last, last.addedItems.map(\.id) == [now.id], last.removedItems.isEmpty {
+            // A new box and its first words are one step.
+            done.removeLast()
+            commit(Change(added: [], removed: [], addedItems: [now]))
+        } else if (now.text, now.font, now.size, now.color, now.align) != (before.text, before.font, before.size, before.color, before.align) {
+            commit(Change(added: [], removed: [], addedItems: [now], removedItems: [before]))
+        }
+    }
+
+    private func applyItems(_ change: Change) {
+        guard !change.addedItems.isEmpty || !change.removedItems.isEmpty else { return }
+        let gone = Set((change.removedItems + change.addedItems).map(\.id))
+        // Newer than what other devices have, also when it comes back.
+        let added = change.addedItems.map { item in
+            var item = item
+            item.updatedAt = isoStamp(.now)
+            return item
+        }
+        for sheet in Set((change.addedItems + change.removedItems).map(\.sheetId)) {
+            items[sheet] = (items(on: sheet).filter { !gone.contains($0.id) } + added.filter { $0.sheetId == sheet }).sorted(by: SheetItem.byOrder)
+        }
+        if let id = chosen, item(id) == nil { chosen = nil }
+        onItems(added, change.removedItems.filter { old in !added.contains { $0.id == old.id } })
+        redrawItems()
+    }
+    private func redrawItems() { for paper in papers.allObjects { paper.itemsChanged() } }
 
     private func redraw(_ surface: Surface? = nil, _ area: CGRect? = nil) {
         for sheet in sheets.allObjects where surface == nil || .page(sheet.page) == surface { sheet.setNeedsDisplay() }
@@ -385,10 +510,11 @@ enum InkPainter {
     }
 
     /// Dark inks cannot be seen on night paper, so they are shown light there. What is stored does not change.
-    private static func color(_ hex: String, _ onNight: Bool) -> CGColor {
+    private static func color(_ hex: String, _ onNight: Bool) -> CGColor { shade(hex, onNight).cgColor }
+    static func shade(_ hex: String, _ onNight: Bool) -> UIColor {
         var value = UInt32(hex.dropFirst(), radix: 16) ?? 0x192D42
         if onNight { value = [0x254778: 0xA9C4EE, 0x192D42: 0xECE6D9, 0xA65E48: 0xEDA995, 0xB39B68: 0xD9C08A][value] ?? value }
-        return UIColor(Color(hex: value)).cgColor
+        return UIColor(Color(hex: value))
     }
     private static func mid(_ a: CGPoint, _ b: CGPoint) -> CGPoint { CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2) }
 }

@@ -19,7 +19,7 @@ private struct NoteText: View {
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 .environment(\.layoutDirection, rtl ? .rightToLeft : .leftToRight)
             if !note.personalText.isEmpty {
-                Text(verbatim: note.personalText).font(.folio(15)).foregroundStyle(Palette.kicker)
+                OwnText(text: note.personalText).foregroundStyle(Palette.kicker)
                     .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                     .environment(\.layoutDirection, guessDirection(note.personalText) == .rtl ? .rightToLeft : .leftToRight)
             }
@@ -62,7 +62,7 @@ struct NotesView: View {
                 (kind == .all || (kind == .mine ? !n.personalText.isEmpty : n.forReview))
                     && (!isSearching || !searchText("\(n.quote) \(n.personalText) \(n.place)", query, limit: 1).isEmpty)
             }, all.filter { s in
-                sheets.contains { $0.id == s.id } && (!isSearching || !searchText("\(s.text) \(SheetNote.name(s, among: all))", query, limit: 1).isEmpty)
+                sheets.contains { $0.id == s.id } && (!isSearching || !searchText("\(s.text) \(model.items(on: s).compactMap(\.text).joined(separator: " ")) \(SheetNote.name(s, among: all))", query, limit: 1).isEmpty)
             })
         }.filter { !$0.notes.isEmpty || !$0.sheets.isEmpty }
     }
@@ -173,7 +173,7 @@ struct NotesPanel: View {
 
     var body: some View {
         let notes = model.notes(of: book), all = model.sheets(of: book)
-        let sheets = all.filter { $0.kind == .sheet || !$0.text.isEmpty || !reader.ink.lines(on: .sheet($0.id)).isEmpty }
+        let sheets = all.filter { $0.kind == .sheet || !$0.text.isEmpty || !reader.ink.lines(on: .sheet($0.id)).isEmpty || !reader.ink.items(on: $0.id).isEmpty }
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 Text("Notes").font(.folio(20, .semibold)).foregroundStyle(Palette.ink).padding(.bottom, 12)
@@ -191,7 +191,7 @@ struct NotesPanel: View {
                         reader.go(to: sheet.page)
                         if sheet.kind == .sheet { model.unfold(sheet.id, of: book) }
                         reader.margin.show(true)
-                    } label: { SheetNote(sheet: sheet, all: all, lines: reader.ink.lines(on: .sheet(sheet.id))) }
+                    } label: { SheetNote(sheet: sheet, all: all, lines: reader.ink.lines(on: .sheet(sheet.id)), items: reader.ink.items(on: sheet.id)) }
                         .buttonStyle(.plain).padding(.vertical, 12)
                     Divider().overlay(Palette.line)
                 }
@@ -207,7 +207,6 @@ struct NoteEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State var note: Annotation
     @State private var isDeleting = false
-    @FocusState private var writing: Bool
 
     var body: some View {
         NavigationStack {
@@ -218,10 +217,13 @@ struct NoteEditor: View {
                         .background(Palette.mark(note.color).opacity(0.6), in: .rect(cornerRadius: 8))
                         .environment(\.layoutDirection, guessDirection(note.quote) == .rtl ? .rightToLeft : .leftToRight)
                     ColorDots(color: $note.color)
-                    TextField("Your own words", text: $note.personalText, axis: .vertical).lineLimit(5 ... 16).focused($writing)
-                        .font(.folio(16)).foregroundStyle(Palette.text).padding(12)
+                    WordsField(text: $note.personalText, focus: note.type == .note && note.personalText.isEmpty)
+                        .frame(maxWidth: .infinity, minHeight: 130, alignment: .topLeading)
+                        .overlay(alignment: .topLeading) {
+                            if note.personalText.isEmpty { Text("Your own words").font(.folio(16)).foregroundStyle(Palette.muted).allowsHitTesting(false).accessibilityHidden(true) }
+                        }
+                        .padding(12)
                         .background(Palette.sheet, in: .rect(cornerRadius: 8)).overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.line))
-                        .accessibilityIdentifier("personal")
                     Toggle("Keep for review", isOn: $note.forReview).font(.folio(16)).foregroundStyle(Palette.text)
                     Button("Delete this note", systemImage: "trash", role: .destructive) { isDeleting = true }.font(.folio(15)).foregroundStyle(Palette.danger).frame(minHeight: 44)
                 }
@@ -249,6 +251,5 @@ struct NoteEditor: View {
         .tint(Palette.ink)
         // A swipe must not throw away what was written.
         .interactiveDismissDisabled(model.annotations.first { $0.id == note.id }.map { $0 != note } ?? true)
-        .onAppear { writing = note.type == .note && note.personalText.isEmpty }
     }
 }

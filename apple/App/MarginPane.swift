@@ -137,6 +137,9 @@ struct MarginHost<Pages: View>: View {
         // The keyboard lies over the margin. The book must not change its size because someone types.
         .ignoresSafeArea(.keyboard)
         .onAppear {
+            reader.ink.onItems = { [app, book] in app.changeItems(of: book, add: $0, remove: $1) }
+            reader.ink.picture = { [app] in app.file(of: $0) }
+            reader.ink.loadItems(app.items(of: book))
             guard app.wantsMargin else { return }
             app.wantsMargin = false
             // After the first layout, which knows whether there is room beside the book.
@@ -249,13 +252,16 @@ struct MarginPane: View {
         VStack(spacing: 0) {
             VStack(spacing: 0) {
                 if let sheet { sheetHead(sheet, among: here.filter { $0.page == sheet.page }) } else { marginHead(margin, id: marginId, home) }
+                // Above the paper, where the keyboard does not cover them.
+                if prefs.advancedWriting { WritingTools(book: book, ink: reader.ink, sheetId: sheet?.id ?? marginId) }
                 WritingPaper(
                     ink: reader.ink, id: sheet?.id ?? marginId, text: (sheet ?? margin)?.text ?? "",
                     hint: String(localized: sheet == nil ? "Write a reflection with the Pencil, or tap to type…" : "Continue writing on this sheet…"),
-                    look: look(sheet?.paper ?? margin?.paper ?? .plain), fingerDraws: prefs.fingerDraws && !reader.ink.isPencilOnly,
+                    look: look(sheet?.paper ?? margin?.paper ?? .plain), fingerDraws: prefs.fingerDraws && !reader.ink.isPencilOnly, isAdvanced: prefs.advancedWriting,
                     save: { [app, book] id, text in app.change(id, of: book) { $0.text = text } }, onSign: { [reader] in reader.onSign() }
                 )
                 .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 1) }
+                AdvancedSwitch(ink: reader.ink)
                 if let sheet { sheetFoot(sheet) } else { marginFoot(here) }
             }
             .background(sheet == nil ? Palette.ivory : Palette.sheet, in: .rect(cornerRadius: sheet == nil ? 0 : 6))
@@ -275,7 +281,7 @@ struct MarginPane: View {
         let night = prefs.theme == .dark
         return WritingPaper.Look(
             style: style, night: night, rule: UIColor(night ? Palette.line : Color(hex: 0xD9D2C3)), text: UIColor(Color(hex: night ? 0xA9C4EE : 0x254778)),
-            hint: UIColor(Palette.muted).withAlphaComponent(0.8)
+            hint: UIColor(Palette.muted).withAlphaComponent(0.8), byHand: Hand.isOn
         )
     }
 

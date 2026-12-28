@@ -10,6 +10,7 @@ struct WritingPaper: UIViewRepresentable {
         var rule: UIColor
         var text: UIColor
         var hint: UIColor
+        var byHand: Bool
     }
 
     let ink: InkBook
@@ -19,6 +20,7 @@ struct WritingPaper: UIViewRepresentable {
     let hint: String
     let look: Look
     let fingerDraws: Bool
+    let isAdvanced: Bool
     let save: (String, String) -> Void
     var onSign: () -> Void = {}
 
@@ -28,6 +30,7 @@ struct WritingPaper: UIViewRepresentable {
         view.onSign = onSign
         view.show(id: id, text: text, hint: hint, look: look)
         view.fingerDraws = fingerDraws && ink.tool != nil
+        view.placed.isActive = isAdvanced && ink.tool == nil
     }
     static func dismantleUIView(_ view: PaperView, coordinator _: ()) { view.close() }
 }
@@ -40,6 +43,7 @@ final class PaperView: UIView, UITextViewDelegate, UIScrollViewDelegate, UIGestu
     private let words = UITextView()
     private let hint = UILabel()
     private let canvas = InkCanvas()
+    let placed: ItemLayer
     private let pen = PenGesture()
     private var look: WritingPaper.Look?
     private var laidOut = CGSize.zero
@@ -65,6 +69,7 @@ final class PaperView: UIView, UITextViewDelegate, UIScrollViewDelegate, UIGestu
 
     init(ink: InkBook) {
         self.ink = ink
+        placed = ItemLayer(ink: ink)
         super.init(frame: .zero)
         clipsToBounds = true
         scroll.alwaysBounceVertical = true
@@ -87,7 +92,14 @@ final class PaperView: UIView, UITextViewDelegate, UIScrollViewDelegate, UIGestu
         hint.isAccessibilityElement = false
         scroll.addSubview(hint)
         canvas.owner = self
+        placed.scroll = scroll
+        placed.onTyping = { [weak self] in
+            self?.measure()
+            self?.showCaret()
+        }
+        scroll.addSubview(placed)
         scroll.addSubview(canvas)
+        scroll.addSubview(placed.frameView)
         pen.addTarget(self, action: #selector(drew))
         pen.delegate = self
         scroll.addGestureRecognizer(pen)
@@ -143,6 +155,7 @@ final class PaperView: UIView, UITextViewDelegate, UIScrollViewDelegate, UIGestu
     func close() {
         if ink.isWriting, pen.state == .began || pen.state == .changed { ink.end() }
         if words.isFirstResponder { words.resignFirstResponder() }
+        placed.finish()
         store()
         if let id { offsets[id] = scroll.contentOffset.y }
     }
@@ -165,6 +178,7 @@ final class PaperView: UIView, UITextViewDelegate, UIScrollViewDelegate, UIGestu
         scroll.frame = bounds
         rules.pitch = pitch
         restyle()
+        placed.show(id, across: across, night: look?.night == true)
         measure()
         scroll.contentOffset.y = min(max(top * across, 0), max(scroll.contentSize.height - bounds.height, 0))
         follow()
@@ -177,9 +191,11 @@ final class PaperView: UIView, UITextViewDelegate, UIScrollViewDelegate, UIGestu
         words.textContainerInset = UIEdgeInsets(top: pitch, left: inset, bottom: pitch, right: inset)
         let typed = words.text.isEmpty ? 0 : words.sizeThatFits(CGSize(width: across, height: .greatestFiniteMagnitude)).height
         let drawn = (surface.map { ink.lines(on: $0).map(\.box.maxY).max() ?? 0 } ?? 0) * across
-        let height = max(max(typed, drawn) + scroll.bounds.height * 0.75, scroll.bounds.height).rounded(.up)
+        let put = (id.map { ink.items(on: $0).map(\.bottom).max() ?? 0 } ?? 0) * across
+        let height = max(max(typed, drawn, put) + scroll.bounds.height * 0.75, scroll.bounds.height).rounded(.up)
         words.frame = CGRect(x: 0, y: 0, width: across, height: height)
-        hint.isHidden = !words.text.isEmpty || drawn > 0
+        placed.frame = words.frame
+        hint.isHidden = !words.text.isEmpty || drawn > 0 || put > 0
         let size = hint.sizeThatFits(CGSize(width: across - 2 * inset, height: 200))
         hint.frame = CGRect(x: inset, y: 2 * pitch - hint.font.lineHeight, width: across - 2 * inset, height: size.height)
         if scroll.contentSize.height != height || scroll.contentSize.width != across { scroll.contentSize = CGSize(width: across, height: height) }
@@ -196,6 +212,18 @@ final class PaperView: UIView, UITextViewDelegate, UIScrollViewDelegate, UIGestu
         follow()
         canvas.setNeedsDisplay()
     }
+
+    // MARK: Placed items
+
+    func itemsChanged() {
+        guard laidOut != .zero else { return }
+        placed.refresh()
+        measure()
+    }
+    func finishItems() { placed.finish() }
+    var typedItem: SheetItem? { placed.typedItem }
+    /// The middle of what can be seen, as a part of the width.
+    var middle: Double { (scroll.contentOffset.y + max(scroll.bounds.height - keyboard, 0) * 0.4) / across }
 
     // MARK: Ink
 
@@ -244,9 +272,11 @@ final class PaperView: UIView, UITextViewDelegate, UIScrollViewDelegate, UIGestu
         }
     }
 
-    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive _: UITouch) -> Bool {
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        // The Pencil may also move and turn what is chosen.
+        if gesture === pen, placed.owns(touch) { return false }
         // A hand on this paper must not end a stroke on the page.
-        gesture !== pen || pen.state != .possible || !ink.isWriting
+        return gesture !== pen || pen.state != .possible || !ink.isWriting
     }
     func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { fingerDraws && other === scroll.panGestureRecognizer }
     func scribbleInteraction(_: UIScribbleInteraction, shouldBeginAt _: CGPoint) -> Bool { false }
@@ -271,40 +301,29 @@ final class PaperView: UIView, UITextViewDelegate, UIScrollViewDelegate, UIGestu
 
     /// Each paragraph runs in its own direction. Lines are as high as the rules, so typed words stand on them.
     private func restyle() {
-        let size = across * 0.046
-        let font = UIFont(descriptor: UIFontDescriptor(fontAttributes: [.family: "Crimson Pro", .cascadeList: [UIFontDescriptor(fontAttributes: [.family: "Vazirmatn"])]]), size: size)
-        func style(_ text: String) -> [NSAttributedString.Key: Any] {
-            let p = NSMutableParagraphStyle(), isRTL = text.contains(where: \.isLetter) ? guessDirection(text) == .rtl : effectiveUserInterfaceLayoutDirection == .rightToLeft
-            p.minimumLineHeight = pitch
-            p.maximumLineHeight = pitch
-            p.baseWritingDirection = isRTL ? .rightToLeft : .leftToRight
-            p.alignment = isRTL ? .right : .left
-            return [.font: font, .foregroundColor: look?.text ?? .label, .paragraphStyle: p]
-        }
-        let all = words.text as NSString, storage = words.textStorage
-        storage.beginEditing()
-        all.enumerateSubstrings(in: NSRange(location: 0, length: all.length), options: [.byParagraphs, .substringNotRequired]) { _, _, whole, _ in
-            storage.setAttributes(style(all.substring(with: whole)), range: whole)
-        }
-        storage.endEditing()
+        let size = across * 0.046, face = Face.named(look?.byHand == true ? "hand" : "book", size), color = look?.text ?? .label
+        let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft, all = words.text as NSString
+        face.style(words.textStorage, color: color, line: pitch, rtlHint: rtl)
         let caret = min(words.selectedRange.location, all.length)
-        words.typingAttributes = style(all.substring(with: all.paragraphRange(for: NSRange(location: caret, length: 0))))
-        hint.font = font
+        words.typingAttributes = face.attributes(all.substring(with: all.paragraphRange(for: NSRange(location: caret, length: 0))), color: color, line: pitch, rtlHint: rtl)
+        hint.font = face.font
         hint.textAlignment = effectiveUserInterfaceLayoutDirection == .rightToLeft ? .right : .left
     }
 
     @objc private func keyboardMoved(_ note: Notification) {
         guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect, let window else { return }
         let mine = convert(bounds, to: window)
-        keyboard = words.isFirstResponder ? max(0, mine.maxY - window.convert(frame, from: nil).minY) : 0
+        keyboard = typing != nil ? max(0, mine.maxY - window.convert(frame, from: nil).minY) : 0
         scroll.contentInset.bottom = keyboard
         scroll.verticalScrollIndicatorInsets.bottom = keyboard
         if keyboard > 0 { showCaret() }
     }
 
+    private var typing: UITextView? { words.isFirstResponder ? words : placed.typing }
+
     private func showCaret() {
-        guard words.isFirstResponder, let at = words.selectedTextRange?.end else { return }
-        let caret = words.caretRect(for: at)
+        guard let typing, let at = typing.selectedTextRange?.end else { return }
+        let caret = typing.convert(typing.caretRect(for: at), to: scroll)
         guard caret.minY.isFinite else { return }
         let low = scroll.contentOffset.y, high = low + scroll.bounds.height - keyboard
         if caret.maxY + pitch > high { scroll.setContentOffset(CGPoint(x: 0, y: caret.maxY + pitch - scroll.bounds.height + keyboard), animated: false) }

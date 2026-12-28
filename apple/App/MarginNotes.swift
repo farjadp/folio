@@ -7,6 +7,7 @@ struct SheetNote: View {
     /// All sheets of the book, to say which one of how many this is.
     let all: [MarginSheet]
     let lines: [Line]
+    let items: [SheetItem]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -15,12 +16,18 @@ struct SheetNote: View {
                 Text(verbatim: Self.name(sheet, among: all)).font(.folio(13, .medium)).foregroundStyle(Palette.muted)
             }
             if !sheet.text.isEmpty {
-                Text(verbatim: sheet.text).font(.folio(15)).foregroundStyle(Palette.text).lineLimit(8)
+                OwnText(text: sheet.text).foregroundStyle(Palette.text).lineLimit(8)
                     .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                     .environment(\.layoutDirection, guessDirection(sheet.text) == .rtl ? .rightToLeft : .leftToRight)
             }
+            ForEach(items.filter { $0.kind == SheetItem.Kind.text.rawValue }) { item in
+                OwnText(text: item.text ?? "").foregroundStyle(Palette.text).lineLimit(6)
+                    .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                    .environment(\.layoutDirection, guessDirection(item.text ?? "") == .rtl ? .rightToLeft : .leftToRight)
+            }
             if !lines.isEmpty { handwriting }
-            if sheet.text.isEmpty, lines.isEmpty { Text("Nothing is written on it yet.").font(.folio(14)).foregroundStyle(Palette.muted) }
+            if items.contains(where: { $0.kind != SheetItem.Kind.text.rawValue }) { PlacedPictures(items: items) }
+            if sheet.text.isEmpty, lines.isEmpty, items.isEmpty { Text("Nothing is written on it yet.").font(.folio(14)).foregroundStyle(Palette.muted) }
         }
         .contentShape(.rect)
     }
@@ -85,6 +92,6 @@ struct SheetNotes: View {
         let sheet: MarginSheet
         let all: [MarginSheet]
         @State private var lines: [Line] = []
-        var body: some View { SheetNote(sheet: sheet, all: all, lines: lines).task { lines = await app.ink(on: sheet) } }
+        var body: some View { SheetNote(sheet: sheet, all: all, lines: lines, items: app.items(on: sheet)).task { lines = await app.ink(on: sheet) } }
     }
 }
