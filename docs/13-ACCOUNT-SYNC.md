@@ -200,7 +200,7 @@ All on one Mac on 2026-12-28. Nothing ran against a cloud service.
 | The web reader's own database in Chromium, with a reload | `npm run test:browser -w @folio/sync` | 4 passed |
 | Real client against Postgres, Auth, Storage and the API of Supabase on this computer | `npm run test:local -w @folio/sync-server` | 2 passed |
 
-- The local test signs in with a code from a caught email, cuts an upload in the middle, lets two devices push at the same moment, has a second person try 15 ways to reach the first one's data, and deletes the account. The two finished runs left no record and no file on the server.
+- The local test signs in with a code from a caught email, cuts an upload in the middle, lets two devices push at the same moment, has a second person try more than 15 ways to reach the first one's data, and deletes the account. The two finished runs left no record and no file on the server.
 - One run of 12,000 further random histories with three devices and failing connections: all devices ended equal and no unread words were lost. In about 1 of 5,000, a deleted note came back.
 - Both fixture files were also run in Swift by throwaway programs: 53 of 53 comparisons and merges in both directions, 5 of 5 encryption values. They are not part of the iPad app or its tests.
 - `test:browser` needs Playwright's Chromium, or `FOLIO_CHROMIUM` with the path of another one.
@@ -213,7 +213,7 @@ All on one Mac on 2026-12-28. Nothing ran against a cloud service.
 - Sign in with Apple has never run. It needs real Apple keys.
 - Only Chromium was tested. Safari and Firefox were not.
 - A download is held in memory twice, so a book of several hundred megabytes may fail on a phone.
-- The engine reads the whole library for each sync. With 20,000 strokes an idle sync takes 0.4 s in Chromium on a Mac; phones are slower. Beyond that it should read only changed rows.
+- The engine reads the whole library for each sync. With 20,000 strokes an idle sync takes 0.4 to 1.2 s in Chromium on a busy Mac; phones are slower. Beyond that it should read only changed rows.
 - A file whose import happened separately on two devices becomes one book. If both copies were already uploaded, both stay.
 - Changing the recovery code does not change the library key. After a stolen device, delete the cloud copy and start again.
 - Settings, reading statistics, collections and flashcards do not sync.
