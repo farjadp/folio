@@ -96,6 +96,8 @@ struct SettingsView: View {
                 Text("Settings").screenTitle().padding(.horizontal, room.margin).padding(.vertical, room == .wide ? 16 : 10).frame(maxWidth: 820, alignment: .leading).frame(maxWidth: .infinity).background(Palette.ivory)
             }
             .contentMargins(.horizontal, room.margin, for: .scrollContent)
+            // A list that touches the side of the screen slides under the camera cutout, and its cards lose their corners.
+            .padding(.horizontal, room == .low ? 1 : 0)
             .frame(maxWidth: 820)
             .frame(maxWidth: .infinity)
             .background(Palette.ivory)
@@ -221,7 +223,8 @@ private struct KeyView: View {
                     }
                     if let message {
                         Label(message.text, systemImage: message.isError ? "exclamationmark.triangle" : "checkmark.circle")
-                            .foregroundStyle(message.isError ? Palette.danger : Palette.text).accessibilityIdentifier("key-message")
+                            .foregroundStyle(message.isError ? Palette.danger : Palette.text)
+                            .accessibilityElement(children: .ignore).accessibilityLabel(message.text).accessibilityIdentifier("key-message")
                     }
                 } header: { head("Key") } footer: {
                     foot("Kept in the Keychain of this device only. It is not in backups, not in iCloud and never shown again. Checking it sends no text and costs nothing.")
@@ -238,6 +241,8 @@ private struct KeyView: View {
         .font(.folio(16))
         .scrollContentBackground(.hidden)
         .contentMargins(.horizontal, room.margin, for: .scrollContent)
+        // A list that touches the side of the screen slides under the camera cutout, and its cards lose their corners.
+        .padding(.horizontal, room == .low ? 1 : 0)
         .frame(maxWidth: 820)
         .frame(maxWidth: .infinity)
         .background { Palette.ivory.ignoresSafeArea() }
