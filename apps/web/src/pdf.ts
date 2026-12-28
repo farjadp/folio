@@ -1,8 +1,9 @@
 import { readingOrder } from "@folio/core";
-import * as pdfjs from "pdfjs-dist";
+// The legacy build carries its own copies of new JavaScript features. The default build stops without a word in Safari that is a few months old.
+import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import type { TextItem } from "pdfjs-dist/types/src/display/api";
-import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { BookError, type TocItem } from "./epub";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -12,12 +13,18 @@ export type { PDFDocumentProxy, PDFPageProxy };
 export async function openPdf(data: Uint8Array): Promise<PDFDocumentProxy> {
   const root = new URL("./pdfjs/", document.baseURI).href;
   try {
-    return await pdfjs.getDocument({
+    const task = pdfjs.getDocument({
       data, cMapUrl: root + "cmaps/", standardFontDataUrl: root + "standard_fonts/", wasmUrl: root + "wasm/", iccUrl: root + "iccs/",
       enableXfa: false,
-    }).promise;
+    });
+    // If the engine cannot run here, its promise may never settle. Say so instead of waiting forever.
+    let timer = 0;
+    const stuck = new Promise<never>((_, no) => (timer = window.setTimeout(() => no(new Error("PDF engine did not answer")), 60_000)));
+    return await Promise.race([task.promise, stuck]).finally(() => clearTimeout(timer));
   } catch (e) {
-    throw new BookError((e as Error).name === "PasswordException" ? "password" : "corrupt");
+    const { name } = e as Error;
+    // Only blame the file when the engine really read it and found it broken.
+    throw new BookError(name === "PasswordException" ? "password" : name === "InvalidPDFException" || name === "FormatError" ? "corrupt" : "engine");
   }
 }
 

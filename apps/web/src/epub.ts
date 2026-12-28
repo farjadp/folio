@@ -1,7 +1,7 @@
 import { unzipSync } from "fflate";
 
 export class BookError extends Error {
-  constructor(readonly reason: "drm" | "corrupt" | "tooLarge" | "password" | "unsupported") {
+  constructor(readonly reason: "drm" | "corrupt" | "tooLarge" | "password" | "unsupported" | "engine") {
     super(reason);
   }
 }

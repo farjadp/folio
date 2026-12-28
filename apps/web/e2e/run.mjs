@@ -773,6 +773,31 @@ test("W6: shelf order and list view are kept", async () => {
   clean(page);
 });
 
+test("Older browser: PDF and EPUB still import, open, search and take ink", async () => {
+  // Built-ins that reached Safari late. The PDF worker is a separate world, so it loses them too.
+  const strip = `for (const C of [Map, WeakMap]) { delete C.prototype.getOrInsertComputed; delete C.prototype.getOrInsert; }
+    delete Math.sumPrecise; delete Uint8Array.fromBase64; delete Uint8Array.prototype.toHex; delete Uint8Array.prototype.toBase64;
+    delete Promise.try; delete ReadableStream.prototype[Symbol.asyncIterator]; delete ReadableStream.prototype.values;`;
+  const page = await open({ serviceWorkers: "block" });
+  await page.addInitScript(strip);
+  let workers = 0;
+  await page.context().route(/pdf\.worker/, async (r) => {
+    workers++;
+    const response = await r.fetch();
+    await r.fulfill({ response, body: strip + "\n" + (await response.text()) });
+  });
+  await page.reload();
+  assert.equal(await page.evaluate(() => typeof Promise.try), "undefined");
+  await add(page, F.pdfEn, F.en);
+  await read(page, "Margins");
+  assert.ok(workers > 0, "the worker was not the stripped one");
+  await button(page, "جستجو در کتاب").click();
+  await page.getByLabel("عبارت").fill("marked sentence");
+  await page.locator(".links mark").first().waitFor();
+  await read(page, "The Quiet Page");
+  assert.deepEqual(page.problems.filter((p) => !/service worker/i.test(p)), []);
+});
+
 test("Failed save is reported and can be retried", async () => {
   const page = await open();
   await add(page, F.fa);

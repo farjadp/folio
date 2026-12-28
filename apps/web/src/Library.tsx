@@ -13,6 +13,7 @@ const REASONS: Record<BookError["reason"], string> = {
   corrupt: "این فایل سالم نیست و باز نشد. چیزی ذخیره نشد.",
   tooLarge: "حجم بازشدهٔ این فایل غیرعادی است و برای امنیت باز نشد.",
   password: "این PDF رمز دارد. نسخهٔ بدون رمز را وارد کن.",
+  engine: "موتور PDF در این مرورگر اجرا نشد. فایل تو مشکلی ندارد. مرورگر را به‌روز کن یا با Chrome امتحان کن.",
   unsupported: "فقط PDF و EPUB پشتیبانی می‌شود.",
 };
 export const bookErrorText = (reason: string) => REASONS[reason as BookError["reason"]] ?? REASONS.corrupt;
