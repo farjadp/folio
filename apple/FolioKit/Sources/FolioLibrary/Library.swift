@@ -16,7 +16,7 @@ public enum ImportResult: Sendable {
 /// Books on this device. Original files are copied in once, byte for byte, and never written to again.
 public actor Library {
     private let root: URL
-    private let database: Database
+    let database: Database
     private let now: @Sendable () -> Date
     private var files: URL { root.appendingPathComponent("files", isDirectory: true) }
     private var incoming: URL { root.appendingPathComponent("incoming", isDirectory: true) }
@@ -31,10 +31,13 @@ public actor Library {
         try? FileManager.default.removeItem(at: incoming)
         try FileManager.default.createDirectory(at: incoming, withIntermediateDirectories: true)
         database = try Database(url: root.appendingPathComponent("folio.sqlite"))
+        // Notebooks deleted long ago go now, with their pages.
+        let limit = isoStamp(now().addingTimeInterval(-Double(Notebook.keptDays) * 86400))
+        try database.rows("DELETE FROM notebooks WHERE json_extract(json, '$.deletedAt') < ?", [limit])
         // Pictures of removed items stay until the next start, because Undo may bring an item back.
         let pictures = root.appendingPathComponent("pictures", isDirectory: true)
         if let found = try? FileManager.default.contentsOfDirectory(atPath: pictures.path), !found.isEmpty,
-           let used = try? database.rows("SELECT json_extract(json, '$.asset.sha256') FROM sheetItems", []).map({ $0[0] }) {
+           let used = try? database.rows("SELECT json_extract(json, '$.asset.sha256') FROM sheetItems UNION SELECT json_extract(json, '$.asset.sha256') FROM notebookItems", []).map({ $0[0] }) {
             for name in Set(found).subtracting(used) { try? FileManager.default.removeItem(at: pictures.appendingPathComponent(name)) }
         }
     }
@@ -241,7 +244,7 @@ public actor Library {
         return asset
     }
 
-    private func all<T: Decodable>(_ table: String) throws -> [T] { try decode(database.rows("SELECT json FROM \(table) ORDER BY rowid", [])) }
+    func all<T: Decodable>(_ table: String) throws -> [T] { try decode(database.rows("SELECT json FROM \(table) ORDER BY rowid", [])) }
     private func put(_ table: String, _ id: String, _ editionId: String, _ value: some Encodable) throws {
         try database.rows("""
         INSERT INTO \(table) (id, editionId, json) VALUES (?, ?, ?)
@@ -253,10 +256,11 @@ public actor Library {
 
     /// Writes one .folio file, the same format as the web app. Books are copied as they are, without compression.
     public func backUp(to target: URL) throws {
-        let data = LibraryData(
+        var data = LibraryData(
             books: try books(), positions: Array(try positions().values), bookmarks: try bookmarks(), annotations: try annotations(),
             ink: try all("ink"), sessions: try sessions(), sheets: try sheets(), sheetInk: try all("sheetInk"), sheetItems: try sheetItems()
         )
+        try addNotebooks(to: &data)
         let json = try JSONEncoder().encode(data)
         let editions = Dictionary(data.books.map { ($0.edition.sha256, $0.edition) }, uniquingKeysWith: { a, _ in a }).values.sorted { $0.sha256 < $1.sha256 }
         let manifest = BackupManifest(
@@ -268,7 +272,7 @@ public actor Library {
             try zip.add("manifest.json", JSONEncoder().encode(manifest))
             try zip.add("data.json", json)
             for edition in editions { try zip.add("books/\(edition.sha256)", Data(contentsOf: file(of: edition), options: .alwaysMapped)) }
-            for asset in Dictionary((data.sheetItems ?? []).compactMap(\.asset).map { ($0.sha256, $0) }, uniquingKeysWith: { a, _ in a }).values.sorted(by: { $0.sha256 < $1.sha256 }) {
+            for asset in Dictionary(data.pictures.map { ($0.sha256, $0) }, uniquingKeysWith: { a, _ in a }).values.sorted(by: { $0.sha256 < $1.sha256 }) {
                 // A lost picture must not stand in the way of saving everything else.
                 if let bytes = try? Data(contentsOf: file(of: asset), options: .alwaysMapped) { try zip.add("pictures/\(asset.sha256)", bytes) }
             }
@@ -282,7 +286,7 @@ public actor Library {
 
     /// Everything is checked before anything is written; a damaged backup changes nothing.
     /// What is already here stays, unless the backup has a newer version of the same record.
-    public func restore(from source: URL) throws -> (books: Int, notes: Int) {
+    public func restore(from source: URL) throws -> (books: Int, notes: Int, notebooks: Int) {
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
         guard let zip = try? ZipReader(url: source), let head = try? zip.data("manifest.json", limit: 64 << 20),
@@ -308,7 +312,7 @@ public actor Library {
             staged.append((temporary, target))
         }
 
-        for asset in Set((incoming.sheetItems ?? []).compactMap(\.asset)) where !FileManager.default.fileExists(atPath: file(of: asset).path) {
+        for asset in incoming.pictures where !FileManager.default.fileExists(atPath: file(of: asset).path) {
             guard zip.has("pictures/\(asset.sha256)") else { continue }
             guard let bytes = try? zip.data("pictures/\(asset.sha256)", limit: 64 << 20), sha256(bytes) == asset.sha256 else { throw BackupError.damaged }
             let temporary = temporaryFile(UUID().uuidString)
@@ -322,6 +326,7 @@ public actor Library {
         let merged = try merge(incoming)
         for file in staged { try FileManager.default.moveItem(at: file.from, to: file.to) }
         staged = []
+        var notebooks = 0
         try database.transaction {
             for book in merged.books {
                 try database.rows("INSERT INTO books (id, editionId, sha256, json) VALUES (?, ?, ?, ?)", [book.id, book.edition.id, book.edition.sha256, encode(book)])
@@ -334,8 +339,9 @@ public actor Library {
             for r in merged.sheets ?? [] { try save(r) }
             for r in merged.sheetInk ?? [] { try put(r) }
             for r in merged.sheetItems ?? [] { try put(r) }
+            notebooks = try restoreNotebooks(from: incoming)
         }
-        return (merged.books.count, merged.annotations.count + (merged.sheets?.count ?? 0))
+        return (merged.books.count, merged.annotations.count + (merged.sheets?.count ?? 0), notebooks)
     }
 
     private func temporaryFile(_ name: String) -> URL { incoming.appendingPathComponent(name) }
@@ -432,8 +438,8 @@ public actor Library {
     }
 
     private func stamp() -> String { isoStamp(now()) }
-    private func encode(_ value: some Encodable) throws -> String { String(decoding: try JSONEncoder().encode(value), as: UTF8.self) }
-    private func decode<T: Decodable>(_ rows: [[String]]) throws -> [T] {
+    func encode(_ value: some Encodable) throws -> String { String(decoding: try JSONEncoder().encode(value), as: UTF8.self) }
+    func decode<T: Decodable>(_ rows: [[String]]) throws -> [T] {
         try rows.map { try JSONDecoder().decode(T.self, from: Data($0[0].utf8)) }
     }
 }
