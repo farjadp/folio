@@ -156,9 +156,30 @@ describe("deleting", () => {
       await both[first].sync();
       await settle(ipad, web);
       expect(ipad.library.get<Book>("book", "b1")?.title).toBe("Book b1");
-      expect(ipad.texts()).toEqual(["unseen"]);
+      expect(ipad.texts()).toEqual(["first", "unseen"]);
       server.records.clear();
       server.info = null;
+      await server.create(keys.keyId, "sealed");
+    }
+  });
+  it("brings the book back whole when it was only renamed elsewhere, but not a note deleted by itself", async () => {
+    for (const first of ["ipad", "web"] as const) {
+      const both = await pair();
+      const { ipad, web } = both;
+      ipad.library.put("annotation", makeNote("n2", "e-b1", "deleted by itself"));
+      ipad.library.put("ink", makeStroke("s1", "e-b1"));
+      ipad.library.put("position", makePosition("e-b1", 7, 3));
+      ipad.library.put("sheet", makeSheet("s1", "e-b1", "sheet"));
+      ipad.library.put("sheetInk", makeSheetStroke("k1", "e-b1", "s1"));
+      await settle(ipad, web);
+      ipad.library.remove("annotation", "n2");
+      ipad.library.remove("book", "b1");
+      web.library.put("book", { ...makeBook("b1"), title: "renamed", updatedAt: minute(5) });
+      await both[first].sync();
+      await settle(ipad, web);
+      expect(ipad.library.get<Book>("book", "b1")?.title).toBe("renamed");
+      expect([...ipad.library.rows.keys()].sort(), first).toEqual(["annotation/n1", "book/b1", "ink/s1", "position/e-b1", "sheet/s1", "sheetInk/k1"]);
+      server = new MemoryServer();
       await server.create(keys.keyId, "sealed");
     }
   });
@@ -338,12 +359,28 @@ describe("margins and sheets", () => {
     ipad.library.remove("sheet", MARGIN);
     web.library.put("sheetInk", makeSheetStroke("k2", "e-b1", MARGIN));
     await settle(ipad, web);
-    expect([sheets(ipad), strokes(ipad)]).toEqual([["margin: first"], ["k2"]]);
+    expect([sheets(ipad), strokes(ipad)]).toEqual([["margin: first"], ["k1", "k2"]]);
     // The same through a deleted book.
     ipad.library.remove("book", "b1");
     web.library.put("sheetInk", makeSheetStroke("k3", "e-b1", MARGIN));
     await settle(ipad, web);
-    expect([ipad.library.all("book").length, strokes(ipad)]).toEqual([1, ["k3"]]);
+    expect([ipad.library.all("book").length, strokes(ipad)]).toEqual([1, ["k1", "k2", "k3"]]);
+  });
+  it("show what arrived meanwhile when the reader takes a delete back", async () => {
+    const { ipad, web } = await withMargin();
+    for (const id of ["k2", "k3"]) web.library.put("sheetInk", makeSheetStroke(id, "e-b1", MARGIN));
+    await web.sync();
+    ipad.library.remove("sheet", MARGIN);
+    // The delete is noted and one stroke is here, then the connection ends. Then the reader undoes the delete.
+    server.pageSize = 1;
+    let pulls = 0;
+    server.before = (r) => void (r === "pull" && ++pulls === 2 && oops());
+    await ipad.sync().catch(() => undefined);
+    server.before = undefined;
+    ipad.library.put("sheet", makeSheet(MARGIN, "e-b1", "first"));
+    ipad.library.put("sheetInk", makeSheetStroke("k1", "e-b1", MARGIN));
+    await settle(ipad, web);
+    expect([sheets(ipad), strokes(ipad)]).toEqual([["margin: first"], ["k1", "k2", "k3"]]);
   });
   it("follow a book that both devices had imported, with the words of both margins", async () => {
     const [ipad, web] = [device("ipad"), device("web")];
@@ -418,6 +455,7 @@ describe("margins and sheets", () => {
       const [a, b, old] = [device("A"), device("B"), device("C", WITHOUT_SHEETS)];
       a.library.put("book", makeBook("b1"));
       const alive = new Set<string>();
+      const wentWithSheet = new Set<string>();
       for (let step = 0; step < 40; step++) {
         clock += 1000;
         const d = pick([a, b, old])!;
@@ -432,7 +470,7 @@ describe("margins and sheets", () => {
           alive.add(`k${step}`);
         } else if (action < 0.52 && here.length) {
           const s = pick(here)!;
-          for (const k of inside(d)) if (k.sheetId === s.id) alive.delete(k.id);
+          for (const k of inside(d)) if (k.sheetId === s.id && alive.delete(k.id)) wentWithSheet.add(k.id);
           d.library.remove("sheet", s.id);
         } else {
           const fail = () => void (next() < 0.12 && oops());
@@ -444,7 +482,9 @@ describe("margins and sheets", () => {
       }
       for (let i = 0; i < 4; i++) for (const d of [a, b, old]) await d.sync();
       expect(b.library.picture(), `seed ${seed}`).toBe(a.library.picture());
-      expect(inside(a).map((x) => x.id).sort(), `seed ${seed}`).toEqual([...alive].sort());
+      const ids = inside(a).map((x) => x.id);
+      expect([...alive].filter((id) => !ids.includes(id)), `lost, seed ${seed}`).toEqual([]);
+      expect(ids.filter((id) => !alive.has(id) && !wentWithSheet.has(id)), `returned, seed ${seed}`).toEqual([]);
       for (const k of inside(a)) expect(a.library.get("sheet", k.sheetId), `seed ${seed}`).toBeDefined();
       expect([...old.library.entries.values()].filter((e) => e.dirty), `seed ${seed}`).toEqual([]);
     }
@@ -717,6 +757,9 @@ it("three devices with random edits, deletes and failures end equal and lose no 
     devices[0]!.library.put("book", makeBook("b2", {}, "cd".repeat(32)));
     // Words that nobody has read and then replaced or deleted.
     const alive = new Set<string>();
+    // These may return, but only together with their book, and as the other devices knew them.
+    const wentWithBook = new Set<string>();
+    const texts = new Map<string, string[]>();
     const flaky = () => {
       const fail = () => void (next() < 0.12 && oops());
       server.before = fail;
@@ -734,6 +777,8 @@ it("three devices with random edits, deletes and failures end equal and lose no 
         const text = `${seed}.${step}`;
         if (old) alive.delete(old.personalText);
         alive.add(text);
+        const id = old?.id.split("~")[0] ?? `n${step}`; // A copy belongs to its note.
+        texts.set(id, [...(texts.get(id) ?? []), text]);
         library.put("annotation", old ? { ...old, personalText: text } : makeNote(`n${step}`, book!.edition.id, text));
       } else if (action < 0.52 && notes.length) {
         const old = pick(notes)!;
@@ -742,7 +787,11 @@ it("three devices with random edits, deletes and failures end equal and lose no 
       } else if (action < 0.54) {
         const book = pick(library.all<Book>("book"));
         if (!book) continue;
-        for (const n of notes) if (n.editionId === book.edition.id) alive.delete(n.personalText);
+        for (const n of notes) {
+          if (n.editionId !== book.edition.id) continue;
+          alive.delete(n.personalText);
+          for (const t of texts.get(n.id.split("~")[0]!)!) wentWithBook.add(t);
+        }
         library.remove("book", book.id);
       } else {
         flaky();
@@ -752,12 +801,12 @@ it("three devices with random edits, deletes and failures end equal and lose no 
     }
     await settle(...devices);
     const kept = devices[0]!.library.all<Annotation>("annotation");
-    const texts = new Set(kept.map((a) => a.personalText));
-    expect([...alive].filter((t) => !texts.has(t)), `lost, seed ${seed}`).toEqual([]);
-    // Words that a third device replaced can remain as a marked copy, but nothing deleted comes back as a plain
-    // note. (In about 1 of 5000 such histories one does: when the clocks leave it open, sync keeps the words.)
-    expect(kept.filter((a) => !alive.has(a.personalText) && !a.conflictOf), `returned, seed ${seed}`).toEqual([]);
-    extra += kept.filter((a) => !alive.has(a.personalText)).length;
+    const left = new Set(kept.map((a) => a.personalText));
+    expect([...alive].filter((t) => !left.has(t)), `lost, seed ${seed}`).toEqual([]);
+    // Words that a third device replaced can remain as a marked copy, but nothing deleted by itself comes back as a
+    // plain note. (In about 1 of 5000 such histories one does: when the clocks leave it open, sync keeps the words.)
+    expect(kept.filter((a) => !alive.has(a.personalText) && !wentWithBook.has(a.personalText) && !a.conflictOf), `returned, seed ${seed}`).toEqual([]);
+    extra += kept.filter((a) => !alive.has(a.personalText) && !wentWithBook.has(a.personalText)).length;
     total += kept.length;
   }
   expect(extra / total).toBeLessThan(0.05);

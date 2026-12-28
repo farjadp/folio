@@ -224,6 +224,7 @@ export class SyncEngine {
       this.settle(work, [...work.entries.keys()]);
     }
 
+    const opened: Entry[] = [];
     for (const [k, data] of work.rows) {
       const e = work.entries.get(k);
       const print = fingerprint(data);
@@ -233,7 +234,8 @@ export class SyncEngine {
       const at = editTime(data, this.time());
       // Edits nobody has seen yet are one revision, so a long offline session does not outrank a short one.
       if (e && !e.deleted && e.dirty && !e.sent) {
-        work.setEntry(k, { ...e, print, at, ...this.home(type, data) });
+        const { data: _, ...rest } = e;
+        work.setEntry(k, { ...rest, print, at, ...this.home(type, data) });
         continue;
       }
       const r = editRecord(e && this.record(e, undefined), type, id, data, { device: state.device, at });
@@ -241,7 +243,10 @@ export class SyncEngine {
         ...this.entry(r, e?.name ?? (await recordKey(keys, type, id)), this.home(type, data)),
         version: e?.version ?? 0, dirty: true, sent: false, print, ...(e?.base && { base: e.base }),
       });
+      if (holdsOthers(type) && (!e || e.deleted)) opened.push(work.entries.get(k)!);
     }
+    // The reader took a delete back. What came from elsewhere meanwhile was waiting for that.
+    for (const e of opened) this.settleIn(work, e);
     // Asked before anything goes, and a book before what was in it, so that the rest can name the delete that took it.
     const missing = [...work.entries].filter(([k, e]) => !e.deleted && !work.rows.has(k)).sort(([, a], [, b]) => level(a.type) - level(b.type));
     const around = new Map(missing.map(([k, e]) => [k, work.deletedAround(e)]));
@@ -263,7 +268,7 @@ export class SyncEngine {
     const before = this.record(e, e.base);
     const { device } = work.state;
     const r = editRecord(before, e.type, e.id, null, { device, at: this.time() });
-    if (cause?.deleted && rootOf(cause.type) === "notebook") r.within = { type: cause.type, id: cause.id, count: cause.clock[device]! };
+    if (cause?.deleted) r.within = { type: cause.type, id: cause.id, count: cause.clock[device]! };
     work.setEntry(k, {
       ...this.entry(r, e.name, e), version: e.version, dirty: true, sent: false, print: "",
       ...(r.data && { data: r.data }), ...(e.base && { base: e.base }),
@@ -431,10 +436,13 @@ export class SyncEngine {
     }
     work.setRow(k, show ? r.data : null);
     work.setEntry(k, entry);
-    if (level(r.type) === 0) this.settle(work, work.ofEdition(r.type, home.edition));
-    if (level(r.type) === 1) this.settle(work, work.ofSheet(r.type, r.id));
+    this.settleIn(work, entry);
   }
-  /** After a book or sheet came or went: what is inside follows. */
+  /** After a book, notebook, sheet or page came or went: what is inside follows. */
+  private settleIn(work: Work, e: Entry) {
+    if (level(e.type) === 0) this.settle(work, work.ofEdition(e.type, e.edition));
+    if (level(e.type) === 1) this.settle(work, work.ofSheet(e.type, e.id));
+  }
   private settle(work: Work, inside: LocalKey[]) {
     for (const k of inside.sort((a, b) => level(typeOf(a)) - level(typeOf(b)))) {
       const e = work.entries.get(k)!;
@@ -453,8 +461,8 @@ export class SyncEngine {
   }
 
   /**
-   * Someone deleted a book, notebook, sheet or page without knowing of something in it, or of an edit to it. It returns.
-   * A notebook and a page return whole, because they may have been brought back from the bin meanwhile. False: some of that is only on the server, so another round is needed.
+   * Someone deleted a book, notebook, sheet or page without knowing of something in it, or of an edit to it. It returns
+   * whole, with everything that went with it. False: some of that is only on the server, so another round is needed.
    */
   private revive(work: Work): boolean {
     const bring = (k: LocalKey, e: Entry) =>

@@ -37,7 +37,7 @@ export interface Entry {
   print: string;
   /**
    * A row that waits for its book, notebook, sheet or page, or for an app that can show it. In a deleted entry, what may
-   * still come back: details of a book, notebook, sheet or page, or a row that went `within` its notebook or page.
+   * still come back: details of a book, notebook, sheet or page, or a row that went `within` one of them.
    */
   data?: RowData;
   /** Books, notebooks, sheets and pages only: the last version shared with the server. */

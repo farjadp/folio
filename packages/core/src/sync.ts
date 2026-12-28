@@ -62,7 +62,7 @@ export interface SyncRecord<T extends SyncType = SyncType> {
   /** Tombstone. */
   deleted?: true;
   /**
-   * Only in a tombstone: it went because its notebook or notebook page was deleted, and `count` is the revision of
+   * Only in a tombstone: it went because its book, notebook, sheet or page was deleted, and `count` is the revision of
    * that delete by the same author. If that one stays after all, everything that went with it comes back.
    */
   within?: { type: SyncType; id: string; count: number };
