@@ -38,4 +38,11 @@ class FolioTestCase: XCTestCase {
         expect(app.staticTexts["page"], "Page 1 of 4")
         return app
     }
+
+    func find(_ element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0 ..< 8 where !(element.exists && element.isHittable && element.frame.maxY < app.frame.height * 0.9) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.35)))
+        }
+        XCTAssertTrue(element.exists)
+    }
 }
