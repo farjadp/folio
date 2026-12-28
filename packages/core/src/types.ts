@@ -74,6 +74,8 @@ export interface Bookmark {
   locator: Locator;
   label: string;
   createdAt: string;
+  /** See Annotation.conflictOf. */
+  conflictOf?: string;
 }
 
 /**
@@ -135,6 +137,8 @@ export interface Annotation {
   revision: number;
   createdAt: string;
   updatedAt: string;
+  /** Set by sync on a copy kept from two edits made at the same time: the id of the note it differs from. Older code ignores it. */
+  conflictOf?: string;
 }
 
 export interface InkStroke {
