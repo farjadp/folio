@@ -67,7 +67,7 @@ struct NotebookView: View {
                 if Hand.isHere { Toggle("My words in handwriting", isOn: $prefs.handwriting).toggleStyle(.automatic) }
             } label: { symbol("textformat.size") }.accessibilityLabel("Appearance")
             Menu {
-                Button("Send as PDF", systemImage: "square.and.arrow.up") { export(notebook) }.disabled(isMaking)
+                Button("Send as PDF", systemImage: "square.and.arrow.up") { export(notebook) }.disabled(isMaking || !ink.isLoaded)
                 Button("Name and cover", systemImage: "paintpalette") { isChanging = true }
                 Divider()
                 Button("Put this page away", systemImage: "tray.and.arrow.down") {
