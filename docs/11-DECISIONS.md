@@ -113,6 +113,14 @@ What failed or needs care:
 - A saved picture of the page as it was costs 70 to 440 KB a page and is always right, but then it is a picture and no longer the page being read.
 - So free ink that follows the text cannot be promised. The iPad shows no pen on EPUB. The owner chooses between: (a) no ink, highlights and typed notes only; (b) ink on a page that is frozen at its size and font, kept as a picture when settings change; (c) ink only on blank sheets beside the text.
 
+**The reader, tested 2026-12-28** (iPad Pro 11-inch simulator, iPadOS 27.2, same busy Mac; generated books only):
+
+- 18 of 18 UI tests pass: the 10 that existed for PDF and settings, and 8 new ones in `EpubReadingTests`. 64 of 64 Swift tests and 34 of 34 core tests pass. A Release build for a device compiles without signing.
+- The paper turn on page pictures: median 16.7 ms a frame, longest 16.9 ms. A turn makes one sound; a page that falls back makes none.
+- A highlight from the web reader stands on the same words. A note with lost words stays, is marked and can be placed again.
+- Not tested: a real iPad, iPadOS 17 to 26, published books, VoiceOver inside the pages, and the picker with a real EPUB (tests use the import hook).
+- Known limits: a table much wider than the page is made smaller and then cut at the paper's edge. The first page waits for the web process, up to several seconds on the busy Mac. Text of EPUB books cannot be sent to the optional AI.
+
 ### Conflicts between sources, owner decision needed
 
 1. Palette: **decided 2026-12-28.** The owner pointed to the Stitch design, whose values match the Notion page and `05-UI-UX.md` (`#192D42`, `#B39B68`, `#F8F4EB`, `#A65E48`, `#35332F`). The app uses these. The logo keeps the Brand Kit colors (`#081D49`, `#EFAC32`), so two navies sit side by side. The PRD color table is out of date.
