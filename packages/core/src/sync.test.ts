@@ -5,6 +5,7 @@ import {
   type Annotation, type Book, type Clock, type SyncRecord,
 } from "./index";
 
+type MoveCase = { name: string; type: "annotation"; data: Annotation; to: string; expect: { id: string; data: Annotation } };
 type MergeCase = { name: string; a: SyncRecord; b: SyncRecord; base?: Book; expect: { record: SyncRecord; copies: SyncRecord[] } };
 
 describe("shared sync cases", () => {
@@ -19,6 +20,9 @@ describe("shared sync cases", () => {
       if (compareClocks(c.a.clock, c.b.clock) !== "same") expect(mergeRecords(c.expect.record, again).record).toEqual(c.expect.record);
     // What a merge writes, another device can read.
     for (const r of [c.expect.record, ...c.expect.copies]) expect(parseSyncRecord(JSON.stringify(r))).toEqual(r);
+  });
+  it.each(cases.move as unknown as MoveCase[])("moves to another copy of the book: $name", (c) => {
+    expect(moveToEdition(c.type, c.data, c.to)).toEqual(c.expect);
   });
   it.each(cases.parse)("reads: $name", (c) => {
     if (!c.problem) return void expect(parseSyncRecord(c.json)).toEqual(JSON.parse(c.json));
@@ -47,10 +51,6 @@ it("an edit counts for its device and passes everything it knew", () => {
 
 it("writes the same text whatever the key order", () => {
   expect(canonical({ b: [1, { d: undefined, c: "é" }], a: null })).toBe('{"a":null,"b":[1,{"c":"é"}]}');
-});
-
-it("moves a row and its locator to another copy of the book", () => {
-  expect(moveToEdition<"annotation">(note("a"), "other")).toMatchObject({ editionId: "other", locator: { editionId: "other", pageIndex: 0 } });
 });
 
 /** Small and seeded, so a failure can be repeated. */

@@ -54,6 +54,8 @@ export interface Book {
   favorite: boolean;
   /** Small data URL. */
   cover?: string;
+  /** Web address the file came from, when the browser extension sent it. See cleanSource(). Old code can ignore it. */
+  source?: string;
   edition: Edition;
   createdAt: string;
   updatedAt: string;

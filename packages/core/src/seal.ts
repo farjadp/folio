@@ -5,7 +5,9 @@
  * library key (32 random bytes, never uploaded in the clear)
  *   HKDF "folio/records/1" -> seals records       HKDF "folio/files/1" -> seals book files
  *   HKDF "folio/names/1"   -> hides ids and file hashes behind HMAC
- * recovery code (125 random bits) -> HKDF "folio/wrap/1" -> seals the library key for the next device
+ * the owner's code (125 random bits)
+ *   HKDF "folio/wrap/1"    -> seals the library key for the next device
+ *   HKDF "folio/join/1"    -> proves to the owner's server that a device knows the code, without showing it
  */
 type Bytes = Uint8Array<ArrayBuffer>;
 
@@ -91,6 +93,20 @@ export const wrapLibraryKey = async (raw: Bytes, code: string, keyId: string, iv
   toBase64(await seal(await wrapKey(code, keyId), raw, `folio/key/1/${keyId}`, iv));
 export const unwrapLibraryKey = async (wrapped: string, code: string, keyId: string) =>
   open(await wrapKey(code, keyId), fromBase64(wrapped), `folio/key/1/${keyId}`);
+
+const sha256 = async (text: string) => toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes(text))));
+/** Sent when a device connects. The server keeps only its hash, and cannot get the code or the library key from it. */
+export async function joinProof(code: string): Promise<string> {
+  const s = readRecoveryCode(code);
+  if (!s) throw new SealError("not a recovery code");
+  const from = await crypto.subtle.importKey("raw", bytes(s), "HKDF", false, ["deriveBits"]);
+  return toHex(new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: bytes(""), info: bytes("folio/join/1") }, from, 256)));
+}
+/** The owner puts this into their own server before its first use. Not a secret: only the code itself opens the server. */
+export const setupValue = async (code: string) => sha256(await joinProof(code));
+/** A device makes its own token and tells the server only this. */
+export const newToken = () => toHex(crypto.getRandomValues(new Uint8Array(32)));
+export const tokenHash = sha256;
 
 const hidden = async (keys: LibraryKeys, name: string) => toHex(new Uint8Array(await crypto.subtle.sign("HMAC", keys.names, bytes(name))));
 /** The name of a record on the server. Tells neither the type nor the id. */
