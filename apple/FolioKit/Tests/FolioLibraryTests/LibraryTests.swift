@@ -147,7 +147,8 @@ final class LibraryTests: XCTestCase {
             let hits = try await search.find(query)
             XCTAssertEqual(Set(hits.map(\.pageIndex)), [0, 1, 2], query)
         }
-        let hit = try XCTUnwrap(try await search.find("پرسشی").first)
+        let found = try await search.find("پرسشی")
+        let hit = try XCTUnwrap(found.first)
         let selected = page.selection(for: NSRange(location: hit.hit.start, length: hit.hit.end - hit.hit.start))
         XCTAssertEqual(selected?.string.map { NormalizedText($0).units }, NormalizedText("پرسشی").units)
     }
