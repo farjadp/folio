@@ -24,6 +24,8 @@ export class SealError extends Error {}
 const utf8 = new TextEncoder();
 const bytes = (s: string) => utf8.encode(s) as Bytes;
 export const toHex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+/** Only for text that was checked to be hex. */
+export const fromHex = (s: string): Bytes => Uint8Array.from(s.match(/../g) ?? [], (x) => parseInt(x, 16));
 export function toBase64(b: Uint8Array): string {
   let s = "";
   for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));

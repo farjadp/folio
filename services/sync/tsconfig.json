@@ -1,1 +1,7 @@
-{ "extends": "../../tsconfig.base.json", "compilerOptions": { "types": ["node"] }, "include": ["test/*.ts"] }
+{
+  "compilerOptions": {
+    "target": "ES2023", "lib": ["ES2023"], "module": "ESNext", "moduleResolution": "Bundler", "strict": true, "noEmit": true,
+    "noUncheckedIndexedAccess": true, "skipLibCheck": true, "types": ["@cloudflare/workers-types"]
+  },
+  "include": ["src"]
+}
