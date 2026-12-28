@@ -166,39 +166,6 @@
         }
       }
     },
-    "Folio for iPad opens PDF for now. EPUB works in the web version and comes here next.": {
-      "extractionState": "manual",
-      "localizations": {
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Folio آیپد فعلاً فقط PDF باز می‌کند. EPUB در نسخهٔ وب کار می‌کند و قدم بعدی اینجاست."
-          }
-        }
-      }
-    },
-    "It is not a PDF.": {
-      "extractionState": "manual",
-      "localizations": {
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "این فایل PDF نیست."
-          }
-        }
-      }
-    },
-    "The PDF is damaged and cannot be read.": {
-      "extractionState": "manual",
-      "localizations": {
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "این PDF آسیب دیده و خوانده نمی‌شود."
-          }
-        }
-      }
-    },
     "This PDF has a password. Save a copy without it and add that copy.": {
       "extractionState": "manual",
       "localizations": {
@@ -276,17 +243,6 @@
         }
       }
     },
-    "Add PDF": {
-      "extractionState": "manual",
-      "localizations": {
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "افزودن PDF"
-          }
-        }
-      }
-    },
     "Bring your first book": {
       "extractionState": "manual",
       "localizations": {
@@ -294,17 +250,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "اولین کتابت را بیاور"
-          }
-        }
-      }
-    },
-    "Choose a PDF from Files, or drag it here. Folio keeps its own copy on this iPad and never changes your file.": {
-      "extractionState": "manual",
-      "localizations": {
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "یک PDF از Files انتخاب کن یا آن را اینجا بکش. Folio نسخهٔ خودش را روی همین آیپد نگه می‌دارد و فایل تو را هرگز تغییر نمی‌دهد."
           }
         }
       }
@@ -3045,6 +2990,72 @@
           "stringUnit": {
             "state": "translated",
             "value": "فوری"
+          }
+        }
+      }
+    },
+    "It is not a PDF or an EPUB.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این فایل PDF یا EPUB نیست."
+          }
+        }
+      }
+    },
+    "The file is damaged and cannot be read.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این فایل آسیب دیده و خوانده نمی‌شود."
+          }
+        }
+      }
+    },
+    "This EPUB is locked by its shop (DRM). Folio cannot open it. A copy without the lock works.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این EPUB قفل فروشگاه (DRM) دارد و Folio نمی‌تواند بازش کند. نسخهٔ بدون قفل باز می‌شود."
+          }
+        }
+      }
+    },
+    "This EPUB is larger than Folio can open safely.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این EPUB بزرگ‌تر از حدی است که Folio بتواند امن باز کند."
+          }
+        }
+      }
+    },
+    "Add book": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افزودن کتاب"
+          }
+        }
+      }
+    },
+    "Choose a PDF or an EPUB from Files, or drag it here. Folio keeps its own copy on this iPad and never changes your file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "یک PDF یا EPUB از Files انتخاب کن یا آن را اینجا بکش. Folio نسخهٔ خودش را روی همین آیپد نگه می‌دارد و فایل تو را هرگز تغییر نمی‌دهد."
           }
         }
       }

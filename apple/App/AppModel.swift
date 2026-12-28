@@ -271,9 +271,10 @@ final class AppModel {
     private func explain(_ error: Error) {
         let title: LocalizedStringKey = "This file was not added"
         switch error as? LibraryError {
-        case .epubNotYet: say(title, "Folio for iPad opens PDF for now. EPUB works in the web version and comes here next.")
-        case .unsupported: say(title, "It is not a PDF.")
-        case .corrupt: say(title, "The PDF is damaged and cannot be read.")
+        case .unsupported: say(title, "It is not a PDF or an EPUB.")
+        case .corrupt: say(title, "The file is damaged and cannot be read.")
+        case .drm: say(title, "This EPUB is locked by its shop (DRM). Folio cannot open it. A copy without the lock works.")
+        case .tooLarge: say(title, "This EPUB is larger than Folio can open safely.")
         case .password: say(title, "This PDF has a password. Save a copy without it and add that copy.")
         case .noSpace: say(title, "The device is out of space.")
         case .unreadable: say(title, "The file could not be read. If it is in iCloud Drive, download it first.")
