@@ -1,0 +1,21 @@
+{
+  "note": "Shared cases. TypeScript and Swift tests must both pass them.",
+  "rotation": [
+    { "point": [0.1, 0.2], "rotation": 0, "display": [0.1, 0.2] },
+    { "point": [0.1, 0.2], "rotation": 90, "display": [0.8, 0.1] },
+    { "point": [0.1, 0.2], "rotation": 180, "display": [0.9, 0.8] },
+    { "point": [0.1, 0.2], "rotation": 270, "display": [0.2, 0.9] }
+  ],
+  "search": [
+    { "text": "كتاب‌هاي تاريخي", "query": "کتابهای تاریخی", "start": 0, "end": 15 },
+    { "text": "سال ۱۳۵۷ بود", "query": "1357", "start": 4, "end": 8 },
+    { "text": "عِلم و دین", "query": "علم", "start": 0, "end": 4 },
+    { "text": "The Café Society", "query": "cafe", "start": 4, "end": 8 }
+  ],
+  "anchor": [
+    { "text": "یک دو سه", "start": 3, "end": 5, "quote": "دو", "prefix": "یک ", "suffix": " سه", "progression": 0.3, "expect": { "start": 3, "status": "exact" } },
+    { "text": "مقدمه. یک دو سه", "start": 3, "end": 5, "quote": "دو", "prefix": "یک ", "suffix": " سه", "progression": 0.3, "expect": { "start": 10, "status": "exact" } },
+    { "text": "الف دو ب دو ج", "start": 0, "end": 2, "quote": "دو", "prefix": "x", "suffix": "y", "progression": 0.9, "expect": { "start": 9, "status": "needsReview" } },
+    { "text": "چیزی دیگر", "start": 0, "end": 2, "quote": "دو", "prefix": "", "suffix": "", "progression": 0, "expect": { "start": 0, "status": "needsReview" } }
+  ]
+}

@@ -1,0 +1,68 @@
+import type { Annotation, Book, Bookmark, InkStroke, ReadingPosition } from "./types";
+
+export const BACKUP_FORMAT = "folio-backup";
+export const BACKUP_VERSION = 1;
+
+export interface LibraryData {
+  books: Book[];
+  positions: ReadingPosition[];
+  bookmarks: Bookmark[];
+  annotations: Annotation[];
+  ink: InkStroke[];
+}
+export const TABLES = ["books", "positions", "bookmarks", "annotations", "ink"] as const satisfies readonly (keyof LibraryData)[];
+
+/** manifest.json at the root of the .folio zip. data.json and books/<sha256> sit beside it. */
+export interface Manifest {
+  format: typeof BACKUP_FORMAT;
+  version: number;
+  exportedAt: string;
+  dataSha256: string;
+  files: { sha256: string; sizeBytes: number }[];
+}
+
+export type BackupProblem = "notFolio" | "newerVersion" | "damaged";
+export class BackupError extends Error {
+  constructor(readonly problem: BackupProblem, detail: string) {
+    super(detail);
+  }
+}
+
+export function parseManifest(json: string): Manifest {
+  let m: Manifest;
+  try {
+    m = JSON.parse(json);
+  } catch {
+    throw new BackupError("notFolio", "manifest is not JSON");
+  }
+  if (m?.format !== BACKUP_FORMAT || !Number.isInteger(m.version)) throw new BackupError("notFolio", "wrong format");
+  if (m.version > BACKUP_VERSION) throw new BackupError("newerVersion", `version ${m.version}`);
+  if (
+    typeof m.dataSha256 !== "string" ||
+    !Array.isArray(m.files) ||
+    m.files.some((f) => !/^[0-9a-f]{64}$/.test(f?.sha256) || typeof f.sizeBytes !== "number")
+  )
+    throw new BackupError("damaged", "manifest fields");
+  return m;
+}
+
+/** Checks shape and references, so a restore never leaves notes that point at a missing book. */
+export function parseLibraryData(json: string, manifest: Manifest): LibraryData {
+  let d: LibraryData;
+  try {
+    d = JSON.parse(json);
+  } catch {
+    throw new BackupError("damaged", "data is not JSON");
+  }
+  for (const t of TABLES) {
+    const key = t === "positions" ? "editionId" : "id";
+    const rows = d?.[t] as unknown;
+    if (!Array.isArray(rows) || rows.some((r) => typeof r?.[key] !== "string")) throw new BackupError("damaged", t);
+  }
+  const files = new Set(manifest.files.map((f) => f.sha256));
+  if (d.books.some((b) => !b.edition?.id || !files.has(b.edition.sha256))) throw new BackupError("damaged", "missing book file");
+  const editions = new Set(d.books.map((b) => b.edition.id));
+  for (const t of ["positions", "bookmarks", "annotations", "ink"] as const)
+    if (d[t].some((r) => !editions.has(r.editionId))) throw new BackupError("damaged", `${t} without a book`);
+  return d;
+}

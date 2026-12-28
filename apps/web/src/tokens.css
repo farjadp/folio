@@ -1,0 +1,57 @@
+/* The only place with color values. Base palette: branding/Folio-Kit/Web/colors.css.
+   Still open: the Engineering Pack lists another palette (see docs/11-DECISIONS.md, web section). */
+:root {
+  --folio-ink: #081d49;
+  --folio-sun: #efac32;
+  --folio-page: #fff6e2;
+  --folio-paper: #fffaf3;
+
+  --bg: var(--folio-paper);
+  --sheet: #fffdf9;
+  --raised: var(--folio-page);
+  --text: var(--folio-ink);
+  --muted: #56607a;
+  --line: #e6dcc6;
+  --accent: var(--folio-sun);
+  --button: var(--folio-ink);
+  --on-button: var(--folio-page);
+  --danger: #9c2f1c;
+  --hl-sun: #fbd98b;
+  --hl-sage: #c5ddbd;
+  --hl-clay: #f3c3b0;
+  --hl-sky: #bfd6ee;
+  --ui: "Vazirmatn Variable", system-ui, sans-serif;
+  --serif: Georgia, "Noto Naskh Arabic", "Times New Roman", serif;
+  color-scheme: light;
+}
+:root[data-theme="white"] {
+  --bg: #ffffff;
+  --sheet: #ffffff;
+  --raised: #f3f4f7;
+  --line: #dfe2ea;
+}
+:root[data-theme="sepia"] {
+  --bg: #f3e6cb;
+  --sheet: #f8eed8;
+  --raised: #ecdcba;
+  --text: #3b2c17;
+  --muted: #6b5836;
+  --line: #d8c499;
+  --button: #3b2c17;
+}
+:root[data-theme="dark"] {
+  --bg: #0b1428;
+  --sheet: #101b33;
+  --raised: #182543;
+  --text: #ece4d2;
+  --muted: #a3abbd;
+  --line: #2a3858;
+  --button: var(--folio-sun);
+  --on-button: var(--folio-ink);
+  --danger: #f09a83;
+  --hl-sun: #6d5113;
+  --hl-sage: #35563a;
+  --hl-clay: #71392a;
+  --hl-sky: #2c4c75;
+  color-scheme: dark;
+}

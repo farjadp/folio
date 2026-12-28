@@ -1,0 +1,192 @@
+import { normalizeForSearch, type Book, type BookStatus, type ReadingPosition } from "@folio/core";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { openBook } from "./App";
+import { bookData, db, deleteBook, put } from "./db";
+import { BookError } from "./epub";
+import { importBook, now } from "./library";
+import { date, Dialog, fa, Icon, IconButton, percent, save, toast } from "./ui";
+
+const REASONS: Record<BookError["reason"], string> = {
+  drm: "این کتاب قفل DRM دارد. Folio قفل را دور نمی‌زند؛ نسخهٔ بدون قفل را وارد کن.",
+  corrupt: "این فایل سالم نیست و باز نشد. چیزی ذخیره نشد.",
+  tooLarge: "حجم بازشدهٔ این فایل غیرعادی است و برای امنیت باز نشد.",
+  password: "این PDF رمز دارد. نسخهٔ بدون رمز را وارد کن.",
+  unsupported: "فقط PDF و EPUB پشتیبانی می‌شود.",
+};
+export const bookErrorText = (reason: string) => REASONS[reason as BookError["reason"]] ?? REASONS.corrupt;
+const STATUS: Record<BookStatus, string> = { reading: "در حال خواندن", later: "برای بعد", finished: "تمام‌شده" };
+type Filter = "all" | "favorite" | BookStatus;
+
+export function Cover({ book }: { book: Book }) {
+  return book.cover ? (
+    <img className="cover" src={book.cover} alt="" />
+  ) : (
+    <div className="cover plain" dir={book.direction} aria-hidden="true">
+      <strong>{book.title}</strong>
+      <span>{book.author}</span>
+    </div>
+  );
+}
+
+export function Library() {
+  const [books, setBooks] = useState<Book[]>();
+  const [positions, setPositions] = useState(new Map<string, ReadingPosition>());
+  const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const [editing, setEditing] = useState<Book>();
+  const input = useRef<HTMLInputElement>(null);
+
+  const refresh = async () => {
+    const d = await db();
+    setPositions(new Map((await d.getAll("positions")).map((p) => [p.editionId, p])));
+    setBooks(await d.getAll("books"));
+  };
+  useEffect(() => {
+    refresh().catch(() => {
+      setBooks([]);
+      toast("مرورگر اجازهٔ ذخیره‌سازی نمی‌دهد. پنجرهٔ خصوصی را ببند یا دسترسی را باز کن.", { error: true });
+    });
+  }, []);
+
+  const bring = async (files: Iterable<File>) => {
+    for (const file of files) {
+      setBusy(file.name);
+      try {
+        const r = await importBook(file);
+        if (r.kind === "duplicate") toast(`«${r.book.title}» قبلاً در کتابخانه هست. نسخهٔ دوم ساخته نشد.`, { action: { label: "باز کردن", run: () => openBook(r.book.id) } });
+        else toast(`«${r.book.title}» اضافه شد.`, { action: { label: "خواندن", run: () => openBook(r.book.id) } });
+      } catch (e) {
+        const full = (e as Error).name === "QuotaExceededError";
+        toast(`${file.name}: ${full ? "فضای کافی نیست. کتاب ذخیره نشد." : bookErrorText(e instanceof BookError ? e.reason : "corrupt")}`, { error: true });
+      }
+    }
+    setBusy("");
+    // Ask once there is something worth protecting from automatic cleanup.
+    void navigator.storage?.persist?.();
+    await refresh();
+  };
+
+  const shown = useMemo(() => {
+    const q = normalizeForSearch(query).text.trim();
+    const last = (b: Book) => positions.get(b.edition.id)?.updatedAt ?? b.createdAt;
+    return (books ?? [])
+      .filter((b) => filter === "all" || (filter === "favorite" ? b.favorite : b.status === filter))
+      .filter((b) => !q || normalizeForSearch(`${b.title} ${b.author}`).text.includes(q))
+      .sort((a, b) => last(b).localeCompare(last(a)));
+  }, [books, positions, filter, query]);
+
+  const resume = !query && filter === "all" ? shown.find((b) => b.status === "reading" && positions.has(b.edition.id)) : undefined;
+  const picker = (
+    <>
+      <button type="button" className="primary" disabled={!!busy} onClick={() => input.current!.click()}>
+        <Icon name="plus" /> {busy ? "در حال وارد کردن…" : "افزودن کتاب"}
+      </button>
+      <input ref={input} type="file" hidden multiple accept=".pdf,.epub,application/pdf,application/epub+zip" data-testid="import"
+        onChange={(e) => { void bring([...e.target.files!]); e.target.value = ""; }} />
+    </>
+  );
+
+  return (
+    <div
+      className={dragging ? "library dragging" : "library"}
+      onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setDragging(false)}
+      onDrop={(e) => { e.preventDefault(); setDragging(false); void bring([...e.dataTransfer.files]); }}
+    >
+      {books && !books.length ? (
+        <section className="empty">
+          <img src="./favicon.svg" alt="" width="96" height="96" />
+          <h1>اولین کتابت را بیاور</h1>
+          <p>فایل PDF یا EPUB خودت را انتخاب کن یا همین‌جا رها کن. کتاب و یادداشت‌ها روی همین دستگاه می‌مانند.</p>
+          {picker}
+        </section>
+      ) : books && (
+        <>
+          {resume && (
+            <section className="resume">
+              <Cover book={resume} />
+              <div>
+                <p className="kicker">ادامهٔ خواندن</p>
+                <h1><bdi>{resume.title}</bdi></h1>
+                <p><bdi>{resume.author}</bdi></p>
+                <p className="muted">{positions.get(resume.edition.id)!.label}، {percent(positions.get(resume.edition.id)!.progress)}</p>
+                <button type="button" className="primary" onClick={() => openBook(resume.id)}>ادامه بده</button>
+              </div>
+            </section>
+          )}
+          <div className="shelf-tools">
+            <div className="chips" role="group" aria-label="فیلتر">
+              {([["all", "همه"], ["reading", STATUS.reading], ["later", STATUS.later], ["finished", STATUS.finished], ["favorite", "برگزیده"]] as [Filter, string][]).map(([k, name]) => (
+                <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{name}</button>
+              ))}
+            </div>
+            <input type="search" placeholder="عنوان یا نویسنده" aria-label="جستجو در کتابخانه" value={query} onChange={(e) => setQuery(e.target.value)} />
+            {picker}
+          </div>
+          <ul className="shelf">
+            {shown.map((b) => {
+              const p = positions.get(b.edition.id);
+              return (
+                <li key={b.id}>
+                  <button type="button" className="book" onClick={() => openBook(b.id)} aria-label={`خواندن ${b.title}`}>
+                    <Cover book={b} />
+                    <strong dir="auto">{b.title}</strong>
+                    <span dir="auto">{b.author || "نویسنده نامشخص"}</span>
+                    <span className="track" aria-hidden="true"><i style={{ width: `${(p?.progress ?? 0) * 100}%` }} /></span>
+                    <small>{b.edition.format.toUpperCase()}، {p ? percent(p.progress) : "شروع نشده"}</small>
+                  </button>
+                  <IconButton icon="gear" label={`مشخصات ${b.title}`} onClick={() => setEditing(b)} />
+                </li>
+              );
+            })}
+          </ul>
+          {!shown.length && <p className="muted center">کتابی با این مشخصات نیست.</p>}
+        </>
+      )}
+      {editing && <Details book={editing} onClose={() => { setEditing(undefined); void refresh(); }} />}
+    </div>
+  );
+}
+
+function Details({ book, onClose }: { book: Book; onClose: () => void }) {
+  const [b, setB] = useState(book);
+  const [losing, setLosing] = useState<number>();
+  const change = (patch: Partial<Book>) => {
+    const next = { ...b, ...patch, updatedAt: now() };
+    setB(next);
+    void save(() => put("books", next), "تغییر ذخیره نشد.");
+  };
+  return (
+    <Dialog title="مشخصات کتاب" onClose={onClose}>
+      <label>عنوان<input dir="auto" value={b.title} onChange={(e) => change({ title: e.target.value })} /></label>
+      <label>نویسنده<input dir="auto" value={b.author} onChange={(e) => change({ author: e.target.value })} /></label>
+      <label>وضعیت
+        <select value={b.status} onChange={(e) => change({ status: e.target.value as BookStatus })}>
+          {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </label>
+      <label>جهت ورق زدن
+        <select value={b.direction} onChange={(e) => change({ direction: e.target.value as Book["direction"] })}>
+          <option value="rtl">راست به چپ</option>
+          <option value="ltr">چپ به راست</option>
+        </select>
+      </label>
+      <label className="check"><input type="checkbox" checked={b.favorite} onChange={(e) => change({ favorite: e.target.checked })} /> برگزیده</label>
+      <p className="muted"><bdi>{b.edition.fileName}</bdi>، {fa(Math.round(b.edition.sizeBytes / 10485.76) / 100)} مگابایت، {date(b.edition.importedAt)}</p>
+      {losing === undefined ? (
+        <button type="button" className="danger" onClick={async () => {
+          const d = await bookData(b.edition.id);
+          setLosing(d.annotations.length + d.ink.length + d.bookmarks.length);
+        }}><Icon name="trash" /> حذف کتاب</button>
+      ) : (
+        <div className="confirm" role="alert">
+          <p>{losing ? `کتاب با ${fa(losing)} یادداشت، نشانه و خط قلم برای همیشه حذف می‌شود.` : "کتاب از این دستگاه حذف می‌شود."}</p>
+          <button type="button" className="danger" onClick={async () => { if (await save(() => deleteBook(b), "کتاب حذف نشد.")) onClose(); }}>حذف برای همیشه</button>
+          <button type="button" onClick={() => setLosing(undefined)}>نگه دار</button>
+        </div>
+      )}
+    </Dialog>
+  );
+}
