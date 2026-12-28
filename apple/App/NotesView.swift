@@ -4,7 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// One note: the author's words, then the reader's own.
-private struct NoteText: View {
+struct NoteText: View {
     let note: Annotation
 
     var body: some View {
@@ -113,7 +113,7 @@ struct NotesView: View {
             HStack(spacing: 10) {
                 Text(verbatim: book.title).font(.title(22, for: book.title)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
                 Spacer()
-                if Assistant.shared.isReady {
+                if Assistant.shared.isReady, book.edition.format == .pdf {
                     Button("Ask about these", systemImage: "sparkles") {
                         let pages = Dictionary(grouping: notes) { $0.locator.pageIndex ?? 0 }.sorted { $0.key < $1.key }
                             .map { page, notes in AIPage(number: page + 1, text: notes.map { $0.personalText.isEmpty ? $0.quote : "\($0.quote)\nReader's note: \($0.personalText)" }.joined(separator: "\n\n")) }
@@ -131,7 +131,7 @@ struct NotesView: View {
                 Divider().overlay(Palette.line)
                 HStack(alignment: .top, spacing: 12) {
                     Button { editing = note } label: { NoteText(note: note) }.buttonStyle(.plain).accessibilityIdentifier("note")
-                    Button("Go to page", systemImage: "arrow.up.forward") { model.open(book, at: note.locator.pageIndex) }
+                    Button("Go to page", systemImage: "arrow.up.forward") { model.open(book, at: note.locator.pageIndex, passage: note.locator.passage) }
                         .labelStyle(.iconOnly).font(.system(size: 17)).frame(width: 44, height: 44).contentShape(.rect)
                 }
                 .padding(.vertical, 14)

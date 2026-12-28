@@ -32,6 +32,8 @@
   function cleanDeclarations(style) {
     for (const prop of [...style]) {
       const v = style.getPropertyValue(prop);
+      // "serif" alone would be a typeface without good Persian letters. A face the book names itself comes first and stays.
+      if (prop === "font-family") style.setProperty(prop, v.replace(/(^|,)\s*serif\s*(?=,|$)/g, "$1 var(--serif)"), style.getPropertyPriority(prop));
       if (/url\(|image-set\(|expression\(/i.test(v) || (prop === "position" && /fixed|sticky/.test(v))) style.removeProperty(prop);
     }
   }

@@ -53,7 +53,7 @@ public final class EpubPage: NSObject, WKNavigationDelegate, WKURLSchemeHandler 
         public var start: Int
     }
     public enum Hit: Hashable, Sendable { case none, mark(String), web(URL), place(href: String, fragment: String?, isNote: Bool) }
-    public struct Failed: Error {}
+    public struct Failed: Error { public init() {} }
 
     public let view: WKWebView
     public let book: EpubBook
@@ -207,7 +207,8 @@ public final class EpubPage: NSObject, WKNavigationDelegate, WKURLSchemeHandler 
     public func load(_ index: Int, look: EpubLook, title: String, ids: [String] = []) async throws {
         try await open()
         let href = book.spine[index].href
-        guard let source = book.text(href) else { throw Failed() }
+        // A chapter that cannot be read is an empty page. The rest of the book stays open.
+        let source = book.text(href) ?? ""
         let wanted = try await call("return folio.prepare(source, href, lang)", ["source": source, "href": href, "lang": book.language]) as? [String] ?? []
         let sheets = wanted.map { $0.isEmpty ? "" : book.text($0) ?? "" }
         let made = try await call("return await folio.mount(sheets, look, title, rtl, ids)", ["sheets": sheets, "look": look.values(rtl: isRTL), "title": title, "rtl": isRTL, "ids": ids]) as? [String: Any]

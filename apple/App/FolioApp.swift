@@ -25,7 +25,10 @@ struct RootView: View {
         HStack(spacing: 0) {
             if !model.isFocused { Rail() }
             Group {
-                if let book = model.openBook {
+                if let book = model.openBook, book.edition.format == .epub {
+                    EpubReaderView(book: book, file: model.file(of: book), start: model.passage ?? model.positions[book.edition.id]?.locator.passage)
+                        .id("\(book.id) \(book.direction.rawValue) \(model.passage?.href ?? "") \(model.passage?.start ?? -1)")
+                } else if let book = model.openBook {
                     ReaderView(book: book, file: model.file(of: book), start: model.target ?? model.positions[book.edition.id]?.locator.pageIndex)
                         .id("\(book.id) \(book.direction.rawValue) \(model.target ?? -1)")
                 } else {

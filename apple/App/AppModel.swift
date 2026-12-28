@@ -21,6 +21,8 @@ final class AppModel {
     var isFocused = false
     /// Page to open a book on, instead of the last place.
     private(set) var target: Int?
+    /// The same for an EPUB, where a place is a passage and not a page.
+    private(set) var passage: EpubLocator?
     private(set) var bookmarks: [Bookmark] = []
     private(set) var annotations: [Annotation] = []
     private(set) var sessions: [ReadingSession] = []
@@ -69,8 +71,9 @@ final class AppModel {
 
     func file(of book: Book) -> URL? { library?.file(of: book.edition) }
 
-    func open(_ book: Book, at page: Int? = nil) {
+    func open(_ book: Book, at page: Int? = nil, passage: EpubLocator? = nil) {
         target = page
+        self.passage = passage
         openBook = book
     }
     func show(_ screen: Screen) {
@@ -116,6 +119,10 @@ final class AppModel {
             bookmarks.append(mark)
             write { try await $0.save(mark) }
         }
+    }
+    func save(_ mark: Bookmark) {
+        bookmarks.append(mark)
+        write { try await $0.save(mark) }
     }
     func delete(_ mark: Bookmark) {
         bookmarks.removeAll { $0.id == mark.id }

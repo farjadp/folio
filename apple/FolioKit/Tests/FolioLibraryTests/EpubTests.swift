@@ -80,6 +80,30 @@ final class EpubTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(old.cover).hasPrefix("data:image/jpeg;base64,"), "EPUB 2 names its cover in a meta element")
     }
 
+    func testPlacesInTheWholeBook() throws {
+        let book = try EpubBook(url: WebReading.file("english"))
+        let last = book.spine.count - 1
+        XCTAssertEqual(book.progress(chapter: 0, opening: 0, count: 5), 0)
+        XCTAssertEqual(book.progress(chapter: last, opening: 4, count: 5), 1)
+        for chapter in 0 ... last {
+            let back = book.place(at: book.progress(chapter: chapter, opening: 1, count: 4))
+            XCTAssertEqual(back.chapter, chapter)
+            XCTAssertEqual(back.fraction, 0.25, accuracy: 1e-9)
+        }
+        XCTAssertEqual(book.place(at: 1).chapter, last)
+        // The contents name the text from their entry on, and the chapters after it that have no entry.
+        let nav = #"<nav xmlns:epub="http://www.idpf.org/2007/ops" epub:type="toc"><ol><li><a href="a.xhtml">A</a></li><li><a href="a.xhtml#x">B</a></li></ol></nav>"#
+        let items = #"<item id="n" href="n.xhtml" properties="nav" media-type="application/xhtml+xml"/><item id="z" href="z.xhtml" media-type="application/xhtml+xml"/><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/><item id="b" href="b.xhtml" media-type="application/xhtml+xml"/>"#
+        let page = "<html><body><p>text</p></body></html>"
+        let small = try EpubBook(url: make(["O/b.opf": "<package><metadata/><manifest>\(items)</manifest><spine><itemref idref=\"z\"/><itemref idref=\"a\"/><itemref idref=\"b\"/></spine></package>",
+                                            "O/n.xhtml": "<html><body>\(nav)</body></html>", "O/z.xhtml": page, "O/a.xhtml": page, "O/b.xhtml": page]))
+        XCTAssertEqual(small.fragments(in: 1), ["x"])
+        XCTAssertTrue(small.labels(in: 0, anchors: [:]).isEmpty)
+        XCTAssertEqual(small.labels(in: 1, anchors: ["x": 40]).map(\.label), ["A", "B"])
+        XCTAssertEqual(small.labels(in: 1, anchors: ["x": 40]).map(\.at), [0, 40])
+        XCTAssertEqual(small.labels(in: 2, anchors: [:]).map(\.label), ["B"])
+    }
+
     func testDirectionIsGuessedOnlyWhenTheBookIsSilent() throws {
         let persian = #"<html><body class="ltr-names-do-not-count"><p>این کتاب فارسی است و زبانش را نگفته.</p></body></html>"#
         let silent = #"<package><metadata/><manifest><item id="c" href="c.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c"/></spine></package>"#
