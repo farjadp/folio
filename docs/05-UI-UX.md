@@ -26,7 +26,8 @@ Normal expanded landscape composition approximately 6% navy navigation, 62% open
 | UI07 | Inserted sheet | add/edit/remove with confirmation. iPad: built |
 | UI08 | Selection | highlight/note/define/capture |
 | UI09 | Dictionary | definition/context/send to LingOS |
-| UI10 | Notebook | filter, edit, open source |
+| UI10 | Notes (a list for each book) | filter, edit, open source |
+| UI10b | Notebooks of the reader's own | shelf, covers, pages, previews, search, PDF. iPad: built (ADR50) |
 | UI11 | Knowledge capture | quote vs interpretation, save |
 | UI12 | Archive | cross-book search and filters |
 | UI13 | Review | reveal, rating, source |

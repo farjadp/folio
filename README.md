@@ -79,12 +79,12 @@ npm run e2e        # needs a build; runs Chromium through Playwright
 Work is tracked on the Folio Build Board in Notion, a child of the master specification.
 
 ### On the iPad
-PDF reading in both directions, search, bookmarks, highlights, underline, notes, a notebook with Markdown and JSON export, handwriting on the page, a writing margin beside the book, inserted sheets (ruled, dotted or blank), an advanced mode with text boxes, pictures and stickers on them, four paper colors, interface font and size, pages that turn like paper and follow the finger, page sound and background sound, focus mode, reading statistics, backup and restore.
+PDF reading in both directions, search, bookmarks, highlights, underline, notes, a notebook with Markdown and JSON export, handwriting on the page, a writing margin beside the book, inserted sheets (ruled, dotted or blank), an advanced mode with text boxes, pictures and stickers on them, notebooks of your own that belong to no book (covers, pages, search, PDF export), four paper colors, interface font and size, pages that turn like paper and follow the finger, page sound and background sound, focus mode, reading statistics, backup and restore.
 
 **AI is optional and off.** In Settings, add your own key for Anthropic Claude, OpenAI or Google Gemini. Then you can explain, translate, summarize or ask about selected text, the open pages, a chapter or your notes. The text goes straight to that provider, after you agree. It has not been tested with a real key yet.
 
 ### Not supported on the iPad yet
-EPUB, arrows between the page and the margin, margins in the Markdown and JSON export, music, sync, encrypted backups. A PDF with a password is refused. Nothing has been tested on a real iPad or with a real Apple Pencil.
+EPUB, arrows between the page and the margin, margins in the Markdown and JSON export, links from a notebook to a place in a book, music, sync, encrypted backups. A PDF with a password is refused. Nothing has been tested on a real iPad or with a real Apple Pencil.
 
 ### Not supported in the web reader
 Ink on EPUB (waits for spike S03), page curl, two PDF pages side by side, sound, dictionary, sync, encrypted backups, password-protected PDFs and any file with DRM. Real Apple Pencil, Safari and Firefox have not been tested.
