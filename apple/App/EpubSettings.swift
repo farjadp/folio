@@ -93,7 +93,7 @@ struct EpubAppearance: View {
             HStack {
                 Text("Font").font(.folio(14)).foregroundStyle(Palette.muted)
                 Spacer()
-                Picker("Font", selection: $settings.values.face) { ForEach(EpubLook.Face.allCases, id: \.self) { Text($0.name).tag($0) } }.pickerStyle(.menu)
+                Picker("Font", selection: $settings.values.face) { ForEach(EpubLook.Face.allCases, id: \.self) { Text($0.name).tag($0) } }.pickerStyle(.menu).fixedSize()
             }
             row("Line spacing") { Picker("Line spacing", selection: $settings.values.spacing) { ForEach(EpubSettings.Spacing.allCases) { Text($0.name).tag($0) } }.pickerStyle(.segmented) }
             row("Margins") { Picker("Margins", selection: $settings.values.margin) { ForEach(EpubSettings.Margin.allCases) { Text($0.name).tag($0) } }.pickerStyle(.segmented) }

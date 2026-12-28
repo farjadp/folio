@@ -42,6 +42,8 @@ struct EpubReaderView: View {
                     .overlay(alignment: .topTrailing) { if app.isFocused { leaveFocus } }
                     if !app.isFocused { slider(reader) }
                 }
+                // The keyboard of the search field covers the page. Making the page smaller would set the whole chapter again.
+                .ignoresSafeArea(.keyboard)
                 .inspector(isPresented: Binding { panel != nil } set: { if !$0 { panel = nil } }) {
                     Group {
                         switch panel {
@@ -111,6 +113,16 @@ struct EpubReaderView: View {
         reader.onTurn = { [meter] in meter.turned($0) }
         reader.onSign = { [meter] in meter.sign() }
         meter.begin(book.edition.id) { [app] in app.save($0) }
+        #if DEBUG
+        // Notes as the web reader writes them, for UI tests. They go through the same store.
+        if app.notes(of: book).isEmpty, let data = ProcessInfo.processInfo.environment["FOLIO_TEST_PLACES"]?.data(using: .utf8), let places = try? JSONDecoder().decode([EpubLocator].self, from: data) {
+            for (n, place) in places.enumerated() {
+                var place = place
+                place.editionId = book.edition.id
+                app.save(Annotation(id: "test-\(n)", editionId: book.edition.id, type: .highlight, locator: .epub(place), quote: place.quote, personalText: "Note \(n)", color: .sun, place: "", createdAt: isoStamp(.now), updatedAt: isoStamp(.now)))
+            }
+        }
+        #endif
         reader.draw(app.notes(of: book))
         reader.setBookmarks(app.bookmarks(of: book))
         self.reader = reader
@@ -366,7 +378,7 @@ private struct EpubContents: View {
                                 } icon: { Image(systemName: "bookmark.fill").foregroundStyle(Palette.brass) }
                                     .font(.folio(15)).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(.rect)
                             }
-                            .accessibilityIdentifier("bookmark")
+                            .accessibilityIdentifier("bookmark-row")
                             Button { app.delete(mark) } label: { Image(systemName: "xmark").font(.system(size: 13)).foregroundStyle(Palette.muted).frame(width: 44, height: 44) }
                                 .accessibilityLabel("Remove bookmark")
                         }

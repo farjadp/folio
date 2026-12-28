@@ -116,12 +116,181 @@ final class EpubReadingTests: FolioTestCase {
         app.buttons["شب"].firstMatch.tap()
         rest()
         keep("e5-persian-appearance")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.02)).tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.95)).tap()
         rest()
         keep("e6-persian-night")
         XCUIDevice.shared.orientation = .portrait
         rest()
         rest()
         keep("e7-persian-night-portrait")
+    }
+
+    private func selectWord(_ app: XCUIApplication, line: UInt = #line) {
+        for y in [0.5, 0.45, 0.55, 0.4] {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: y)).press(forDuration: 1.0)
+            if app.buttons["Underline"].waitForExistence(timeout: 6) { return }
+        }
+        XCTFail("no words were selected", line: line)
+    }
+
+    func testNotesBookmarksAndSearch() throws {
+        var app = try open("en", "english")
+        selectWord(app)
+        rest()
+        keep("e10-selection")
+        app.buttons["Note"].firstMatch.tap()
+        let field = app.descendants(matching: .any)["personal"]
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        field.tap()
+        field.typeText("My own thought")
+        app.buttons["Save"].tap()
+        app.buttons["Bookmark this page"].tap()
+        XCTAssertTrue(app.buttons["Remove bookmark"].waitForExistence(timeout: 15))
+
+        app.buttons["Search in the book"].tap()
+        let query = app.textFields["query"]
+        XCTAssertTrue(query.waitForExistence(timeout: 10))
+        query.typeText("marked sentence of chapter 5")
+        XCTAssertTrue(app.staticTexts["1 result"].waitForExistence(timeout: 60))
+        page(app, "Part 1, page 1 of")
+        app.buttons["hit"].firstMatch.tap()
+        page(app, "Part 5, page 1 of")
+        rest()
+        XCTAssertTrue(app.buttons["Bookmark this page"].exists, "the bookmark belongs to another page")
+        keep("e11-search")
+        app.buttons["Search in the book"].tap()
+
+        app.buttons["Contents"].tap()
+        XCTAssertTrue(app.buttons["bookmark-row"].waitForExistence(timeout: 10))
+        rest()
+        keep("e12-contents")
+        app.buttons["bookmark-row"].tap()
+        page(app, "Part 1, page 1 of")
+        XCTAssertTrue(app.buttons["Remove bookmark"].waitForExistence(timeout: 15))
+        app.buttons["Contents"].tap()
+        app.buttons["Next page"].tap()
+        page(app, "Part 1, page 2 of")
+        app.terminate()
+
+        app = try launch("en", [])
+        app.buttons["Notes"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["My own thought"].waitForExistence(timeout: 20))
+        keep("e13-notebook")
+        app.buttons["Go to page"].firstMatch.tap()
+        page(app, "Part 1, page 1 of", timeout: 90)
+        app.buttons["Statistics"].firstMatch.tap()
+        rest()
+        keep("e14-statistics")
+    }
+
+    /// XCTest calls links inside a web view not hittable, so this touches the place where they are.
+    private func touch(_ app: XCUIApplication, _ element: XCUIElement, off: CGVector = .zero) {
+        XCTAssertTrue(element.waitForExistence(timeout: 20))
+        let at = element.frame
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: at.midX + off.dx, dy: at.midY + off.dy)).tap()
+    }
+
+    func testPictureTableFootnoteAndLinks() throws {
+        let app = try open("en", "rich")
+        rest()
+        keep("e20-rich")
+        // Beside the small number, as a finger does.
+        touch(app, app.links["1"].firstMatch, off: CGVector(dx: 9, dy: 4))
+        XCTAssertTrue(app.staticTexts["footnote"].waitForExistence(timeout: 20))
+        XCTAssertEqual(app.staticTexts["footnote"].label, "The first note lives in another file.")
+        keep("e21-footnote")
+        app.buttons["Close"].firstMatch.tap()
+        touch(app, app.links["web page"].firstMatch)
+        XCTAssertTrue(app.alerts.buttons["Stay in the book"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.alerts.staticTexts["https://example.com/ledger"].exists)
+        app.alerts.buttons["Stay in the book"].tap()
+        XCTAssertEqual(app.state, .runningForeground)
+        touch(app, app.links["table in the next chapter"].firstMatch)
+        page(app, "Part 2")
+        rest()
+        keep("e22-table")
+        app.buttons["Back to where you were"].tap()
+        page(app, "Part 1, page 1 of")
+    }
+
+    /// The first place was written by the web reader, see packages/core/fixtures/epub-text-v1.json. The words of the second are not in the book.
+    func testANoteFromTheWebAndALostOne() throws {
+        let places = """
+        [{"editionId":"","href":"OEBPS/text/c2.xhtml","start":2576,"end":2616,"quote":" with no stamp and three different kinds","prefix":"t kinds of ink. A letter arrived","suffix":" of ink. A letter arrived with n","progression":0.30995066778967634},
+         {"editionId":"","href":"OEBPS/text/c0.xhtml","start":40,"end":70,"quote":"Words of an earlier edition","prefix":"before that was gone","suffix":"after that is gone","progression":0.01}]
+        """
+        let app = try open("en", "english", extra: ["FOLIO_TEST_PLACES": places])
+        app.buttons.matching(NSPredicate(format: "label == %@", "Notes")).element(boundBy: 1).tap()
+        XCTAssertTrue(app.staticTexts["Note 0"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.descendants(matching: .any)["lost"].firstMatch.waitForExistence(timeout: 40))
+        rest()
+        keep("e30-lost")
+        app.staticTexts["Note 0"].tap()
+        page(app, "Part 3")
+        rest()
+        keep("e31-web-note")
+
+        app.buttons["Show its place again"].tap()
+        page(app, "Part 1, page 1 of")
+        rest()
+        selectWord(app, place: true)
+        app.buttons["Place the note here"].tap()
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.descendants(matching: .any)["lost"].firstMatch)
+        wait(for: [gone], timeout: 30)
+        XCTAssertTrue(app.staticTexts["Note 1"].exists)
+        rest()
+        keep("e32-placed-again")
+    }
+    private func selectWord(_ app: XCUIApplication, place _: Bool) {
+        let button = app.buttons["Place the note here"]
+        for y in [0.5, 0.45, 0.55, 0.4] {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: y)).press(forDuration: 1.0)
+            let on = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: button)
+            if XCTWaiter.wait(for: [on], timeout: 6) == .completed { return }
+        }
+        XCTFail("no words were selected")
+    }
+
+    func testTheTypeChangesAndThePlaceStays() throws {
+        let app = try open("en", "english")
+        app.buttons["Contents"].tap()
+        app.buttons["Chapter 3"].firstMatch.tap()
+        page(app, "Part 3, page 1 of")
+        app.buttons["Contents"].tap()
+        for n in 2 ... 4 {
+            app.buttons["Next page"].tap()
+            page(app, "Part 3, page \(n) of")
+        }
+        let before = app.staticTexts["page"].label
+        app.buttons["Appearance"].tap()
+        for _ in 0 ..< 3 { app.buttons["Larger text"].tap() }
+        XCTAssertEqual(app.staticTexts["size"].label, "26")
+        app.buttons["Wide"].tap()
+        app.buttons["Sepia"].firstMatch.tap()
+        let changed = expectation(for: NSPredicate(format: "label != %@ AND label CONTAINS 'page'", before), evaluatedWith: app.staticTexts["page"])
+        wait(for: [changed], timeout: 40)
+        rest()
+        XCTAssertTrue(app.staticTexts["page"].label.hasPrefix("Part 3"))
+        keep("e40-larger-sepia")
+        for _ in 0 ..< 3 { app.buttons["Smaller text"].tap() }
+        app.buttons.matching(NSPredicate(format: "label == %@", "Normal")).element(boundBy: 1).tap()
+        page(app, before)
+    }
+
+    func testLockedAndBrokenFilesAreExplained() throws {
+        for (name, words) in [("drm", "locked by its shop"), ("broken", "damaged")] {
+            let app = try launch("en", [name])
+            XCTAssertTrue(app.alerts.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.waitForExistence(timeout: 30), name)
+            keep("e50-\(name)")
+            app.terminate()
+        }
+    }
+
+    func testAHostileBookOnlyShowsItsWords() throws {
+        let app = try open("en", "hostile")
+        XCTAssertTrue(app.staticTexts["Text that must stay."].waitForExistence(timeout: 30))
+        rest()
+        keep("e51-hostile")
+        XCTAssertFalse(app.staticTexts["pwned"].exists)
     }
 }

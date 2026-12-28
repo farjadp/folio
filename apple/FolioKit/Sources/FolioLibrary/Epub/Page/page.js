@@ -420,8 +420,16 @@
     unselect: () => getSelection()?.removeAllRanges(),
     /** What lies under a finger: a link of the book or a mark of the reader. */
     hit(x, y) {
-      const link = document.elementFromPoint(x, y)?.closest("[data-internal],[data-external]");
-      if (link && doc.contains(link)) return { internal: link.dataset.internal ?? null, external: link.dataset.external ?? null, note: link.dataset.note !== undefined };
+      // The number of a note is much smaller than a finger, so the nearest link within reach counts. A direct hit wins.
+      let link = document.elementFromPoint(x, y)?.closest("[data-internal],[data-external]"), near = 18;
+      if (!link || !doc.contains(link)) {
+        link = null;
+        for (const a of doc.querySelectorAll("[data-internal],[data-external]")) for (const r of a.getClientRects()) {
+          const far = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+          if (far < near) [link, near] = [a, far];
+        }
+      }
+      if (link) return { internal: link.dataset.internal ?? null, external: link.dataset.external ?? null, note: link.dataset.note !== undefined };
       const box = $("marks").getBoundingClientRect(), at = { x: x - box.left, y: y - box.top };
       const m = marks.findLast((m) => m.id && m.rects?.some((r) => at.x >= r.x - 4 && at.x <= r.x + r.w + 4 && at.y >= r.y - 4 && at.y <= r.y + r.h + 4));
       return m ? { mark: m.id } : {};
