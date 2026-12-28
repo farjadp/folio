@@ -41,7 +41,7 @@ const fa: Content = {
   other: "English",
   nav: { home: "صفحهٔ اول", ipad: "اپ آیپد", web: "خوانندهٔ وب", run: "اجرای شخصی", privacy: "حریم خصوصی", support: "پشتیبانی", label: "بخش‌های سایت", skip: "رفتن به متن", read: "باز کردن خواننده", night: "حالت شب", day: "حالت روز" },
   book: { label: "کتاب فولیو", next: "ورق بعد", prev: "ورق قبل", pages: "صفحه‌های {a} و {b} از {n}" },
-  foot: { line: "فولیو پروژه‌ای شخصی و رایگان است و نمونه‌ای از کار AshaVid.", sync: "سرور خودت (در راه)" },
+  foot: { line: "فولیو پروژه‌ای شخصی، رایگان و متن‌باز است و نمونه‌ای از کار AshaVid.", sync: "سرور خودت (در راه)" },
   home: {
     title: "فولیو، کتاب‌خوان PDF و EPUB",
     description: "کتاب‌خوانی آرام برای کتاب‌های خودت، روی آیپد و در مرورگر. بدون حساب، بدون تبلیغ، بدون ردیابی.",
@@ -55,7 +55,7 @@ const fa: Content = {
       { title: "کتابخانه روی دستگاه تو", text: ["کتاب‌ها همان‌جا می‌مانند که اضافه‌شان کردی: در مرورگر یا روی آیپد. فولیو سروری ندارد که کتاب یا یادداشت تو را نگه دارد، و کسی نمی‌شمارد چه می‌خوانی.", "پشتیبان یک فایل است که خودت نگه می‌داری. با همان فایل، کتابخانه از مرورگر به آیپد می‌رود و برمی‌گردد."] },
       { title: "فارسی، از صفحهٔ اول", text: ["کتاب فارسی از راست باز می‌شود و به سمت درست ورق می‌خورد. جستجو «ي» و «ی» را یکی می‌داند و نیم‌فاصله گمراهش نمی‌کند."], shot: shot("web-epub", "کتاب فارسی نمونه در خوانندهٔ وب، باز روی دو صفحه از راست به چپ.", "کتاب فارسی نمونه در خوانندهٔ وب") },
       { title: "کاغذ شب", text: ["سفید، عاجی، سپیا و شب. صفحهٔ PDF هم می‌تواند همان رنگ را بگیرد. این فقط نمایش است و فایل عوض نمی‌شود."], shot: shot("ipad-night-en", "دو صفحه از کتاب نمونهٔ انگلیسی در اپ آیپد، با کاغذ سرمه‌ای و نوشتهٔ روشن.", "کاغذ شب در اپ آیپد") },
-      { title: "فولیو امروز کجاست", text: ["فولیو پروژه‌ای شخصی است و نمونه‌ای از کار AshaVid. رایگان است و چیزی برای فروش ندارد."], actions: true, states: [["خوانندهٔ وب", "آماده است"], ["اپ آیپد", "در حال آزمایش، هنوز در App Store نیست"], ["EPUB روی آیپد", "در راه"], ["اپ آیفون", "در حال ساخت"], ["همگام‌سازی با سرور خودت", "در راه"]] },
+      { title: "فولیو امروز کجاست", text: ["فولیو پروژه‌ای شخصی، رایگان و متن‌باز است و نمونه‌ای از کار AshaVid."], actions: true, states: [["خوانندهٔ وب", "آماده است"], ["اپ آیپد", "در حال آزمایش، هنوز در App Store نیست"], ["EPUB روی آیپد", "در راه"], ["اپ آیفون", "در حال ساخت"], ["همگام‌سازی با سرور خودت", "در راه"]] },
     ],
   },
   chapters: {
@@ -93,7 +93,7 @@ const fa: Content = {
       title: "خودت اجرایش کن",
       description: "خوانندهٔ وب و اپ آیپد فولیو را از روی کد، روی کامپیوتر خودت اجرا کن.",
       lead: "کد فولیو روی GitHub است و می‌توانی آن را روی کامپیوتر خودت بسازی.",
-      note: "کد هنوز مجوز انتشار ندارد، پس فعلاً به آن متن‌باز نمی‌گوییم.",
+      note: "فولیو متن‌باز است، با مجوز MIT. فونت‌ها و بسته‌ها مجوز خودشان را دارند.",
       sections: [
         { title: "خوانندهٔ وب", text: ["به Git و Node.js نسخهٔ 22.12 یا تازه‌تر نیاز داری. این چهار خط را در ترمینال بزن:"], code: ["git clone https://github.com/farjadp/folio.git", "cd folio", "npm ci", "npm start"], after: ["خواننده ساخته می‌شود و در مرورگر باز می‌شود. برای بستنش Ctrl+C را بزن."], note: "کتاب‌ها در همان مرورگر و برای همان نشانی می‌مانند." },
         { title: "اپ آیپد", text: ["به مک و Xcode 26 یا تازه‌تر نیاز داری. کد اپ هنوز به شاخهٔ اصلی نیامده است. در همان پوشهٔ folio بزن:"], code: ["git switch claude/ipad-app", "open apple/Folio.xcodeproj"], after: ["در Xcode یک شبیه‌ساز آیپد انتخاب کن و Run را بزن.", "برای آیپد خودت، دستگاه را وصل کن و در بخش Signing & Capabilities تیم خودت را انتخاب کن. شاید Xcode شناسهٔ دیگری برای اپ بخواهد."], note: "تا امروز فقط روی شبیه‌ساز آزمایش شده است، نه روی آیپد واقعی." },
@@ -139,7 +139,7 @@ const en: Content = {
   other: "فارسی",
   nav: { home: "Home", ipad: "iPad app", web: "Web reader", run: "Run it yourself", privacy: "Privacy", support: "Support", label: "Site sections", skip: "Skip to text", read: "Open the reader", night: "Night mode", day: "Day mode" },
   book: { label: "The Folio book", next: "Next page", prev: "Previous page", pages: "Pages {a} and {b} of {n}" },
-  foot: { line: "Folio is a personal, free project and a sample of AshaVid's work.", sync: "Your own server (coming)" },
+  foot: { line: "Folio is a personal, free, open source project and a sample of AshaVid's work.", sync: "Your own server (coming)" },
   home: {
     title: "Folio, a reader for PDF and EPUB",
     description: "A quiet reader for your own books, on the iPad and in the browser. No account, no ads, no tracking.",
@@ -153,7 +153,7 @@ const en: Content = {
       { title: "A library on your own device", text: ["Books stay where you added them, in the browser or on the iPad. Folio has no server that keeps your books or notes, and nobody counts what you read.", "A backup is one file that you keep. The same file carries a library from the browser to the iPad and back."] },
       { title: "At home in Persian", text: ["A Persian book opens from the right and turns the right way. Search treats both forms of a letter as one, and spacing marks do not mislead it."], shot: shot("ipad-spread-fa", "The Persian sample book open at two facing pages in the iPad app, running from right to left.", "The Persian sample book in the iPad app") },
       { title: "Paper for the night", text: ["White, ivory, sepia and night. The pages of a PDF can take the colour too. It is only a view, and the file does not change."], shot: shot("ipad-night-en", "Two pages of the sample book in the iPad app on navy paper with light text.", "Night paper in the iPad app") },
-      { title: "Where Folio is today", text: ["Folio is a personal project and a sample of AshaVid's work. It is free, and nothing in it is for sale."], actions: true, states: [["Web reader", "Ready to use, menus in Persian"], ["iPad app", "Being tested, not in the App Store yet"], ["EPUB on the iPad", "Coming"], ["iPhone app", "Being built"], ["Sync through your own server", "Coming"]] },
+      { title: "Where Folio is today", text: ["Folio is a personal, free, open source project and a sample of AshaVid's work."], actions: true, states: [["Web reader", "Ready to use, menus in Persian"], ["iPad app", "Being tested, not in the App Store yet"], ["EPUB on the iPad", "Coming"], ["iPhone app", "Being built"], ["Sync through your own server", "Coming"]] },
     ],
   },
   chapters: {
@@ -191,7 +191,7 @@ const en: Content = {
       title: "Run it yourself",
       description: "Run the Folio web reader and iPad app from the code, on your own computer.",
       lead: "The code of Folio is on GitHub, and you can build it on your own computer.",
-      note: "The code has no licence yet, so for now we do not call it open source.",
+      note: "Folio is open source under the MIT License. Fonts and packages keep their own licences.",
       sections: [
         { title: "The web reader", text: ["You need Git, and Node.js 22.12 or newer. Type these four lines in a terminal:"], code: ["git clone https://github.com/farjadp/folio.git", "cd folio", "npm ci", "npm start"], after: ["The reader is built and opens in your browser. Press Ctrl+C to stop it."], note: "Books stay in that browser, for that address." },
         { title: "The iPad app", text: ["You need a Mac with Xcode 26 or newer. The app's code is not on the main branch yet. In the same folio folder, type:"], code: ["git switch claude/ipad-app", "open apple/Folio.xcodeproj"], after: ["In Xcode, choose an iPad simulator and press Run.", "For your own iPad, connect it and choose your team under Signing & Capabilities. Xcode may ask for another identifier for the app."], note: "So far it has been tested only on simulators, not on a real iPad." },

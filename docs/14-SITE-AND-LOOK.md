@@ -57,6 +57,7 @@ Found on the iPad, not changed here: with colored pages at night, blue and navy 
 |---|---|
 | `SITE_ORIGIN` | `https://…`; adds canonical and language links and `sitemap.xml`. Unset: they are left out |
 | `SITE_CONTACT_EMAIL` | Address on the support page. Unset: the page says that one will come |
+| `HAND_FONTS_LICENSED` | `yes` only after the owner has agreed. Without it, a build with `SITE_ORIGIN` stops if the reader holds the bought handwriting fonts, and any other build warns |
 
 **Security policy.** Every page has its policy in a `meta` element: own files only, no inline code, no connections, no forms. Two things need headers from the host: `Content-Security-Policy: frame-ancestors 'none'` and `X-Content-Type-Options: nosniff`. The reader keeps its own policy.
 
@@ -77,9 +78,9 @@ To connect the real thing: write a `SyncService` and return it from `openSyncSer
 ### Before it goes public
 
 - Owner: domain, contact address, name and tagline, and the wording of both languages.
-- Owner: a licence for the code. Until one is in the repository, the site does not say "open source", and `/run/` says that there is none.
+- The site says "open source, MIT". `LICENSE` is on `claude/ipad-app` since 2026-12-28; it must be on `main` before the site is public.
 - When the iPad app reaches `main`, remove `git switch claude/ipad-app` and the sentence before it from `/run/`, in both languages.
 - The privacy page describes what the code does today. It has had no legal review.
 - The web library belongs to the address in the browser. Moving to another domain later leaves it behind; readers would need a backup file first.
-- Commercial licences for Hilda, Gohar and Maneli in the name of Folio, for web and app. Until then, a public build must be made without the files.
+- Commercial licences for Hilda, Gohar and Maneli in the name of Folio, for web and app. Until the owner says yes, a public build is made without the files, for example from a fresh clone. The site does not mention these fonts, and its pictures show plain notes.
 - Safari, Firefox and a real screen reader have not been tried.

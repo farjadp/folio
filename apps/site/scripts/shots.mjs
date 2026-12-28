@@ -52,6 +52,9 @@ const mark = async (words, root) => {
 };
 
 await page.goto(url);
+// The public pictures show what everyone gets: notes without the bought handwriting fonts.
+await page.evaluate(() => localStorage.setItem("folio-settings", JSON.stringify({ noteFont: "plain" })));
+await page.reload();
 for (const [name, buffer] of Object.entries(books)) {
   await page.getByTestId("import").setInputFiles({ name, buffer, mimeType: "application/octet-stream" });
   await page.locator(".toast", { hasText: "اضافه شد" }).last().waitFor();
