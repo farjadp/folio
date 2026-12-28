@@ -1,4 +1,4 @@
-import type { Annotation, Book, Bookmark, InkStroke, MarginSheet, ReadingPosition, SheetStroke } from "./types";
+import type { Annotation, Book, Bookmark, InkStroke, MarginSheet, ReadingPosition, SheetItem, SheetStroke } from "./types";
 
 /**
  * Sync contract, version 1. Clients merge; the server only stores sealed records and never sees these shapes.
@@ -14,17 +14,20 @@ export interface SyncData {
   ink: InkStroke;
   sheet: MarginSheet;
   sheetInk: SheetStroke;
+  sheetItem: SheetItem;
 }
 export type SyncType = keyof SyncData;
 /**
  * A new kind of record needs: its shape in SyncData, its name here, a line in dataFits, and a place in each app's store.
  * An app that does not know a kind yet leaves those records alone and reads them after an update.
  */
-export const SYNC_TYPES = ["book", "position", "bookmark", "annotation", "ink", "sheet", "sheetInk"] as const satisfies readonly SyncType[];
+export const SYNC_TYPES = ["book", "position", "bookmark", "annotation", "ink", "sheet", "sheetInk", "sheetItem"] as const satisfies readonly SyncType[];
 /** Others live inside these. Deleted, they keep their details for a while, in case something unseen inside needs them back. */
 export const holdsOthers = (type: SyncType) => type === "book" || type === "sheet";
 /** The sheet that a row lies on. It is shown only when that sheet is here. */
-export const sheetOf = (type: SyncType, data: SyncData[SyncType]) => (type === "sheetInk" ? (data as SheetStroke).sheetId : undefined);
+export const sheetOf = (type: SyncType, data: SyncData[SyncType]) => (type === "sheetInk" || type === "sheetItem" ? (data as SheetStroke | SheetItem).sheetId : undefined);
+/** The picture that a row shows. Its file travels apart from the records, like a book, and can arrive later. */
+export const assetOf = (type: SyncType, data: SyncData[SyncType]) => (type === "sheetItem" ? (data as SheetItem).asset : undefined);
 
 /** How many revisions of a record each device has made. Shows whether one version was made knowing the other. */
 export type Clock = Record<string, number>;
@@ -124,13 +127,19 @@ export const conflictId = (id: string, device: string, count: number) => `${id}~
 
 function conflictCopy<T extends SyncType>(lost: SyncRecord<T>): SyncRecord<T> {
   const id = conflictId(lost.id, lost.by, lost.clock[lost.by] ?? 0);
-  // The copy of a margin becomes a folded sheet, so no page ever has two margins.
-  const mark = lost.type === "sheet" ? { kind: "sheet", folded: true } : { conflictOf: lost.id };
+  // The copy of a margin becomes a folded sheet, so no page ever has two margins. The copy of a text box lies below it.
+  const item = lost.data as SheetItem;
+  const mark = lost.type === "sheet" ? { kind: "sheet", folded: true } : lost.type === "sheetItem" ? { y: item.y + item.h } : { conflictOf: lost.id };
   return { ...lost, id, clock: { [lost.by]: 1 }, rev: 1, data: { ...(lost.data as SyncData[T]), id, ...mark } };
 }
-const words = (r: SyncRecord) => (r.type === "sheet" && r.data ? (r.data as MarginSheet).text.trim() : "");
+/** What the reader wrote on a sheet or in a text box. The emoji of a sticker does not count. */
+function words(r: SyncRecord): string {
+  if (r.type === "sheet") return ((r.data as MarginSheet | null)?.text ?? "").trim();
+  const item = r.type === "sheetItem" ? (r.data as SheetItem | null) : null;
+  return item?.kind === "text" ? (item.text ?? "").trim() : "";
+}
 function needsCopy(winner: SyncRecord, loser: SyncRecord): boolean {
-  if (winner.type === "sheet") return !!words(loser) && words(loser) !== words(winner);
+  if (winner.type === "sheet" || winner.type === "sheetItem") return !!words(loser) && words(loser) !== words(winner);
   return winner.type === "annotation" || winner.type === "bookmark";
 }
 
@@ -162,7 +171,8 @@ const hadRead = (one: SyncRecord, other: SyncRecord) => one.type !== "book" && (
  * - Deleted on one side, edited on the other without knowing: the edit stays.
  * - Annotation or bookmark edited on both: the later one stays and the other becomes a conflict copy.
  * - Sheet or margin with other words on both: the same, and the copy is a folded sheet. An empty one gives way to words.
- * - Position or moved stroke: the later one stays. Book: see mergeBook; `base` is the last version both sides had.
+ * - Text box with other words on both: the same, and the copy lies below it.
+ * - Position, moved stroke, picture or sticker: the later one stays. Book: see mergeBook; `base` is the last version both sides had.
  */
 export function mergeRecords<T extends SyncType>(a: SyncRecord<T>, b: SyncRecord<T>, base?: Book): Merged<T> {
   if (a.type !== b.type || a.id !== b.id) throw new SyncError("damaged", "different records");
@@ -239,6 +249,14 @@ function dataFits(type: SyncType, id: string, data: unknown): boolean {
   if (typeof data.editionId !== "string") return false;
   if (type === "ink") return Array.isArray(data.points);
   if (type === "sheetInk") return Array.isArray(data.points) && typeof data.sheetId === "string";
+  if (type === "sheetItem") return typeof data.sheetId === "string" && itemFits(data);
   if (type === "sheet") return isObject(data.anchor) && typeof data.kind === "string" && typeof data.text === "string";
   return isObject(data.locator);
+}
+function itemFits(item: Record<string, unknown>): boolean {
+  if (typeof item.kind !== "string" || !["x", "y", "w", "h", "rotation", "order"].every((k) => typeof item[k] === "number")) return false;
+  if (item.text !== undefined && typeof item.text !== "string") return false;
+  if (item.asset === undefined) return item.kind !== "image";
+  // The checksum becomes the name of a file.
+  return isObject(item.asset) && /^[0-9a-f]{64}$/.test(String(item.asset.sha256)) && count(item.asset.sizeBytes) && typeof item.asset.type === "string";
 }
