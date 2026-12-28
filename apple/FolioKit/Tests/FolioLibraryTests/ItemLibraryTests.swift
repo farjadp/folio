@@ -198,6 +198,45 @@ final class ItemLibraryTests: XCTestCase {
         XCTAssertTrue(moved.allSatisfy { $0.editionId == mine.editionId })
     }
 
+    /// A library of version 0.1.0 with everything that came later: an EPUB with a note, a margin with ink and a picture.
+    func testOldAndNewTravelTogether() async throws {
+        let first = try library("first")
+        _ = try await first.restore(from: fixture("library-v2/backup.folio"))
+        let old = try await first.books()[0]
+        guard case .added(let epub) = try await first.importFile(at: WebReading.file("persian")) else { return XCTFail("not added") }
+        XCTAssertEqual(epub.edition.format, .epub)
+        let note = Annotation(
+            id: "note", editionId: epub.edition.id, type: .note, locator: .epub(EpubLocator(editionId: epub.edition.id, href: "c1", text: "یک دو سه", range: 3 ..< 5)),
+            quote: "دو", color: .sun, place: "فصل ۱", createdAt: time, updatedAt: time)
+        try await first.save(note)
+        let paper = MarginSheet(
+            id: Margin.id(editionId: old.edition.id, page: 1), editionId: old.edition.id, anchor: .pdf(PdfLocator(editionId: old.edition.id, pageIndex: 1)), kind: .margin,
+            text: "beside", createdAt: time, updatedAt: time)
+        try await first.save(paper)
+        try await first.changeSheetInk(add: [SheetStroke(
+            id: "s", editionId: paper.editionId, sheetId: paper.id, tool: .pen, color: "#254778", opacity: 1, width: 0.004, points: [[0.1, 0.1, 0.5], [0.2, 0.2, 0.5]], order: 1, createdAt: time
+        )], remove: [])
+        let asset = try await first.addPicture(photo(400, 200))
+        try await first.changeSheetItems(add: [picture(paper, asset)], remove: [])
+        let file = root.appendingPathComponent("all.folio")
+        try await first.backUp(to: file)
+
+        let second = try library("second")
+        _ = try await second.restore(from: file)
+        for table in ["books"] + Database.perBook {
+            let a = try RawDatabase(root.appendingPathComponent("first/folio.sqlite")).rows("SELECT * FROM \(table) ORDER BY 1")
+            let b = try RawDatabase(root.appendingPathComponent("second/folio.sqlite")).rows("SELECT * FROM \(table) ORDER BY 1")
+            XCTAssertFalse(a.isEmpty, table)
+            XCTAssertEqual(a.count, b.count, table)
+        }
+        let notes = try await second.annotations(), books = try await second.books(), items = try await second.sheetItems()
+        XCTAssertEqual(notes.first { $0.id == "note" }, note)
+        XCTAssertEqual(items, [picture(paper, asset)])
+        XCTAssertEqual(books.map(\.edition.format).filter { $0 == .epub }.count, 1)
+        for book in books { XCTAssertEqual(try Data(contentsOf: second.file(of: book.edition)), try Data(contentsOf: first.file(of: book.edition))) }
+        XCTAssertNoThrow(try EpubBook(url: second.file(of: epub.edition)))
+    }
+
     /// A sheet beside the text of an EPUB has no page number.
     func testASheetWithAnEpubPlaceSurvivesABackup() async throws {
         let one = try library()
