@@ -49,6 +49,8 @@ Found on the iPad, not changed here: with colored pages at night, blue and navy 
 
 **Faces.** Menus, buttons and small text are in Vazirmatn, as in the reader. Persian headings and text are in Farhang 2, since 2026-12-28: the owner did not like Amiri. English ones are in Crimson Pro. Farhang is bought, so its file is not in this repository (`apps/site/src/fonts/README.md`), and a build without it uses Vazirmatn.
 
+**A book that has been read.** Since 2026-12-28 the pages carry what Folio is for: one highlighted phrase on some pages (`mark` in `content.ts`), a few words written in the margin (`hand`), a pen line under the title, and screenshots stuck to the page a little askew with a handwritten caption. Margin notes of the chapter pages are in the same handwriting. The notes are the voice of a reader and make no claim that the text beside them does not make. The handwriting is Hilda, read from `apps/web/src/hand/hilda.ttf` when that file is present; without it the notes are in the print face, in pen blue.
+
 **Texts** are in `src/content.ts` and `src/sync/words.ts`, both languages side by side. A test compares their structure. When a feature ships, the last page of the book, the limits lists and the privacy page change with it.
 
 **Screenshots** are real. The iPad ones come from the app's own UI tests on an iPad simulator, with the sample books. The web ones are made by `npm run shots -w @folio/site` after a build.

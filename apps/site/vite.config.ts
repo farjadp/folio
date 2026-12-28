@@ -39,14 +39,16 @@ function pages(): Plugin {
   };
 }
 
-/** Farhang draws the Persian print, where its file is present: see src/fonts/README.md. */
+/** Farhang draws the Persian print and Hilda the handwriting, where their files are present: see src/fonts/README.md. */
 function printFont(): Plugin {
   return {
     name: "folio-print-font",
     enforce: "pre",
     transform(code, id) {
-      if (!id.split("?")[0]!.endsWith("/src/styles.css") || !existsSync(join(import.meta.dirname, "src/fonts/farhang.ttf"))) return;
-      return `${code}\n@font-face { font-family: "Farhang"; src: url("./fonts/farhang.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }\n`;
+      if (!id.split("?")[0]!.endsWith("/src/styles.css")) return;
+      const face = (name: string, file: string, weight: string) => (existsSync(join(import.meta.dirname, "src", file)) ? `\n@font-face { font-family: "${name}"; src: url("./${file}") format("truetype"); font-weight: ${weight}; font-display: swap; }` : "");
+      // The handwriting of the margin notes is the reader's Hilda: one file serves both.
+      return `${code}${face("Farhang", "fonts/farhang.ttf", "100 900")}${face("Hand", "../../web/src/hand/hilda.ttf", "400")}\n`;
     },
   };
 }

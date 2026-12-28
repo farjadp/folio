@@ -1,12 +1,20 @@
+import type { ReactNode } from "react";
 import { CONTENT, type Lang } from "../content";
 import { pathOf, READER } from "../routes";
-import { Main, PageNo, Plate } from "./parts";
+import { Main, PageNo, Plate, Stroke } from "./parts";
 
+/** The phrase that the reader of this book has run a marker over. */
+function marked(text: string, mark?: string): ReactNode {
+  const at = mark ? text.indexOf(mark) : -1;
+  return at < 0 ? text : <>{text.slice(0, at)}<mark>{mark}</mark>{text.slice(at + mark!.length)}</>;
+}
+
+/** A book that has been read: highlights, notes in the margin, pictures stuck to the page. The site shows what Folio is for. */
 export function Home({ lang }: { lang: Lang }) {
   const { home, book, nav, dir } = CONTENT[lang];
   const arrow = "M15 5l-7 7 7 7";
   return (
-    <Main className="bg-desk">
+    <Main className="lamp">
       <div data-book className="book-track">
         <div className="book-stage">
           <div className="book mx-auto grid max-w-xl gap-5 px-3 py-6 sm:px-6 lg:max-w-6xl lg:grid-cols-2 lg:items-stretch" role="group" aria-label={book.label}>
@@ -15,9 +23,11 @@ export function Home({ lang }: { lang: Lang }) {
               return (
                 <article key={leaf.title} className="leaf">
                   <Title className={`font-print font-bold text-balance text-ink ${i === 0 ? "text-[2.6rem] leading-[1.25]" : "text-[1.9rem] leading-[1.35]"}`}>{leaf.title}</Title>
+                  {i === 0 && <Stroke kind="under" className="title-stroke" />}
                   <div className="print mt-4 grid gap-4 text-[1.2rem] text-text">
-                    {leaf.text.map((t) => <p key={t}>{t}</p>)}
+                    {leaf.text.map((t) => <p key={t}>{marked(t, leaf.mark)}</p>)}
                   </div>
+                  {leaf.hand && <p className="hand margin-note">{leaf.hand}<Stroke kind="under" className="note-stroke" /></p>}
                   {leaf.states && (
                     <dl className="mt-3">
                       {leaf.states.map(([what, state]) => (
@@ -32,6 +42,7 @@ export function Home({ lang }: { lang: Lang }) {
                       <a href={pathOf({ kind: "chapter", lang, id: "ipad" })} className="quiet-link flex min-h-11 items-center">{nav.ipad}</a>
                     </p>
                   )}
+                  {i === 0 && <p className="hand turn-hint" aria-hidden="true">{book.hint}<Stroke kind="arrow" className="hint-stroke" /></p>}
                   <PageNo n={i + 1} lang={lang} className="leaf-no" />
                 </article>
               );

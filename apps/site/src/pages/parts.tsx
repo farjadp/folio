@@ -21,6 +21,15 @@ export const Wordmark = ({ className }: { className: string }) => (
   </svg>
 );
 
+/** Lines drawn by hand with a pen: under a word, or an arrow that curls down to the corner of the page. */
+const STROKES = {
+  under: { box: "0 0 300 18", d: "M4 11C46 4 92 14 140 8S236 3 296 9" },
+  arrow: { box: "0 0 90 70", d: "M8 6C40 8 66 26 70 58M70 58L56 46M70 58L80 42" },
+};
+export const Stroke = ({ kind, className }: { kind: keyof typeof STROKES; className: string }) => (
+  <svg viewBox={STROKES[kind].box} className={`stroke ${className}`} preserveAspectRatio="none" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={STROKES[kind].d} pathLength={1} /></svg>
+);
+
 export function Header({ route }: { route: Extract<Route, { lang: Lang }> }) {
   const { lang } = route;
   const { nav, other } = CONTENT[lang];
@@ -72,8 +81,8 @@ export function Plate({ shot, eager, className = "" }: { shot: Shot; eager?: boo
   const size = shot.phone ? { width: 780, height: 1688 } : shot.src.includes("/web-") ? { width: 1600, height: 1112 } : { width: 1600, height: 1103 };
   return (
     <figure className={className}>
-      <img src={shot.src} alt={shot.alt} {...size} loading={eager ? "eager" : "lazy"} decoding="async" className="plate" />
-      <figcaption className="mt-2 font-ui text-sm leading-6 text-muted">{shot.caption}</figcaption>
+      <img src={shot.src} alt={shot.alt} {...size} loading={eager ? "eager" : "lazy"} decoding="async" className={shot.phone ? "plate" : "plate tipped"} />
+      <figcaption className="hand mt-3 text-center text-[1.35rem] leading-7">{shot.caption}</figcaption>
     </figure>
   );
 }

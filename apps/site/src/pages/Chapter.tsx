@@ -1,10 +1,11 @@
 import { CONTENT, type ChapterId, type Lang } from "../content";
 import { READER } from "../routes";
-import { Main, Plate } from "./parts";
+import { Main, Plate, Stroke } from "./parts";
 
 /** One text column and a margin beside it, as in the reader. On a narrow screen margin notes stand under their section. */
 const GRID = "grid gap-x-12 lg:grid-cols-[minmax(0,42rem)_15rem] lg:justify-center";
-const NOTE = "mt-4 border-t-2 border-brass pt-2 text-[0.95rem] leading-7 text-clay lg:mt-2 lg:self-start";
+/** Written in the margin by hand, as a reader would. */
+const NOTE = "hand side-note mt-5 text-[1.5rem] leading-9 lg:mt-2 lg:self-start";
 
 export function Chapter({ lang, id, contact }: { lang: Lang; id: ChapterId; contact?: string }) {
   const { chapters, nav, contact: c } = CONTENT[lang];
@@ -19,7 +20,7 @@ export function Chapter({ lang, id, contact }: { lang: Lang; id: ChapterId; cont
             <p className="print mt-5 text-[1.35rem] text-text lg:text-[1.55rem]">{chapter.lead}</p>
             {chapter.action && <p className="mt-7"><a href={READER} className="press">{nav.read}</a></p>}
           </div>
-          {chapter.note && <p className={`${NOTE} lg:mt-5`}>{chapter.note}</p>}
+          {chapter.note && <p className={`${NOTE} lg:mt-5`}><Stroke kind="under" className="side-stroke" />{chapter.note}</p>}
         </header>
         {chapter.sections.map((s) => (
           <section key={s.title} className={`${GRID} mt-12 border-t border-line pt-10`}>
@@ -32,7 +33,7 @@ export function Chapter({ lang, id, contact }: { lang: Lang; id: ChapterId; cont
               {s.code && <pre dir="ltr" className="mt-5 rounded-lg bg-bg px-4 py-3 text-start text-sm leading-8 sm:text-[0.95rem] wrap-anywhere whitespace-pre-wrap"><code>{s.code.join("\n")}</code></pre>}
               {s.after && <div className="print mt-4 grid gap-4 text-[1.2rem]">{s.after.map((t) => <p key={t}>{t}</p>)}</div>}
             </div>
-            {s.note && <p className={`${NOTE} lg:mt-14`}>{s.note}</p>}
+            {s.note && <p className={`${NOTE} lg:mt-14`}><Stroke kind="under" className="side-stroke" />{s.note}</p>}
             {s.shot && <Plate shot={s.shot} className={s.shot.phone ? "mt-7 max-w-64 lg:col-start-1" : "mt-7 lg:col-span-2"} />}
           </section>
         ))}

@@ -15,7 +15,8 @@ export interface Section {
   shot?: Shot;
 }
 export interface Chapter { title: string; description: string; lead: string; note?: string; action?: boolean; sections: Section[] }
-export interface Leaf { title: string; text: string[]; shot?: Shot; states?: [string, string][]; actions?: boolean }
+/** `mark` is a phrase of `text` that the reader of this book has highlighted; `hand` is what they wrote in the margin. */
+export interface Leaf { title: string; text: string[]; shot?: Shot; states?: [string, string][]; actions?: boolean; mark?: string; hand?: string }
 export type ChapterId = "ipad" | "web" | "run" | "privacy" | "support";
 
 const PHONE = { phone: true };
@@ -27,7 +28,7 @@ export interface Content {
   /** The name of the other language, in that language. */
   other: string;
   nav: { home: string; ipad: string; web: string; run: string; privacy: string; support: string; label: string; skip: string; read: string; night: string; day: string };
-  book: { label: string; next: string; prev: string; pages: string };
+  book: { label: string; next: string; prev: string; pages: string; hint: string; motto: string };
   foot: { line: string; sync: string };
   home: { title: string; description: string; leaves: Leaf[] };
   chapters: Record<ChapterId, Chapter>;
@@ -40,19 +41,19 @@ const fa: Content = {
   dir: "rtl",
   other: "English",
   nav: { home: "صفحهٔ اول", ipad: "اپ آیپد", web: "خوانندهٔ وب", run: "اجرای شخصی", privacy: "حریم خصوصی", support: "پشتیبانی", label: "بخش‌های سایت", skip: "رفتن به متن", read: "باز کردن خواننده", night: "حالت شب", day: "حالت روز" },
-  book: { label: "کتاب فولیو", next: "ورق بعد", prev: "ورق قبل", pages: "صفحه‌های {a} و {b} از {n}" },
+  book: { label: "کتاب فولیو", next: "ورق بعد", prev: "ورق قبل", pages: "صفحه‌های {a} و {b} از {n}", hint: "ورق بزن", motto: "کتاب‌هایت را مثل کتاب بخوان" },
   foot: { line: "فولیو پروژه‌ای شخصی، رایگان و متن‌باز است و نمونه‌ای از کار AshaVid.", sync: "سرور خودت (در راه)" },
   home: {
     title: "فولیو، کتاب‌خوان PDF و EPUB",
     description: "کتاب‌خوانی آرام برای کتاب‌های خودت، روی آیپد و در مرورگر. بدون حساب، بدون تبلیغ، بدون ردیابی.",
     leaves: [
       { title: "کتاب‌هایت را مثل کتاب بخوان", actions: true, text: ["فولیو کتاب‌خوانی آرام برای کتاب‌های خودت است: PDF روی آیپد، PDF و EPUB در مرورگر.", "حساب نمی‌خواهد و کتابخانه‌ات روی دستگاه خودت می‌ماند."] },
-      { title: "دو صفحه، روبه‌روی هم", text: ["کتاب باز می‌شود، نه یک فهرست بلند که زیر انگشت سُر بخورد. هر وقت برگردی، همان صفحه منتظر توست."], shot: shot("ipad-spread-fa", "کتاب نمونهٔ حاشیه‌نویسی، باز روی دو صفحه در اپ آیپد. ستون سرمه‌ای منو سمت راست است.", "کتاب نمونه در اپ آیپد") },
-      { title: "کاغذ دنبال انگشت می‌آید", text: ["روی آیپد صفحه خم می‌شود، سایه می‌اندازد و می‌افتد. اگر زود رها کنی، سر جایش برمی‌گردد. از نیمه که گذشت، ورق می‌خورد.", "صدای ورق از همان حرکت ساخته می‌شود؛ ورق آهسته صدای آهسته دارد.", "اگر «کاهش حرکت» در آیپد روشن باشد، صفحه‌ها فقط نرم عوض می‌شوند."] },
+      { title: "دو صفحه، روبه‌روی هم", text: ["کتاب باز می‌شود، نه یک فهرست بلند که زیر انگشت سُر بخورد. هر وقت برگردی، همان صفحه منتظر توست."], mark: "همان صفحه منتظر توست", shot: shot("ipad-spread-fa", "کتاب نمونهٔ حاشیه‌نویسی، باز روی دو صفحه در اپ آیپد. ستون سرمه‌ای منو سمت راست است.", "کتاب نمونه در اپ آیپد") },
+      { title: "کاغذ دنبال انگشت می‌آید", text: ["روی آیپد صفحه خم می‌شود، سایه می‌اندازد و می‌افتد. اگر زود رها کنی، سر جایش برمی‌گردد. از نیمه که گذشت، ورق می‌خورد.", "صدای ورق از همان حرکت ساخته می‌شود؛ ورق آهسته صدای آهسته دارد.", "اگر «کاهش حرکت» در آیپد روشن باشد، صفحه‌ها فقط نرم عوض می‌شوند."], mark: "از نیمه که گذشت، ورق می‌خورد", hand: "مثل کاغذ واقعی" },
       { title: "روی خود صفحه بنویس", text: ["قلم، ماژیک و پاک‌کن روی صفحهٔ PDF کار می‌کنند. فایل کتاب دست نمی‌خورد؛ نوشته‌ها جدا نگه داشته می‌شوند."], shot: shot("ipad-ink-en", "صفحه‌ای از کتاب نمونه در اپ آیپد با یک خط قلم و یک خط ماژیک، و نوار ابزار قلم زیر صفحه.", "قلم و ماژیک در اپ آیپد") },
-      { title: "یادداشت کنار متن می‌ماند", text: ["جمله‌ای را رنگ کن، زیرش خط بکش یا فکرت را کنارش بنویس. هر یادداشت جای خودش را در کتاب بلد است."], shot: shot("web-notes", "خوانندهٔ وب با جمله‌ای هایلایت‌شده در کتاب نمونه و یادداشت همان جمله در کنار صفحه.", "یادداشت‌ها در خوانندهٔ وب") },
-      { title: "دفتری که مال خودت است", text: ["همهٔ یادداشت‌ها در یک دفتر جمع می‌شوند. می‌توانی در آن‌ها بگردی و با یک لمس به همان صفحه برگردی.", "هر وقت خواستی، دفتر را به شکل Markdown یا JSON بیرون ببر. نوشته‌هایت در فولیو گیر نمی‌افتند."] },
-      { title: "کتابخانه روی دستگاه تو", text: ["کتاب‌ها همان‌جا می‌مانند که اضافه‌شان کردی: در مرورگر یا روی آیپد. فولیو سروری ندارد که کتاب یا یادداشت تو را نگه دارد، و کسی نمی‌شمارد چه می‌خوانی.", "پشتیبان یک فایل است که خودت نگه می‌داری. با همان فایل، کتابخانه از مرورگر به آیپد می‌رود و برمی‌گردد."] },
+      { title: "یادداشت کنار متن می‌ماند", text: ["جمله‌ای را رنگ کن، زیرش خط بکش یا فکرت را کنارش بنویس. هر یادداشت جای خودش را در کتاب بلد است."], mark: "هر یادداشت جای خودش را در کتاب بلد است", shot: shot("web-notes", "خوانندهٔ وب با جمله‌ای هایلایت‌شده در کتاب نمونه و یادداشت همان جمله در کنار صفحه.", "یادداشت‌ها در خوانندهٔ وب") },
+      { title: "دفتری که مال خودت است", text: ["همهٔ یادداشت‌ها در یک دفتر جمع می‌شوند. می‌توانی در آن‌ها بگردی و با یک لمس به همان صفحه برگردی.", "هر وقت خواستی، دفتر را به شکل Markdown یا JSON بیرون ببر. نوشته‌هایت در فولیو گیر نمی‌افتند."], mark: "نوشته‌هایت در فولیو گیر نمی‌افتند", hand: "مال خودم می‌ماند" },
+      { title: "کتابخانه روی دستگاه تو", text: ["کتاب‌ها همان‌جا می‌مانند که اضافه‌شان کردی: در مرورگر یا روی آیپد. فولیو سروری ندارد که کتاب یا یادداشت تو را نگه دارد، و کسی نمی‌شمارد چه می‌خوانی.", "پشتیبان یک فایل است که خودت نگه می‌داری. با همان فایل، کتابخانه از مرورگر به آیپد می‌رود و برمی‌گردد."], mark: "کسی نمی‌شمارد چه می‌خوانی", hand: "نه حساب، نه ردیاب" },
       { title: "فارسی، از صفحهٔ اول", text: ["کتاب فارسی از راست باز می‌شود و به سمت درست ورق می‌خورد. جستجو «ي» و «ی» را یکی می‌داند و نیم‌فاصله گمراهش نمی‌کند."], shot: shot("web-epub", "کتاب فارسی نمونه در خوانندهٔ وب، باز روی دو صفحه از راست به چپ.", "کتاب فارسی نمونه در خوانندهٔ وب") },
       { title: "کاغذ شب", text: ["سفید، عاجی، سپیا و شب. صفحهٔ PDF هم می‌تواند همان رنگ را بگیرد. این فقط نمایش است و فایل عوض نمی‌شود."], shot: shot("ipad-night-en", "دو صفحه از کتاب نمونهٔ انگلیسی در اپ آیپد، با کاغذ سرمه‌ای و نوشتهٔ روشن.", "کاغذ شب در اپ آیپد") },
       { title: "فولیو امروز کجاست", text: ["فولیو پروژه‌ای شخصی، رایگان و متن‌باز است و نمونه‌ای از کار AshaVid."], actions: true, states: [["خوانندهٔ وب", "آماده است"], ["اپ آیپد", "در حال آزمایش، هنوز در App Store نیست"], ["EPUB روی آیپد", "در راه"], ["اپ آیفون", "در حال ساخت"], ["همگام‌سازی با سرور خودت", "در راه"]] },
@@ -138,19 +139,19 @@ const en: Content = {
   dir: "ltr",
   other: "فارسی",
   nav: { home: "Home", ipad: "iPad app", web: "Web reader", run: "Run it yourself", privacy: "Privacy", support: "Support", label: "Site sections", skip: "Skip to text", read: "Open the reader", night: "Night mode", day: "Day mode" },
-  book: { label: "The Folio book", next: "Next page", prev: "Previous page", pages: "Pages {a} and {b} of {n}" },
+  book: { label: "The Folio book", next: "Next page", prev: "Previous page", pages: "Pages {a} and {b} of {n}", hint: "turn the page", motto: "Read your books like books" },
   foot: { line: "Folio is a personal, free, open source project and a sample of AshaVid's work.", sync: "Your own server (coming)" },
   home: {
     title: "Folio, a reader for PDF and EPUB",
     description: "A quiet reader for your own books, on the iPad and in the browser. No account, no ads, no tracking.",
     leaves: [
       { title: "Read your books like books", actions: true, text: ["Folio is a quiet reader for your own books: PDF on the iPad, PDF and EPUB in the browser.", "It asks for no account, and your library stays on your own device."] },
-      { title: "Two pages, side by side", text: ["A book opens here. It does not scroll past like a feed. When you come back, the page you left is waiting."], shot: shot("ipad-spread-en", "The sample book Margins open at two facing pages in the iPad app, with the navy menu on the left.", "The sample book in the iPad app") },
-      { title: "Paper that follows your finger", text: ["On the iPad a page bends, throws a shadow and falls. Let go early and it drops back. Take it past the middle and it goes over.", "The sound is made from the same movement, so a slow page sounds slow.", "With Reduce Motion on, pages simply fade."] },
+      { title: "Two pages, side by side", text: ["A book opens here. It does not scroll past like a feed. When you come back, the page you left is waiting."], mark: "the page you left is waiting", shot: shot("ipad-spread-en", "The sample book Margins open at two facing pages in the iPad app, with the navy menu on the left.", "The sample book in the iPad app") },
+      { title: "Paper that follows your finger", text: ["On the iPad a page bends, throws a shadow and falls. Let go early and it drops back. Take it past the middle and it goes over.", "The sound is made from the same movement, so a slow page sounds slow.", "With Reduce Motion on, pages simply fade."], mark: "Take it past the middle and it goes over", hand: "like real paper" },
       { title: "Write on the page itself", text: ["Pen, marker and eraser work on the pages of a PDF. The book file is never touched; what you write is kept beside it."], shot: shot("ipad-ink-en", "A page of the sample book in the iPad app with one pen line and one marker line, and the ink tools below it.", "Pen and marker in the iPad app") },
-      { title: "Notes stay by the words", text: ["Colour a sentence, underline it, or write your thought next to it. Every note knows its place in the book."], shot: shot("web-notes", "The web reader with a highlighted phrase in the Persian sample book and its note beside the page.", "Notes in the web reader, with the Persian sample book") },
-      { title: "A notebook you can take with you", text: ["All your notes gather in one notebook. Search it, and one tap takes you back to the page.", "Take it out as Markdown or JSON whenever you like. What you write is not locked inside Folio."] },
-      { title: "A library on your own device", text: ["Books stay where you added them, in the browser or on the iPad. Folio has no server that keeps your books or notes, and nobody counts what you read.", "A backup is one file that you keep. The same file carries a library from the browser to the iPad and back."] },
+      { title: "Notes stay by the words", text: ["Colour a sentence, underline it, or write your thought next to it. Every note knows its place in the book."], mark: "Every note knows its place in the book", shot: shot("web-notes", "The web reader with a highlighted phrase in the Persian sample book and its note beside the page.", "Notes in the web reader, with the Persian sample book") },
+      { title: "A notebook you can take with you", text: ["All your notes gather in one notebook. Search it, and one tap takes you back to the page.", "Take it out as Markdown or JSON whenever you like. What you write is not locked inside Folio."], mark: "What you write is not locked inside Folio", hand: "mine to keep" },
+      { title: "A library on your own device", text: ["Books stay where you added them, in the browser or on the iPad. Folio has no server that keeps your books or notes, and nobody counts what you read.", "A backup is one file that you keep. The same file carries a library from the browser to the iPad and back."], mark: "nobody counts what you read", hand: "no account, no tracker" },
       { title: "At home in Persian", text: ["A Persian book opens from the right and turns the right way. Search treats both forms of a letter as one, and spacing marks do not mislead it."], shot: shot("ipad-spread-fa", "The Persian sample book open at two facing pages in the iPad app, running from right to left.", "The Persian sample book in the iPad app") },
       { title: "Paper for the night", text: ["White, ivory, sepia and night. The pages of a PDF can take the colour too. It is only a view, and the file does not change."], shot: shot("ipad-night-en", "Two pages of the sample book in the iPad app on navy paper with light text.", "Night paper in the iPad app") },
       { title: "Where Folio is today", text: ["Folio is a personal, free, open source project and a sample of AshaVid's work."], actions: true, states: [["Web reader", "Ready to use, menus in Persian"], ["iPad app", "Being tested, not in the App Store yet"], ["EPUB on the iPad", "Coming"], ["iPhone app", "Being built"], ["Sync through your own server", "Coming"]] },
