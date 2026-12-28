@@ -161,7 +161,7 @@ export interface SheetItem {
   rotation: number;
   /** Lowest first, then createdAt, then id. */
   order: number;
-  /** The words of a text box, or the emoji of a sticker. */
+  /** Words of a text box, or the emoji of a sticker. The flag of Iran is always drawn as the lion and sun, never as the emoji of the system. */
   text?: string;
   /** "hand", "book" or "plain": a neutral name, because a device may not have the same font files. Show an unknown one as plain and keep its name. */
   font?: string;
