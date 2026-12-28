@@ -625,7 +625,7 @@ test("INK-01: strokes are chosen and moved, with undo, on a turned page too", as
   await drag([1 - py, px], [1 - py - 0.1, px + 0.05]);
   near((await first())[0], [after[0][0] + 0.05, after[0][1] + 0.1], "turned page");
   await page.reload();
-  await page.locator(".ink path[fill]").nth(3).waitFor();
+  await page.locator(".ink path[fill]").nth(3).waitFor({ state: "attached" }); // The fourth is the empty one for the next stroke.
   assert.equal(await page.locator(".ink path[fill]").count(), 4);
   clean(page);
 });
