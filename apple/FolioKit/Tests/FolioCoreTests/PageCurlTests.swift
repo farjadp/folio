@@ -73,4 +73,27 @@ final class PageCurlTests: XCTestCase {
         XCTAssertEqual(left.last!, 0, accuracy: 0.001)
         XCTAssertNotEqual(left, PaperSound.turn(seconds: 0.6, rate: rate, seed: 8, leftward: true).left, "no two pages sound the same")
     }
+
+    func testAPageIsLoudEnoughAndNeverDistorted() {
+        let rate = 48000.0
+        /// The loudest 50 ms of one page, both sides together, in dBFS.
+        func loudest(_ s: (left: [Float], right: [Float]), level: Float) -> Float {
+            let power = zip(s.left, s.right).map { ($0 * $0 + $1 * $1) * level * level }
+            return stride(from: 0, to: power.count - 2400, by: 600).map { 10 * log10(power[$0 ..< $0 + 2400].reduce(0, +) / 2400) }.max()!
+        }
+        for seconds in [0.12, 0.3, 0.6, 1] {
+            let pages = (1 ... 12 as ClosedRange<UInt64>).map { PaperSound.turn(seconds: seconds, rate: rate, seed: $0 * 7919, leftward: true) }
+            // 0.4 is where the slider starts.
+            let normal = pages.map { loudest($0, level: Float(PaperSound.level(volume: 0.4))) }.sorted()
+            XCTAssertGreaterThan(normal[6], -24, "\(seconds) s")
+            XCTAssertLessThan(normal[6], -10, "\(seconds) s")
+            // A second page right after the first, at full volume.
+            let full = Float(PaperSound.level(volume: 1)), late = 4800
+            for (a, b) in zip(pages, pages.dropFirst()) {
+                XCTAssertLessThan((late ..< a.left.count).map { abs(a.left[$0] + b.left[$0 - late]) * full }.max()!, 1)
+            }
+        }
+        XCTAssertEqual(PaperSound.level(volume: 0), 0)
+        XCTAssertGreaterThan(PaperSound.level(volume: 0.05), 0.15, "the lowest place can still be heard")
+    }
 }
