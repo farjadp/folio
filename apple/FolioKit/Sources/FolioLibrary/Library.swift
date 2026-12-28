@@ -31,6 +31,12 @@ public actor Library {
         try? FileManager.default.removeItem(at: incoming)
         try FileManager.default.createDirectory(at: incoming, withIntermediateDirectories: true)
         database = try Database(url: root.appendingPathComponent("folio.sqlite"))
+        // Pictures of removed items stay until the next start, because Undo may bring an item back.
+        let pictures = root.appendingPathComponent("pictures", isDirectory: true)
+        if let found = try? FileManager.default.contentsOfDirectory(atPath: pictures.path), !found.isEmpty,
+           let used = try? database.rows("SELECT json_extract(json, '$.asset.sha256') FROM sheetItems", []).map({ $0[0] }) {
+            for name in Set(found).subtracting(used) { try? FileManager.default.removeItem(at: pictures.appendingPathComponent(name)) }
+        }
     }
 
     public nonisolated func file(of edition: Edition) -> URL {
@@ -204,6 +210,70 @@ public actor Library {
         }
     }
 
+    // MARK: Margins and inserted sheets
+
+    public func sheets() throws -> [MarginSheet] { try all("sheets") }
+    public func sheetInk(of editionId: String) throws -> [SheetStroke] {
+        let strokes: [SheetStroke] = try decode(database.rows("SELECT json FROM sheetInk WHERE editionId = ?", [editionId]))
+        return strokes.sorted { ($0.sheetId, $0.order) < ($1.sheetId, $1.order) }
+    }
+    public func sheetInk(on sheetId: String) throws -> [SheetStroke] {
+        let strokes: [SheetStroke] = try decode(database.rows("SELECT json FROM sheetInk WHERE sheetId = ?", [sheetId]))
+        return strokes.sorted { $0.order < $1.order }
+    }
+    /// Sheets with at least one stroke or placed item, so an empty one need not be listed.
+    public func inkedSheets() throws -> Set<String> { Set(try database.rows("SELECT sheetId FROM sheetInk UNION SELECT sheetId FROM sheetItems", []).map { $0[0] }) }
+    public func save(_ sheet: MarginSheet) throws { try put("sheets", sheet.id, sheet.editionId, sheet) }
+    /// Its ink and what was placed on it go with it.
+    public func deleteSheet(_ id: String) throws { try database.rows("DELETE FROM sheets WHERE id = ?", [id]) }
+
+    public func changeSheetInk(add: [SheetStroke], remove: [String]) throws {
+        try database.transaction {
+            for id in remove { try database.rows("DELETE FROM sheetInk WHERE id = ?", [id]) }
+            for stroke in add { try put(stroke) }
+        }
+    }
+    private func put(_ stroke: SheetStroke) throws {
+        try database.rows("""
+        INSERT INTO sheetInk (id, editionId, sheetId, json) VALUES (?, ?, ?, ?)
+        ON CONFLICT (id) DO UPDATE SET editionId = excluded.editionId, sheetId = excluded.sheetId, json = excluded.json
+        """, [stroke.id, stroke.editionId, stroke.sheetId, encode(stroke)])
+    }
+
+    // MARK: Things placed on a sheet
+
+    public func sheetItems() throws -> [SheetItem] { try all("sheetItems") }
+    public func changeSheetItems(add: [SheetItem], remove: [String]) throws {
+        try database.transaction {
+            for id in remove { try database.rows("DELETE FROM sheetItems WHERE id = ?", [id]) }
+            for item in add { try put(item) }
+        }
+    }
+    private func put(_ item: SheetItem) throws {
+        try database.rows("""
+        INSERT INTO sheetItems (id, editionId, sheetId, json) VALUES (?, ?, ?, ?)
+        ON CONFLICT (id) DO UPDATE SET editionId = excluded.editionId, sheetId = excluded.sheetId, json = excluded.json
+        """, [item.id, item.editionId, item.sheetId, encode(item)])
+    }
+
+    public nonisolated func file(of asset: SheetAsset) -> URL { root.appendingPathComponent("pictures", isDirectory: true).appendingPathComponent(asset.sha256) }
+
+    /// Keeps a smaller copy without place, camera or any other metadata. The same picture is kept once.
+    public func addPicture(_ data: Data) throws -> SheetAsset {
+        let (bytes, type, width, height) = try Picture.reduce(data)
+        let asset = SheetAsset(sha256: sha256(bytes), type: type, width: width, height: height, sizeBytes: bytes.count)
+        let target = file(of: asset)
+        guard !FileManager.default.fileExists(atPath: target.path) else { return asset }
+        let temporary = temporaryFile(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        do {
+            try bytes.write(to: temporary)
+            try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: temporary, to: target)
+        } catch let error as CocoaError where error.code == .fileWriteOutOfSpace { throw LibraryError.noSpace }
+        return asset
+    }
+
     private func all<T: Decodable>(_ table: String) throws -> [T] { try decode(database.rows("SELECT json FROM \(table) ORDER BY rowid", [])) }
     private func put(_ table: String, _ id: String, _ editionId: String, _ value: some Encodable) throws {
         try database.rows("""
@@ -218,7 +288,7 @@ public actor Library {
     public func backUp(to target: URL) throws {
         let data = LibraryData(
             books: try books(), positions: Array(try positions().values), bookmarks: try bookmarks(), annotations: try annotations(),
-            ink: try all("ink"), sessions: try sessions()
+            ink: try all("ink"), sessions: try sessions(), sheets: try sheets(), sheetInk: try all("sheetInk"), sheetItems: try sheetItems()
         )
         let json = try JSONEncoder().encode(data)
         let editions = Dictionary(data.books.map { ($0.edition.sha256, $0.edition) }, uniquingKeysWith: { a, _ in a }).values.sorted { $0.sha256 < $1.sha256 }
@@ -231,6 +301,10 @@ public actor Library {
             try zip.add("manifest.json", JSONEncoder().encode(manifest))
             try zip.add("data.json", json)
             for edition in editions { try zip.add("books/\(edition.sha256)", Data(contentsOf: file(of: edition), options: .alwaysMapped)) }
+            for asset in Dictionary((data.sheetItems ?? []).compactMap(\.asset).map { ($0.sha256, $0) }, uniquingKeysWith: { a, _ in a }).values.sorted(by: { $0.sha256 < $1.sha256 }) {
+                // A lost picture must not stand in the way of saving everything else.
+                if let bytes = try? Data(contentsOf: file(of: asset), options: .alwaysMapped) { try zip.add("pictures/\(asset.sha256)", bytes) }
+            }
             try zip.finish()
         } catch {
             try? FileManager.default.removeItem(at: target)
@@ -267,6 +341,17 @@ public actor Library {
             staged.append((temporary, target))
         }
 
+        for asset in Set((incoming.sheetItems ?? []).compactMap(\.asset)) where !FileManager.default.fileExists(atPath: file(of: asset).path) {
+            guard zip.has("pictures/\(asset.sha256)") else { continue }
+            guard let bytes = try? zip.data("pictures/\(asset.sha256)", limit: 64 << 20), sha256(bytes) == asset.sha256 else { throw BackupError.damaged }
+            let temporary = temporaryFile(UUID().uuidString)
+            do {
+                try FileManager.default.createDirectory(at: file(of: asset).deletingLastPathComponent(), withIntermediateDirectories: true)
+                try bytes.write(to: temporary)
+            } catch let error as CocoaError where error.code == .fileWriteOutOfSpace { throw LibraryError.noSpace }
+            if !staged.contains(where: { $0.to == file(of: asset) }) { staged.append((temporary, file(of: asset))) }
+        }
+
         let merged = try merge(incoming)
         for file in staged { try FileManager.default.moveItem(at: file.from, to: file.to) }
         staged = []
@@ -279,8 +364,11 @@ public actor Library {
             for r in merged.annotations { try save(r) }
             for r in merged.ink { try put("ink", r.id, r.editionId, r) }
             for r in merged.sessions ?? [] { try save(r) }
+            for r in merged.sheets ?? [] { try save(r) }
+            for r in merged.sheetInk ?? [] { try put(r) }
+            for r in merged.sheetItems ?? [] { try put(r) }
         }
-        return (merged.books.count, merged.annotations.count)
+        return (merged.books.count, merged.annotations.count + (merged.sheets?.count ?? 0))
     }
 
     private func temporaryFile(_ name: String) -> URL { incoming.appendingPathComponent(name) }
@@ -331,6 +419,40 @@ public actor Library {
         out.sessions = newer(data.sessions ?? [], than: try sessions()) { $0.endAt ?? "" }.map { r in
             var r = r
             r.editionId = home(r.editionId)
+            return r
+        }
+        // A margin is named after its edition, so in another copy of the book it gets another name.
+        var papers: [String: String] = [:]
+        let mine = Dictionary(try sheets().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        out.sheets = (data.sheets ?? []).compactMap { sheet in
+            var sheet = sheet
+            let isMoved = editions[sheet.editionId] != nil
+            sheet.editionId = home(sheet.editionId)
+            sheet.anchor = sheet.anchor.moved(to: sheet.editionId)
+            if isMoved, sheet.kind == .margin {
+                let id = Margin.id(editionId: sheet.editionId, page: sheet.page)
+                papers[sheet.id] = id
+                sheet.id = id
+            }
+            guard let known = mine[sheet.id] else { return sheet }
+            guard isMoved, sheet.kind == .margin else { return sheet.updatedAt > known.updatedAt ? sheet : nil }
+            // Two margins that never knew each other. Neither text may go.
+            var both = known
+            both.text = Margin.join(known.text, sheet.text)
+            guard both.text != known.text else { return nil }
+            both.updatedAt = max(known.updatedAt, sheet.updatedAt)
+            return both
+        }
+        out.sheetInk = newer(data.sheetInk ?? [], than: try all("sheetInk")) { $0.updatedAt ?? "" }.map { r in
+            var r = r
+            r.editionId = home(r.editionId)
+            r.sheetId = papers[r.sheetId] ?? r.sheetId
+            return r
+        }
+        out.sheetItems = newer(data.sheetItems ?? [], than: try sheetItems()) { $0.updatedAt }.map { r in
+            var r = r
+            r.editionId = home(r.editionId)
+            r.sheetId = papers[r.sheetId] ?? r.sheetId
             return r
         }
         return out

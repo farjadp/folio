@@ -80,6 +80,7 @@ final class ZipReader {
     var sizes: [Int] { entries.values.map(\.size) }
     var hasLockedEntries: Bool { entries.values.contains(where: \.isLocked) }
     func size(of name: String) -> Int? { entries[name]?.size }
+    func has(_ name: String) -> Bool { entries[name] != nil }
 
     init(url: URL) throws {
         file = try Data(contentsOf: url, options: .alwaysMapped)

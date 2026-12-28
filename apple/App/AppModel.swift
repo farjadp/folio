@@ -42,8 +42,14 @@ final class AppModel {
     private(set) var target: Int?
     /// The same for an EPUB, where a place is a passage and not a page.
     private(set) var passage: EpubLocator?
+    /// The book was opened to read what is beside it.
+    var wantsMargin = false
     private(set) var bookmarks: [Bookmark] = []
     private(set) var annotations: [Annotation] = []
+    /// Margins and inserted sheets of every book.
+    private(set) var sheets: [MarginSheet] = []
+    /// Text boxes, pictures and stickers on them.
+    private(set) var items: [SheetItem] = []
     private(set) var sessions: [ReadingSession] = []
     /// nil when nothing is being imported.
     private(set) var importProgress: Double?
@@ -178,8 +184,98 @@ final class AppModel {
         write { try await $0.deleteBookmark(mark.id) }
     }
 
-    func ink(of book: Book) async -> [InkStroke] { (try? await library?.ink(of: book.edition.id)) ?? [] }
-    func changeInk(add: [InkStroke], remove: [String]) { write { try await $0.changeInk(add: add, remove: remove) } }
+    /// On the pages and on the paper beside them.
+    func ink(of book: Book) async -> [Line] {
+        await lastWrite?.value
+        let id = book.edition.id
+        return ((try? await library?.ink(of: id)) ?? []).map(Line.init) + ((try? await library?.sheetInk(of: id)) ?? []).map(Line.init)
+    }
+    func changeInk(of book: Book, add: [Line], remove: [Line]) {
+        let id = book.edition.id
+        let pages = add.compactMap { $0.onPage(id) }, papers = add.compactMap { $0.onSheet(id) }
+        let fromPages = remove.compactMap { $0.onPage(id)?.id }, fromPapers = remove.compactMap { $0.onSheet(id)?.id }
+        if !pages.isEmpty || !fromPages.isEmpty { write { try await $0.changeInk(add: pages, remove: fromPages) } }
+        guard !papers.isEmpty || !fromPapers.isEmpty else { return }
+        // The first stroke on an empty margin makes the margin.
+        for sheet in Set(papers.map(\.sheetId)) { change(sheet, of: book) { _ in } }
+        write { try await $0.changeSheetInk(add: papers, remove: fromPapers) }
+    }
+
+    // MARK: Margins and sheets
+
+    func sheets(of book: Book) -> [MarginSheet] { sheets.filter { $0.editionId == book.edition.id }.sorted(by: MarginSheet.byPlace) }
+
+    /// Changes a sheet, or makes the margin of an opening the first time something is put on it.
+    func change(_ id: String, of book: Book, _ edit: (inout MarginSheet) -> Void) {
+        let now = isoStamp(.now)
+        if let i = sheets.firstIndex(where: { $0.id == id }) {
+            var sheet = sheets[i]
+            edit(&sheet)
+            guard sheet != sheets[i] else { return }
+            sheet.updatedAt = now
+            sheets[i] = sheet
+            write { [sheet] in try await $0.save(sheet) }
+        } else if let page = id.split(separator: "~").last.flatMap({ Int($0) }), id == Margin.id(editionId: book.edition.id, page: page) {
+            let place = Locator.pdf(PdfLocator(editionId: book.edition.id, pageIndex: page))
+            var sheet = MarginSheet(id: id, editionId: book.edition.id, anchor: place, kind: .margin, createdAt: now, updatedAt: now)
+            edit(&sheet)
+            sheets.append(sheet)
+            write { [sheet] in try await $0.save(sheet) }
+        }
+    }
+    func insertSheet(in book: Book, page: Int, paper: PaperStyle) -> MarginSheet {
+        let now = isoStamp(.now), last = sheets.filter { $0.editionId == book.edition.id && $0.kind == .sheet && $0.page == page }.map(\.ordinal).max() ?? 0
+        let sheet = MarginSheet(
+            id: newId(), editionId: book.edition.id, anchor: .pdf(PdfLocator(editionId: book.edition.id, pageIndex: page)), kind: .sheet, ordinal: last + 1, paper: paper,
+            folded: true, createdAt: now, updatedAt: now
+        )
+        sheets.append(sheet)
+        write { try await $0.save(sheet) }
+        return sheet
+    }
+    /// With the ink on it.
+    func delete(_ sheet: MarginSheet) {
+        sheets.removeAll { $0.id == sheet.id }
+        items.removeAll { $0.sheetId == sheet.id }
+        write { try await $0.deleteSheet(sheet.id) }
+    }
+    func items(of book: Book) -> [SheetItem] { items.filter { $0.editionId == book.edition.id } }
+    func items(on sheet: MarginSheet) -> [SheetItem] { items.filter { $0.sheetId == sheet.id }.sorted(by: SheetItem.byOrder) }
+    func changeItems(of book: Book, add: [SheetItem], remove: [SheetItem]) {
+        let gone = Set((add + remove).map(\.id))
+        items = items.filter { !gone.contains($0.id) } + add
+        // The first item on an empty margin makes the margin.
+        for sheet in Set(add.map(\.sheetId)) { change(sheet, of: book) { _ in } }
+        write { try await $0.changeSheetItems(add: add, remove: remove.map(\.id)) }
+    }
+    func file(of asset: SheetAsset) -> URL? { library?.file(of: asset) }
+    /// A smaller copy in the library, or nothing and a message why.
+    func addPicture(_ data: Data?) async -> SheetAsset? {
+        let title: LocalizedStringKey = "The picture was not added"
+        guard let library else { return nil }
+        do {
+            guard let data else { throw LibraryError.unreadable }
+            return try await library.addPicture(data)
+        } catch LibraryError.noSpace {
+            say(title, "The device is out of space.")
+        } catch LibraryError.tooLarge {
+            say(title, "It is too large. Make a smaller copy and add that.")
+        } catch LibraryError.unreadable {
+            say(title, "The file could not be read. If it is in iCloud Drive, download it first.")
+        } catch {
+            say(title, "Folio cannot open this kind of picture, or it is damaged.")
+        }
+        return nil
+    }
+    /// Which sheets have handwriting, for the notebook.
+    func inkedSheets() async -> Set<String> {
+        await lastWrite?.value
+        return (try? await library?.inkedSheets()) ?? []
+    }
+    func ink(on sheet: MarginSheet) async -> [Line] {
+        await lastWrite?.value
+        return ((try? await library?.sheetInk(on: sheet.id)) ?? []).map(Line.init)
+    }
 
     // MARK: Statistics
 
@@ -433,12 +529,14 @@ final class AppModel {
         positions = try await library.positions()
         bookmarks = try await library.bookmarks()
         annotations = try await library.annotations()
+        sheets = try await library.sheets()
+        items = try await library.sheetItems()
         sessions = try await library.sessions()
     }
 
     private func explain(_ reason: LibraryError?) { say("This file was not added", Text(BookFiles.reason(reason))) }
 
-    private func say(_ title: LocalizedStringKey, _ text: LocalizedStringKey) { say(title, Text(text)) }
+    func say(_ title: LocalizedStringKey, _ text: LocalizedStringKey) { say(title, Text(text)) }
     private func say(_ title: LocalizedStringKey, _ text: LocalizedStringKey, book: Book) { say(title, Text(text), book: book) }
     private func say(_ title: LocalizedStringKey, _ text: Text, book: Book? = nil) {
         outcome = Outcome()

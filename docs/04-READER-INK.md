@@ -25,6 +25,10 @@ S03 measured both modes in the simulator: ink around one word survives a change 
 ## Margins
 Margin sheet is its own coordinate space and stable source anchor. Expand/collapse only changes layout; does not delete. Width constraints keep book readable; if insufficient width switch to single page or separate sheet view. Insert white sheet (P0); lined/dotted/grid later. Linked arrows retain endpoint anchors; unresolved endpoint is visibly marked. Export includes explicit choice to include sheets.
 
+Built on the iPad: the margin, its width, both sides, closing, ruled, dotted and blank sheets, folding and removing. The Pencil writes in the margin without choosing a tool first; a finger draws only after a tool is chosen. A turn does not start while a stroke is being written, and a stroke in the margin never reaches the page. Not built: arrows between page and margin, tags, a grid, and margins in the Markdown and JSON export.
+
+Advanced mode (ADR44) adds text boxes, pictures and stickers under the ink. The tools stand above the paper, where the keyboard does not cover them. With a pen in the hand the items cannot be touched, so writing over a picture never moves it.
+
 ## Spikes
 - S01: PDF/EPUB import and navigation, Persian shaping, mixed bidi, selection and search; test representative files.
 - S02: Pencil overlay on PDF at rotation/zoom; crash and reload.
