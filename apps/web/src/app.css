@@ -204,6 +204,8 @@ main { padding: 28px clamp(16px, 3vw, 40px) 80px; max-width: 1440px; margin: aut
 .font .vazirmatn { font-family: var(--vazir); }
 .font .classic { font-family: "Crimson Pro Variable", "Amiri", serif; }
 .font .system { font-family: system-ui, sans-serif; }
+.font .hand { color: var(--kicker); }
+.font .plain { font: var(--plain); } .font .hilda { font: var(--hilda); } .font .gohar { font: var(--gohar); } .font .maneli { font: var(--maneli); }
 .papers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 16px 0; }
 .papers button { display: grid; gap: 6px; justify-items: center; padding: 0; border: 0; background: none; color: var(--text); font-size: 0.9rem; border-radius: 6px; }
 .papers [aria-pressed="true"] { font-weight: 600; }
@@ -227,7 +229,9 @@ main { padding: 28px clamp(16px, 3vw, 40px) 80px; max-width: 1440px; margin: aut
 .quote { font: 400 1.1rem/1.7 var(--title); max-width: 75ch; }
 .quote.picked { padding: 12px; border-radius: 8px; background: var(--hl-sun); }
 .quote.sage { background: var(--hl-sage); } .quote.clay { background: var(--hl-clay); } .quote.sky { background: var(--hl-sky); }
-.mine { max-width: 75ch; white-space: pre-wrap; color: var(--kicker); }
+.mine { max-width: 75ch; white-space: pre-wrap; color: var(--kicker); font: var(--hand); }
+/* Hilda's own space is so narrow that English words run together. */
+:root[data-note-font="hilda"] :is(.mine, textarea.own), .font .hilda { word-spacing: 0.14em; }
 .warn { color: var(--danger); font-size: 0.9rem; }
 
 /* Reader */
@@ -374,6 +378,7 @@ dialog::backdrop { background: #071d3166; }
 .dialog-body { padding: 18px 22px 24px; display: grid; gap: 14px; }
 .dialog-body > header { display: flex; justify-content: space-between; align-items: center; }
 .dialog-body textarea { resize: vertical; }
+.dialog-body textarea.own { font: var(--hand); }
 .confirm { display: flex; flex-wrap: wrap; gap: 10px; }
 .confirm p { width: 100%; }
 .toasts { position: fixed; z-index: 20; bottom: 56px; inset-inline: 0; display: grid; justify-items: center; gap: 8px; pointer-events: none; padding: 0 12px; }

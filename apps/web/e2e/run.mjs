@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { strFromU8, unzipSync, zipSync } from "fflate";
@@ -575,6 +575,43 @@ test("LIB-05: a second copy is kept on purpose, with its own notes", async () =>
   await read(page, left[0].title);
   clean(page);
   clean(two);
+});
+
+test("The reader's own words are in the chosen handwriting, or plain in a build without those fonts", async () => {
+  const fonts = readdirSync(new URL("../dist/assets/", import.meta.url)).filter((f) => f.endsWith(".ttf"));
+  console.log("      handwriting fonts in this build:", fonts.length);
+  const page = await open();
+  await add(page, F.fa);
+  await read(page, "آیین خواندن");
+  await select(page, "گفت‌وگویی آرام", ".book-doc");
+  await button(page, "یادداشت").click();
+  await page.getByLabel("نوشتهٔ من").fill("برای همین آهسته می‌خوانم. Read this again.");
+  await button(page, "تمام").click();
+  await button(page, "یادداشت‌ها").click();
+  const face = () => page.locator(".mine").first().evaluate((e) => getComputedStyle(e).fontFamily.split(",")[0].replaceAll('"', ""));
+  const loaded = (name) => page.evaluate((n) => [...document.fonts].some((f) => f.family.replaceAll('"', "") === n && f.status === "loaded"), name);
+  await page.locator(".mine").first().waitFor();
+  const first = fonts.some((f) => f.startsWith("hilda")) ? "Folio hilda" : "Vazirmatn Variable";
+  assert.equal(await face(), first);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  assert.ok(await loaded(first), `${first} is not loaded`);
+  await page.goto(URL_ + "#/settings");
+  const choice = page.getByRole("group", { name: "دست‌خط یادداشت‌ها" });
+  await page.getByRole("heading", { name: "فونت", exact: true }).waitFor();
+  assert.equal(await choice.count(), fonts.length ? 1 : 0);
+  if (!fonts.length) return clean(page);
+  assert.equal(await choice.getByRole("button").count(), fonts.length + 1);
+  for (const [name, family] of [["گوهر", "Folio gohar"], ["مانلی", "Folio maneli"], ["ساده", "Vazirmatn Variable"]]) {
+    await page.goto(URL_ + "#/settings");
+    await choice.getByRole("button", { name }).click();
+    await page.goto(URL_ + "#/notes");
+    await page.reload(); // The choice is kept.
+    await page.locator(".mine").first().waitFor();
+    assert.equal(await face(), family);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    assert.ok(await loaded(family), `${family} is not loaded`);
+  }
+  clean(page);
 });
 
 test("INK-01: strokes are chosen and moved, with undo, on a turned page too", async () => {

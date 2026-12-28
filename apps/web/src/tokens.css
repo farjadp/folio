@@ -29,8 +29,17 @@
   --ui: var(--vazir);
   --title: "Crimson Pro Variable", var(--vazir);
   --serif: "Crimson Pro Variable", "Amiri", Georgia, "Noto Naskh Arabic", serif;
+  /* The reader's own words, set by data-note-font. The faces come from hand.ts, each at the size where it reads well. */
+  --plain: 1em/1.8 var(--ui);
+  --hilda: 1.5em/1.6 "Folio hilda", var(--ui);
+  --gohar: 1.2em/1.8 "Folio gohar", var(--ui);
+  --maneli: 1.25em/2.2 "Folio maneli", var(--ui);
+  --hand: var(--plain);
   color-scheme: light;
 }
+:root[data-note-font="hilda"] { --hand: var(--hilda); }
+:root[data-note-font="gohar"] { --hand: var(--gohar); }
+:root[data-note-font="maneli"] { --hand: var(--maneli); }
 :root[data-theme="white"] {
   --bg: #ffffff;
   --sheet: #ffffff;

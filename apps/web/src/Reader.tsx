@@ -378,7 +378,7 @@ function NoteEditor({ note, onSave, onDelete, onClose }: { note: Annotation; onS
       <p className="muted"><bdi>{note.place}</bdi></p>
       <blockquote className={`quote picked ${draft.color}`} dir="auto">{note.quote}</blockquote>
       <label>نوشتهٔ من
-        <textarea dir="auto" rows={6} autoFocus value={draft.personalText} onChange={(e) => setDraft({ ...draft, personalText: e.target.value })} />
+        <textarea className="own" dir="auto" rows={6} autoFocus value={draft.personalText} onChange={(e) => setDraft({ ...draft, personalText: e.target.value })} />
       </label>
       <div className="row">
         {COLORS.map(([c, name]) => <button key={c} type="button" className={`swatch ${c}`} aria-label={name} aria-pressed={draft.color === c} onClick={() => setDraft({ ...draft, color: c })} />)}

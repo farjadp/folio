@@ -1,5 +1,6 @@
 import type { AnnotationColor } from "@folio/core";
 import { useSyncExternalStore } from "react";
+import { HANDS, type NoteFont } from "./hand";
 
 export interface Settings {
   theme: "white" | "light" | "sepia" | "dark";
@@ -16,6 +17,8 @@ export interface Settings {
   /** Menus and notes, not the book. */
   uiFont: "vazirmatn" | "classic" | "system";
   uiSize: "small" | "normal" | "large" | "larger";
+  /** The reader's own words in notes. */
+  noteFont: NoteFont;
   /** Also gives PDF pages the paper color. Only on the screen; the file stays as it is. */
   tintPages: boolean;
   markColor: AnnotationColor;
@@ -24,7 +27,7 @@ export interface Settings {
   shelf: "grid" | "list";
   sort: "recent" | "title" | "author" | "added";
 }
-const DEFAULTS: Settings = { theme: "light", fontSize: 20, lineHeight: 0, font: "book", margin: "normal", pages: "auto", hideNotes: false, uiFont: "vazirmatn", uiSize: "normal", tintPages: false, markColor: "sun", marginOpen: true, shelf: "grid", sort: "recent" };
+const DEFAULTS: Settings = { theme: "light", fontSize: 20, lineHeight: 0, font: "book", margin: "normal", pages: "auto", hideNotes: false, uiFont: "vazirmatn", uiSize: "normal", noteFont: "hilda", tintPages: false, markColor: "sun", marginOpen: true, shelf: "grid", sort: "recent" };
 const KEY = "folio-settings";
 
 let current: Settings = (() => {
@@ -39,6 +42,7 @@ function apply() {
   root.theme = current.theme;
   root.uiFont = current.uiFont;
   root.uiSize = current.uiSize;
+  root.noteFont = HANDS.some(([font]) => font === current.noteFont) ? current.noteFont : "plain";
 }
 const listeners = new Set<() => void>();
 

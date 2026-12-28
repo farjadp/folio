@@ -1,11 +1,13 @@
 import { type AnnotationColor, BackupError } from "@folio/core";
 import { useEffect, useRef, useState } from "react";
 import { createBackup, restoreBackup } from "./books";
+import { HANDS, type NoteFont } from "./hand";
 import { type Settings, updateSettings, useSettings } from "./settings";
 import { download, fa, Icon, toast } from "./ui";
 
 const THEMES: [Settings["theme"], string][] = [["white", "سفید"], ["light", "عاجی"], ["sepia", "سپیا"], ["dark", "شب"]];
 const FONTS: [Settings["uiFont"], string][] = [["vazirmatn", "وزیرمتن"], ["classic", "کلاسیک کتابی"], ["system", "فونت دستگاه"]];
+const NOTE_FONTS: [NoteFont, string][] = [...HANDS, ["plain", "ساده، مثل منوها"]];
 export const COLORS: [AnnotationColor, string][] = [["sun", "طلایی"], ["sage", "سبز"], ["clay", "آجری"], ["sky", "آبی"]];
 
 /** Four small papers, each in its own colors. */
@@ -84,6 +86,19 @@ export function Preferences() {
         </label>
       </div>
       <p className="foot">این‌ها منوها و یادداشت‌ها را عوض می‌کنند. اندازه و قلم متن EPUB در «ظاهر»، وقتی کتاب باز است، تنظیم می‌شود.</p>
+
+      {HANDS.length > 0 && <>
+        <h2>دست‌خط یادداشت‌ها</h2>
+        <div className="group" role="group" aria-label="دست‌خط یادداشت‌ها">
+          {NOTE_FONTS.map(([k, name]) => (
+            <button key={k} type="button" className="font" aria-pressed={s.noteFont === k} onClick={() => updateSettings({ noteFont: k })}>
+              <span>{name}<small className={`hand ${k}`}>برای همین آهسته می‌خوانم. <bdi>Read this again.</bdi> ۱۲۳</small></span>
+              {s.noteFont === k && <Icon name="check" />}
+            </button>
+          ))}
+        </div>
+        <p className="foot">نوشته‌های خودت در یادداشت‌ها با این خط دیده می‌شوند. متن کتاب و فایل خروجی عوض نمی‌شوند.</p>
+      </>}
 
       <h2>هنگام خواندن</h2>
       <div className="group">

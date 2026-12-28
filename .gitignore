@@ -4,6 +4,7 @@ apps/web/public/pdfjs
 .DS_Store
 *.log
 apps/web/e2e/out
+apps/web/src/hand/*.ttf
 apps/site/e2e/out
 .build
 xcuserdata

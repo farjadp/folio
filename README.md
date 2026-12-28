@@ -91,4 +91,4 @@ EPUB, moving handwriting with a lasso, handwriting in the margin, music, sync, e
 Ink on EPUB (waits for spike S03), page curl, two PDF pages side by side, sound, dictionary, sync, encrypted backups, password-protected PDFs and any file with DRM. Real Apple Pencil, Safari and Firefox have not been tested.
 
 ### Runtime dependency licences
-React, React DOM, Vite client code, fflate, perfect-freehand: MIT. idb: ISC. pdf.js: Apache-2.0. Vazirmatn, Crimson Pro, Amiri: OFL-1.1. Tailwind CSS (MIT) is used only to build the website. The iPad app adds no packages; it uses the system's PDFKit and SQLite.
+React, React DOM, Vite client code, fflate, perfect-freehand: MIT. idb: ISC. pdf.js: Apache-2.0. Vazirmatn, Crimson Pro, Amiri: OFL-1.1. Tailwind CSS (MIT) is used only to build the website. The handwriting fonts for notes are commercial and not in this repository: see `apps/web/src/hand/README.md`. The iPad app adds no packages; it uses the system's PDFKit and SQLite.

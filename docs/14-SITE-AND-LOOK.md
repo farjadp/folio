@@ -23,12 +23,14 @@ Compared on 2026-12-28: `apps/web/src` with `apple/App` at commit 620eb96. Value
 | Selection | Default color is marked, tools have a name under them | Icons only | Same as iPad |
 | Settings | Colors, font, while you read, sound, AI, statistics, backup, privacy | Color, backup, storage, privacy | Same groups and order, without sound, AI and statistics |
 | Themes | White, ivory, sepia, night, shown as small papers; PDF pages can take the color | Four chips; PDF always white | Small papers; PDF pages can take the color |
-| Notes | Color square, place, quote in the book face, own words in clay | Side stripe, own words in Caveat and blue | Same as iPad |
+| Notes | Color square, place, quote in the book face, own words in clay | Side stripe, own words in Caveat and blue | Same as iPad, but own words are in a handwriting font (see below) |
 | Names | "کتابخانهٔ تو", "برگزیده‌ها", "سپیا", "تمرکز", "ظاهر" | Other words for the same things | iPad words |
 
 Kept because only the web has them: list view, the "continue reading" strip, EPUB with its own text settings, the margin tab, the ink lasso, zoom and rotate buttons, hiding notes, storage state.
 
 Still different: no English interface, no page curl, no sound, no statistics, no AI and one PDF page at a time on the web.
+
+**Handwriting fonts for notes.** The owner asked for them back on 2026-12-28 and chose Hilda. Settings also offer Gohar, Maneli and plain. Caveat, used before, had no Persian letters. The three fonts are bought from fontiran.com. Their files are not in this public repository, and each needs a commercial licence in the product's name before a public release: see `apps/web/src/hand/README.md`. A build without the files hides the setting and shows notes in the menu font. The iPad does not have this yet.
 
 Found on the iPad, not changed here: with colored pages at night, blue and navy handwriting keeps its dark color on the navy page (`Ink.swift`). The web lightens it.
 
@@ -69,4 +71,5 @@ To connect a real service: write an `AccountService`, return it from `openAccoun
 - Owner: domain, contact address, name and tagline, and the wording of both languages.
 - The privacy page describes what the code does today. It has had no legal review.
 - The web library belongs to the address in the browser. Moving to another domain later leaves it behind; readers would need a backup file first.
+- Commercial licences for Hilda, Gohar and Maneli in the name of Folio, for web and app. Until then, a public build must be made without the files.
 - Safari, Firefox and a real screen reader have not been tried.
