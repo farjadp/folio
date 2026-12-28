@@ -34,7 +34,8 @@ For every final ADR record context, alternatives, chosen option, consequences, e
 | ADR22 | Built, open to change | iPad: SwiftUI, PDFKit and the system SQLite, no third-party package. Records are stored as contract JSON, so a backup can move between web and iPad later | `apple/FolioKit` |
 | ADR23 | Provisional | Minimum iPadOS 17, for the current SwiftUI state tools. ADR08 stays open until the owner names the iPad and Pencil | project settings |
 | ADR24 | Built | A web address inside a book opens only after the reader agrees; other address types are ignored | `apple/App/PdfReader.swift` |
-| ADR25 | Built, S01 still open | PDFKit's own page text is used for Persian search and selection on the iPad, without the web reader's reordering step (ADR20). Two known gaps are listed below | S01 result below |
+| ADR25 | Built, S01 still open | PDFKit's own page text is used for Persian search and selection on the iPad, without the web reader's reordering step (ADR20). What some PDFs lose is listed below | S01 result below |
+| ADR26 | Built | Search on web and iPad: where the query has a zero-width non-joiner, the text may have a space or nothing. Both sides of a paired mark count as the same mark. Stored text and offsets do not change | four new cases in `contract-v1.json`, `testSearchSurvivesWhatCoreTextPdfsLose` |
 
 ### S01 result, PDF part, 2026-12-28
 
@@ -49,8 +50,7 @@ Xcode 27.3, iPad Pro 13-inch (M5) simulator with iPadOS 27.2, and macOS 27.2. No
 **One-off probe on macOS, not in the test suite** (one page of mixed Persian and English drawn by Core Text, once in Vazirmatn and once in Geeza Pro):
 
 - Mixed lines keep their order, and search and selection of mixed phrases work. With Vazirmatn, the letters come back as presentation forms.
-- **Gap:** ZWNJ comes back as a space. Searching "می‌خواهم" finds nothing; "می خواهم" does.
-- **Gap:** « » and ( ) come back mirrored, so a query that includes them finds nothing.
+- ZWNJ comes back as a space, and « » and ( ) come back mirrored. Search handles both since ADR26, tested on iPadOS too. Copied, quoted or exported text would still have these faults.
 
 **Not tested, so S01 stays open:** EPUB on the iPad, real published Persian PDFs, PDFs that store lines last letter first (ADR20), dragging a selection by finger, and a real iPad.
 

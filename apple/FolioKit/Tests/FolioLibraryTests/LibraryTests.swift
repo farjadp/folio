@@ -1,3 +1,4 @@
+import CoreText
 import FolioCore
 @testable import FolioLibrary
 import PDFKit
@@ -151,5 +152,34 @@ final class LibraryTests: XCTestCase {
         let hit = try XCTUnwrap(found.first)
         let selected = page.selection(for: NSRange(location: hit.hit.start, length: hit.hit.end - hit.hit.start))
         XCTAssertEqual(selected?.string.map { NormalizedText($0).units }, NormalizedText("پرسشی").units)
+    }
+
+    /// PDFs drawn by Core Text lose the zero-width non-joiner and swap paired marks when PDFKit reads them back.
+    func testSearchSurvivesWhatCoreTextPdfsLose() async throws {
+        let lines = ["کتاب Folio در سال 2026 منتشر شد.", "می‌خواهم «اطلاعات» را (دقیق) بخوانم."]
+        let url = root.appendingPathComponent("mixed.pdf")
+        var box = CGRect(x: 0, y: 0, width: 420, height: 200)
+        let context = try XCTUnwrap(CGContext(url as CFURL, mediaBox: &box, nil))
+        context.beginPDFPage(nil)
+        let font = CTFontCreateWithName("Geeza Pro" as CFString, 18, nil)
+        for (i, text) in lines.enumerated() {
+            var direction = CTWritingDirection.rightToLeft
+            let style = withUnsafePointer(to: &direction) { value in
+                var setting = CTParagraphStyleSetting(spec: .baseWritingDirection, valueSize: MemoryLayout<CTWritingDirection>.size, value: value)
+                return CTParagraphStyleCreate(&setting, 1)
+            }
+            let attributes = [kCTFontAttributeName: font, kCTParagraphStyleAttributeName: style] as CFDictionary
+            let string = try XCTUnwrap(CFAttributedStringCreate(nil, text as CFString, attributes))
+            context.textPosition = CGPoint(x: 20, y: 140 - 60 * CGFloat(i))
+            CTLineDraw(CTLineCreateWithAttributedString(string), context)
+        }
+        context.endPDFPage()
+        context.closePDF()
+
+        let search = PdfSearch(url: url)
+        for query in ["کتاب Folio در سال 2026", "می‌خواهم", "«اطلاعات»", "(دقیق)"] {
+            let hits = try await search.find(query)
+            XCTAssertEqual(hits.count, 1, query)
+        }
     }
 }

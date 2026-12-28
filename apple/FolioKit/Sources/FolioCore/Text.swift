@@ -9,6 +9,8 @@ public struct NormalizedText: Sendable {
 
     private static let letters: [Unicode.Scalar: Unicode.Scalar] = [
         "ي": "ی", "ى": "ی", "ئ": "ی", "ك": "ک", "ة": "ه", "ۀ": "ه", "أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ؤ": "و",
+        // Some PDFs give paired marks back mirrored, so both sides count as the same mark.
+        ")": "(", "]": "[", "}": "{", "»": "«", "›": "‹",
     ]
 
     /// Combining marks, tatweel, zero-width characters, bidi controls, soft hyphen.
@@ -37,7 +39,9 @@ public struct NormalizedText: Sendable {
                 if v == 0x20 || (0x09 ... 0x0D).contains(v) {
                     if units.last == space { continue }
                     v = space
-                } else if (0x41 ... 0x5A).contains(v) { v += 0x20 }
+                } else if (0x41 ... 0x5A).contains(v) {
+                    v += 0x20
+                } else if v == 0x29 || v == 0x5D || v == 0x7D, let open = Self.letters[scalar] { v = UInt16(open.value) }
                 units.append(v)
                 map.append(at)
                 continue
@@ -90,25 +94,46 @@ func slice(_ units: [UInt16], _ from: Int, _ to: Int) -> String {
     String(decoding: units[max(0, from) ..< min(units.count, max(to, from, 0))], as: UTF16.self)
 }
 
+/// Where a match of `query` that starts at `at` ends. At a joint the text may have one more space.
+private func matchEnd(_ query: ArraySlice<UInt16>, _ joints: Set<Int>, in hay: [UInt16], at: Int) -> Int? {
+    var j = at
+    for i in query.indices {
+        if joints.contains(i), j < hay.count, hay[j] == 0x20 { j += 1 }
+        guard j < hay.count, hay[j] == query[i] else { return nil }
+        j += 1
+    }
+    return j
+}
+
 public func searchText(_ source: String, _ query: String, limit: Int = 200, prepared: NormalizedText? = nil) -> [TextHit] {
-    var q = NormalizedText(query).units[...]
+    let wanted = NormalizedText(query)
+    var q = wanted.units[...]
     while q.first == 0x20 { q.removeFirst() }
     while q.last == 0x20 { q.removeLast() }
-    guard !q.isEmpty else { return [] }
+    guard let head = q.first else { return [] }
+    // Some PDFs give a zero-width non-joiner back as a space, so where the query has one, the text may have a space or nothing.
+    let typed = Array(query.utf16)
+    let joints = Set(q.indices.dropFirst().filter {
+        q[$0] != 0x20 && q[$0 - 1] != 0x20 && typed[wanted.map[$0 - 1] ..< wanted.map[$0]].contains(0x200C)
+    })
     let text = prepared ?? NormalizedText(source)
     var original: [UInt16]?
     var hits: [TextHit] = []
-    var from = 0
-    while hits.count < limit, let i = firstIndex(of: q, in: text.units, from: from) {
+    var i = 0
+    while hits.count < limit, i < text.units.count {
+        guard text.units[i] == head, let stop = matchEnd(q, joints, in: text.units, at: i) else {
+            i += 1
+            continue
+        }
         let src = original ?? Array(source.utf16)
         original = src
         let start = text.map[i]
-        let end = max(text.map[i + q.count], start + 1)
+        let end = max(text.map[stop], start + 1)
         hits.append(TextHit(
             start: start, end: end,
             before: slice(src, start - 40, start), match: slice(src, start, end), after: slice(src, end, end + 40)
         ))
-        from = i + q.count
+        i = stop
     }
     return hits
 }

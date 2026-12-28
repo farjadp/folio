@@ -2,6 +2,8 @@
 
 const MAP: Record<string, string> = {
   "ي": "ی", "ى": "ی", "ئ": "ی", "ك": "ک", "ة": "ه", "ۀ": "ه", "أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ؤ": "و",
+  // Some PDFs give paired marks back mirrored, so both sides count as the same mark.
+  ")": "(", "]": "[", "}": "{", "»": "«", "›": "‹",
 };
 // Combining marks, tatweel, zero-width characters, bidi controls, soft hyphen.
 const DROP = /[\p{M}\u0640\u200B-\u200F\u202A-\u202E\u2066-\u2069\u00AD\uFEFF]/u;
@@ -48,13 +50,30 @@ export interface TextHit {
   after: string;
 }
 
+/**
+ * The query as a pattern over normalized text. Some PDFs give a zero-width non-joiner back as a space,
+ * so where the query has one, the text may have a space or nothing.
+ */
+function queryPattern(query: string): RegExp | null {
+  const { text, map } = normalizeForSearch(query);
+  const from = text.length - text.trimStart().length;
+  const to = text.trimEnd().length;
+  let pattern = "";
+  for (let i = from; i < to; i++) {
+    const joint = i > from && text[i] !== " " && text[i - 1] !== " " && query.slice(map[i - 1], map[i]).includes("\u200C");
+    pattern += (joint ? " ?" : "") + text[i]!.replace(/[\\^$.*+?()[\]{}|]/, "\\$&");
+  }
+  return pattern ? new RegExp(pattern, "g") : null;
+}
+
 export function searchText(source: string, query: string, limit = 200, prepared = normalizeForSearch(source)): TextHit[] {
-  const q = normalizeForSearch(query).text.trim();
-  if (!q) return [];
+  const pattern = queryPattern(query);
+  if (!pattern) return [];
   const hits: TextHit[] = [];
-  for (let i = prepared.text.indexOf(q); i !== -1 && hits.length < limit; i = prepared.text.indexOf(q, i + q.length)) {
-    const start = prepared.map[i]!;
-    const end = Math.max(prepared.map[i + q.length]!, start + 1);
+  for (const found of prepared.text.matchAll(pattern)) {
+    if (hits.length >= limit) break;
+    const start = prepared.map[found.index]!;
+    const end = Math.max(prepared.map[found.index + found[0].length]!, start + 1);
     hits.push({
       start,
       end,

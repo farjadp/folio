@@ -61,7 +61,8 @@ private struct Rail: View {
         .padding(.vertical, 18)
         .frame(width: 80)
         .frame(maxHeight: .infinity)
-        .background(Palette.navy.ignoresSafeArea())
+        // The clock and the battery sit half over the rail and half over the page, in one dark color. So navy stays below them.
+        .background(Palette.navy.ignoresSafeArea(edges: [.horizontal, .bottom]))
     }
 
     private func item(_ label: LocalizedStringKey, _ symbol: String, active: Bool, action: @escaping () -> Void) -> some View {

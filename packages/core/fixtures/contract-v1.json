@@ -10,7 +10,11 @@
     { "text": "كتاب‌هاي تاريخي", "query": "کتابهای تاریخی", "start": 0, "end": 15 },
     { "text": "سال ۱۳۵۷ بود", "query": "1357", "start": 4, "end": 8 },
     { "text": "عِلم و دین", "query": "علم", "start": 0, "end": 4 },
-    { "text": "The Café Society", "query": "cafe", "start": 4, "end": 8 }
+    { "text": "The Café Society", "query": "cafe", "start": 4, "end": 8 },
+    { "text": "او می خواهم گفت", "query": "می‌خواهم", "start": 3, "end": 11 },
+    { "text": "او می‌خواهم گفت", "query": "می‌خواهم", "start": 3, "end": 11 },
+    { "text": "واژهٔ »اطلاعات« را", "query": "«اطلاعات»", "start": 6, "end": 15 },
+    { "text": "را )دقیق( بخوان", "query": "(دقیق)", "start": 3, "end": 9 }
   ],
   "anchor": [
     { "text": "یک دو سه", "start": 3, "end": 5, "quote": "دو", "prefix": "یک ", "suffix": " سه", "progression": 0.3, "expect": { "start": 3, "status": "exact" } },
