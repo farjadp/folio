@@ -270,4 +270,18 @@ Xcode 27.3, iPad Pro 11-inch (M5) simulators with iPadOS 27.2. No real iPad.
 
 **Evidence**
 
-EVIDENCE
+All on one Mac on 2026-12-28, with Xcode 27.3 and simulators with iOS 27.2: iPad Pro 11-inch (M5) and iPhone 17. The server is the real Worker, run on the same Mac with local D1 and R2.
+
+| What | Command | Result |
+|---|---|---|
+| Swift: the three shared fixtures, engine, migration, interrupted steps, client | `node packages/sync/test/with-host.mjs swift test --package-path apple/FolioKit` | 147 passed. 23 of them use the server, with the TypeScript client as the other device, both ways |
+| Contract in TypeScript | `npm test -w @folio/core` | 198 passed |
+| Client and server in TypeScript | `npm test -w @folio/sync -- --testTimeout=60000` | 95 passed. With the usual limit of 5 s, 4 failed once on the busy Mac: one took too long and spoiled the three after it |
+| Two apps at once on one server: edits offline on both, one note changed on both, delete against edit, margin, picture, ink | `packages/sync/test/pair.sh` | Passed on iPad and iPhone; run again on the final code |
+| All other UI tests on iPhone, 13 of them for the server | `with-host.mjs xcodebuild test` | 50 passed, 23 skipped, which are for the other layout or need another setting |
+| The same on iPad | same | 60 passed, 12 skipped, 1 failed |
+
+- The failure on the iPad is `EpubReadingTests.testNotesBookmarksAndSearch`: at its end the button "Statistics" does not open the page. It failed 5 of 5 times here, and 2 of 2 on `claude/ipad-app` without this work. Not caused by sync, and not examined further.
+- Found by these tests and fixed: with two pages open, opening a PDF at the second page of a pair saved a place one page earlier, which sync would have sent over newer progress. The count of what waits was wrong while the server could not be reached. Sheets on the server page closed each other on the iPad. Answers appeared where the reader did not look.
+
+**Not tested:** a real iPad or iPhone, a real camera, the app against Cloudflare or its R2, a large library or a large book, a slow mobile network, VoiceOver on the new pages, iOS 17 to 26, the new CI steps on GitHub, and the Notion board routine of `AGENTS.md`.
