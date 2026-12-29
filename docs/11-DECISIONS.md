@@ -83,6 +83,19 @@ Xcode 27.3, simulators only. The suite has 21 UI tests; those written for the ot
 
 **Known limits on a phone:** on its side, the bars for selection and pen lie over the lower part of the page, which can be scrolled. There, a page link in an AI answer closes the panel, and the answer is gone. Apple's audit runs without the contrast and text size checks.
 
+### Build 0.1.0 (4) for TestFlight, 2026-12-29
+
+The merged app (3f1d995); app code differs only in the build number (232d262). The owner's purchased handwriting font is in this build and not in git.
+
+- The full suites were run on 3f1d995, see "Build 4 together". Here only a short part was repeated: iPhone 17, iOS 27.2, 6 passed; iPad Pro 13-inch (M5), iPadOS 27.2, 5 passed, 1 failed; one server test was skipped on each, because the local server was not running. The failure is `EpubSheetTests.testASheetStaysWithItsWords`, "no mark was found". The picture of the test shows the mark at its line. The test looks for it by tapping down the page and leaves out 42 to 56 percent of the height, where the arrow lies; on this larger screen the mark is at 45 percent. A fault of the test; it is not changed yet.
+- Update over build 3, iOS 27.2 simulators, iPad Pro 13-inch and iPhone 17: build 3 wrote a library with two PDFs, an EPUB, a note, three strokes and on the iPad a stroke in the margin. The Release build 4 was installed over it. The database went from version 4 to 6; every row and every book file is the same. On the iPad the book, note, page ink and margin were also looked at in the app.
+- Archive: build 4, device families 1 and 2, iOS 17 and later, the font inside, no test hooks, no background modes, no key.
+- Privacy manifest: UserDefaults is the only listed API that the app uses. The camera text, English and Persian, says what the QR scanner does. There is no local network text: Folio connects over https to the server the reader names, and does not look for devices. Plain http is accepted only for this same device. Someone who names a server in their own home network gets the system's question without our words.
+- **Encryption.** The app now seals sync data with AES-GCM and derives keys with HKDF, only through CryptoKit, with no library of others. Apple says that encryption built into the operating system is typically exempt from the upload of export documents ([Apple](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations)), so `ITSAppUsesNonExemptEncryption` stays `false`. App Store Connect asked no export question. This is our reading of Apple's page, not legal advice. **Open before any public release:** the same page says that exempt encryption may call for a year-end self-classification report to the U.S. government. The owner must clear that.
+- Uploaded on 2026-12-29 and processed. It is in the internal group Folio Team with its one tester, with a "What to Test" in Persian and English. No external testers, nothing submitted.
+- Not in this build: later work for iOS 26. Some checks fail on iOS 26.2; iOS 27 is the tested version.
+- Not tested: a real iPhone or iPad, a real camera, audible sound, a server on Cloudflare, a real provider for drawn covers.
+
 ### Build 0.1.0 (3) for TestFlight, 2026-12-28
 
 The merged app (39a98e9); app code differs only in the build number. The owner's purchased handwriting font is in this build and not in git.

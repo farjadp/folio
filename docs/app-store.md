@@ -74,5 +74,17 @@ The screenshots are from the code of build 2, on iPhone 18 Pro Max and iPad Pro 
 4. Contact name, phone and email for App Review.
 5. The final build. Its version must be 1.0 (`MARKETING_VERSION` is 0.1.0 now) and it must be tested on a real iPhone.
 6. The app is merged (build 0.1.0 (3)), so the page is out of date: the button is now "Add book", not "Add PDF" (review notes); the texts and keywords do not mention EPUB, margins, inserted sheets and advanced tools, and say that Folio opens PDF files; the screenshots are from build 2. Not changed in App Store Connect yet.
+   Build 0.1.0 (4) adds notebooks without a book, drawn covers, a sheet beside EPUB text and the reader's own server. None of it is on the page.
 7. A commercial licence for any purchased font in the released app.
 8. Add for Review, then Submit: the owner only.
+9. Encryption: clear the possible year-end self-classification report (`11-DECISIONS.md`, build 4).
+
+## Privacy answers compared with build 4, 2026-12-29
+
+Nothing was changed or published in App Store Connect. Saved there: Other User Content, app functionality, linked, no tracking.
+
+- **Drawn covers.** Sent to OpenAI or Google with the reader's own key: title, author, the reader's own words and a sample drawing of ours. Same kind of data, same purpose, same link as the AI answers already declared, so the answer can stay. The privacy policy and the description must name it.
+- **Own server.** The library goes, sealed on the device, to a server that the reader runs. Ashavid cannot reach it. Our reading of Apple's definition is that this is not collected by us or a partner, so no type is added. Apple does not describe this case; the owner decides before publishing.
+- **Camera.** Reads the QR code on the device and keeps nothing. No answer needed.
+- **What must change in words:** "Your books and notes stay on your device" in the description, and "Your device" in the promotional text, are true only without a server. The review notes must say what the camera is for and that no server is needed.
+- **Manifest against form:** `PrivacyInfo.xcprivacy` lists no collected data, the saved form lists Other User Content. They must agree before a public release. This was already so in builds 2 and 3.
