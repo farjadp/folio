@@ -79,6 +79,8 @@ The merged app (39a98e9); app code differs only in the build number. The owner's
 - The failure is `testPersianBox`, 3 of 4 runs. In the two failed runs looked at, the test taps the margin button half a second after it turns the iPad, while the screen is still turning, and that tap has no effect. With a pause of two seconds, 9 of 9 taps opened the margin. Taken as a fault in the timing of the test; the test is not changed yet.
 - Looked at by eye: library, margin, advanced tools, EPUB, on both devices; Hilda in Persian (پ چ ژ گ, half-space, digits) and English.
 - Archive: build 3, device families 1 and 2, the font inside, no test hooks, no background modes, no encryption of its own.
+- Uploaded and processed on 2026-12-28; in the internal group with its one tester, with a Persian "What to Test". No external testers, nothing submitted.
+- Not in this build: ADR53, the direction of scanned PDFs (5577696). "What to Test" names that defect.
 - Not tested: a real iPhone or iPad, audible sound, an update over build 2 with a real library.
 
 ### Known failure in the web tests on a Mac, 2026-12-28
