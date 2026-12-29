@@ -667,6 +667,30 @@ final class ClientTests: XCTestCase {
         }
     }
 
+    /// Libraries that an earlier build's own app wrote, one per folder in FOLIO_OLD_LIBRARIES. Give it copies: they are opened, which migrates them.
+    func testLibrariesOfAnEarlierBuildOpenAndConnect() async throws {
+        guard let path = ProcessInfo.processInfo.environment["FOLIO_OLD_LIBRARIES"] else { throw XCTSkip("needs a folder with libraries of an earlier build") }
+        let folders = try FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: path), includingPropertiesForKeys: nil)
+        XCTAssertFalse(folders.isEmpty)
+        for folder in folders {
+            try await host.ask("reset")
+            let old = try Unit("iPad", folder), before = try await old.library.picture(), name = folder.lastPathComponent
+            old.secrets.values["setupCode"] = try JSONEncoder().encode(try await host.text("code"))
+            try await old.sync.connect(host.url)
+            let status = await old.run()
+            XCTAssertFalse(status.filesPending, name)
+            let code = try await old.sync.connectionCode(), new = try await second(code!)
+            _ = await old.run()
+            let kept = try await old.library.picture()
+            XCTAssertEqual(kept, before, "\(name): connecting changed something")
+            try await same(old, new)
+            for book in try await new.library.books() {
+                try await new.sync.download(book.edition)
+                XCTAssertEqual(try fileHash(Data(contentsOf: new.library.file(of: book.edition))), book.edition.sha256, name)
+            }
+        }
+    }
+
     // MARK: What the server and the disk see
 
     func testNoSecretInTheServerTheDatabaseOrAnError() async throws {

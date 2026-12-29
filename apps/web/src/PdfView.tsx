@@ -73,7 +73,9 @@ export function PdfView(props: ViewProps & { ink: InkStroke[]; onInk(next: (prev
   const [area, setArea] = useState({ w: 0, h: 0 });
   const [flash, setFlash] = useState<NormRect[]>();
   const [pending, setPending] = useState<{ pageIndex: number; start: number; end: number }>();
-  const [tool, setTool] = useState<Tool>("none");
+  const [held, setHeld] = useState<Exclude<Tool, "none">>("pen");
+  // Not set by an effect: the pen would come after its bar, and a stroke in between would be lost.
+  const tool: Tool = writing ? held : "none";
   const [color, setColor] = useState(INK_COLORS[0]!);
   const [history, setHistory] = useState<{ done: Change[]; undone: Change[] }>({ done: [], undone: [] });
   const scroller = useRef<HTMLDivElement>(null);
@@ -441,13 +443,19 @@ export function PdfView(props: ViewProps & { ink: InkStroke[]; onInk(next: (prev
     onOpenAnnotation(hit.id);
   };
 
-  const pick = (t: Tool) => {
-    setTool(t);
+  const pick = (t: Exclude<Tool, "none">) => {
+    setHeld(t);
     setChosen(new Set());
     getSelection()?.removeAllRanges();
   };
   // The pen button of the reader opens the ink bar with the pen in hand; closing the bar puts it down.
-  useEffect(() => pick(writing ? "pen" : "none"), [writing]);
+  useEffect(() => {
+    if (writing) getSelection()?.removeAllRanges();
+    else {
+      setHeld("pen");
+      setChosen(new Set());
+    }
+  }, [writing]);
   const at = (x: number, y: number) => toScreen([x, y, 0]);
   const [zero, moved] = [at(0, 0), at(...shift)];
   const slide = `translate(${moved[0] - zero[0]} ${moved[1] - zero[1]})`;

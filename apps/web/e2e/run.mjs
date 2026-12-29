@@ -683,6 +683,33 @@ test("INK-01: strokes are chosen and moved, with undo, on a turned page too", as
   clean(page);
 });
 
+test("INK-02: a stroke counts from the moment the ink bar shows", async () => {
+  const page = await open();
+  await add(page, F.pdfEn);
+  await read(page, "Margins");
+  // Press in the same task that shows the ink bar: the shortest time a hand can leave, on any computer.
+  const seen = await page.evaluate(() => new Promise((done) => {
+    const sheet = document.querySelector(".sheet");
+    new MutationObserver((_, o) => {
+      if (!document.querySelector(".pdf-tools .done")) return;
+      o.disconnect();
+      const b = sheet.getBoundingClientRect();
+      const send = (type, x) => sheet.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: "mouse", button: 0, buttons: 1, clientX: b.x + b.width * x, clientY: b.y + b.height * 0.6 }));
+      sheet.setPointerCapture = () => undefined; // There is no real pointer with this number.
+      const tool = sheet.dataset.tool;
+      send("pointerdown", 0.2); send("pointermove", 0.3); send("pointerup", 0.4);
+      done(tool);
+    }).observe(document.querySelector(".pdf"), { childList: true, subtree: true });
+    document.querySelector('[aria-label="نوشتن با قلم"]').click();
+  }));
+  assert.equal(seen, "pen", "the bar shows before the pen is ready");
+  for (let n = 0; n < 50 && !(await rows(page, "ink")).length; n++) await page.waitForTimeout(100);
+  const ink = await rows(page, "ink");
+  assert.equal(ink.length, 1, "the first stroke was lost");
+  assert.ok(Math.abs(ink[0].points[0][1] - 0.6) < 0.01, "the first stroke moved");
+  clean(page);
+});
+
 test("READ-02, READ-04: margins keep the place; full screen hides tools and one tap shows them", async () => {
   const page = await open({ hasTouch: true });
   await add(page, F.en, F.pdfEn);
