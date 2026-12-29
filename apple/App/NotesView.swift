@@ -12,6 +12,7 @@ struct NoteText: View {
             HStack(spacing: 6) {
                 RoundedRectangle(cornerRadius: 3).fill(Palette.mark(note.color)).frame(width: 14, height: 14).overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Palette.ink.opacity(0.3)))
                 Text(verbatim: note.place).font(.folio(13, .medium)).foregroundStyle(Palette.muted)
+                if note.conflictOf != nil { Label("Another version", systemImage: "doc.on.doc").font(.folio(12)).foregroundStyle(Palette.muted) }
                 if note.forReview { Label("For review", systemImage: "arrow.clockwise").font(.folio(12)).foregroundStyle(Palette.muted) }
             }
             let rtl = guessDirection(note.quote) == .rtl
@@ -272,6 +273,7 @@ struct NoteEditor: View {
             }
         }
         .tint(Palette.ink)
+        .holdsSync(model)
         // A swipe must not throw away what was written.
         .interactiveDismissDisabled(model.annotations.first { $0.id == note.id }.map { $0 != note } ?? true)
     }

@@ -264,6 +264,34 @@ final class EpubTests: XCTestCase {
         }
     }
 
+    /// A sheet shows as a small mark at the outer edge of its page, beside its line, and a finger finds it there.
+    @MainActor func testTheMarkOfASheetLiesBesideItsLine() async throws {
+        for name in ["english", "persian"] {
+            let book = try EpubBook(url: WebReading.file(name)), rtl = book.readingDirection == .rtl
+            let page = EpubPage(book: book, isRTL: rtl)
+            for two in [false, true] {
+                page.view.frame.size = CGSize(width: two ? 1100 : 600, height: 800)
+                var look = EpubLook()
+                look.twoUp = two
+                try await page.load(1, look: look, title: "")
+                let place = try await page.show(opening: 1)
+                try await page.setMarks([.init(id: "s", range: place.start ..< place.start + 1, kind: .sheet, color: "#8c7540")])
+                var found: [CGPoint] = []
+                for x in stride(from: 6.0, to: page.view.bounds.width, by: 12) {
+                    for y in stride(from: 40.0, to: 400, by: 24) where await page.hit(CGPoint(x: x, y: y)) == .mark("s") { found.append(CGPoint(x: x, y: y)) }
+                }
+                XCTAssertFalse(found.isEmpty, "\(name) \(two)")
+                // One page: the edge a hand turns. Two pages: the first page's outer edge.
+                let atRight = two == rtl
+                XCTAssertTrue(found.allSatisfy { atRight ? $0.x > page.view.bounds.width - 60 : $0.x < 60 }, "\(name) \(two) \(found)")
+                XCTAssertTrue(found.allSatisfy { $0.y < 120 }, "beside the first line: \(name) \(two) \(found)")
+                _ = try await page.show(opening: 0)
+                let other = await page.hit(found[found.count / 2])
+                XCTAssertNotEqual(other, .mark("s"), "not on another page")
+            }
+        }
+    }
+
     @MainActor func testAHostileBookReachesNothing() async throws {
         let caller = Caller()
         try await caller.start()

@@ -11,7 +11,7 @@ final class NotesTests: FolioTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText("My own thought")
-        app.buttons["Save"].tap()
+        tapWhenStill(app.buttons["Save"])
         app.buttons["Bookmark this page"].tap()
         XCTAssertTrue(app.buttons["Remove bookmark"].waitForExistence(timeout: 5))
         keep("11-marked-page")

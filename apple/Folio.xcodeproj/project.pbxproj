@@ -10,6 +10,7 @@
 		F01100000000000000000001 /* FolioCore in Frameworks */ = {isa = PBXBuildFile; productRef = F01200000000000000000001 /* FolioCore */; };
 		F01100000000000000000002 /* FolioLibrary in Frameworks */ = {isa = PBXBuildFile; productRef = F01200000000000000000002 /* FolioLibrary */; };
 		F01100000000000000000003 /* FolioAI in Frameworks */ = {isa = PBXBuildFile; productRef = F01200000000000000000003 /* FolioAI */; };
+		F01100000000000000000004 /* FolioSync in Frameworks */ = {isa = PBXBuildFile; productRef = F01200000000000000000004 /* FolioSync */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -41,6 +42,7 @@
 				F01100000000000000000001 /* FolioCore in Frameworks */,
 				F01100000000000000000002 /* FolioLibrary in Frameworks */,
 				F01100000000000000000003 /* FolioAI in Frameworks */,
+				F01100000000000000000004 /* FolioSync in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -96,6 +98,7 @@
 				F01200000000000000000001 /* FolioCore */,
 				F01200000000000000000002 /* FolioLibrary */,
 				F01200000000000000000003 /* FolioAI */,
+				F01200000000000000000004 /* FolioSync */,
 			);
 			productName = Folio;
 			productReference = F01500000000000000000001 /* Folio.app */;
@@ -244,7 +247,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Folio;
@@ -265,7 +268,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Folio;
@@ -356,6 +359,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F01D00000000000000000001 /* XCLocalSwiftPackageReference "FolioKit" */;
 			productName = FolioAI;
+		};
+		F01200000000000000000004 /* FolioSync */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F01D00000000000000000001 /* XCLocalSwiftPackageReference "FolioKit" */;
+			productName = FolioSync;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

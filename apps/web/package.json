@@ -9,12 +9,14 @@
     "build": "npm run assets && vite build",
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc --noEmit",
-    "e2e": "node e2e/run.mjs"
+    "e2e": "node e2e/run.mjs",
+    "test": "vitest run",
+    "e2e:sync": "node e2e/sync.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/caveat": "^6.0.1",
+    "@folio/core": "*",
+    "@folio/sync": "*",
     "@fontsource-variable/crimson-pro": "^6.0.1",
-    "@fontsource-variable/raleway": "^6.0.1",
     "@fontsource-variable/vazirmatn": "^6.0.1",
     "@fontsource/amiri": "^6.0.0",
     "fflate": "^0.8.4",
@@ -30,6 +32,7 @@
     "@vitejs/plugin-react": "^6.4.0",
     "playwright": "1.63.0",
     "typescript": "^7.1.2",
-    "vite": "^8.4.6"
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   }
 }

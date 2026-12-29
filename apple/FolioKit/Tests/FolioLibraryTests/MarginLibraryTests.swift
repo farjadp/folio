@@ -69,7 +69,7 @@ final class MarginLibraryTests: XCTestCase {
         try await library.changeSheetInk(add: [stroke(paper, "k")], remove: [])
 
         let raw = try RawDatabase(file)
-        XCTAssertEqual(try raw.rows("PRAGMA user_version"), [["4"]])
+        XCTAssertEqual(try raw.rows("PRAGMA user_version"), [["\(Database.version)"]])
         XCTAssertEqual(try raw.rows("PRAGMA integrity_check"), [["ok"]])
         for table in tables { XCTAssertEqual(try raw.rows("SELECT * FROM \(table) ORDER BY 1"), before[table], table) }
     }
@@ -77,7 +77,7 @@ final class MarginLibraryTests: XCTestCase {
     func testABackupFromVersion010ComesBackWhole() async throws {
         let library = try library()
         let result = try await library.restore(from: fixture("library-v2/backup.folio"))
-        XCTAssertTrue(result == (2, 6))
+        XCTAssertTrue(result == (2, 6, 0))
         let sheets = try await library.sheets(), sessions = try await library.sessions()
         XCTAssertEqual(sheets, [])
         XCTAssertEqual(sessions.count, 2)
@@ -146,12 +146,12 @@ final class MarginLibraryTests: XCTestCase {
 
         let two = try library("two")
         let result = try await two.restore(from: file)
-        XCTAssertTrue(result == (1, 2))
+        XCTAssertTrue(result == (1, 2, 0))
         let sheets = try await two.sheets().sorted(by: MarginSheet.byPlace), ink = try await two.sheetInk(of: book.edition.id)
         XCTAssertEqual(sheets, [m, a])
         XCTAssertEqual(Set(ink), [stroke(m, "1"), stroke(a, "2")])
         let second = try await two.restore(from: file)
-        XCTAssertTrue(second == (0, 0))
+        XCTAssertTrue(second == (0, 0, 0))
     }
 
     func testBackupJoinsTheMarginsOfTwoCopiesOfABook() async throws {

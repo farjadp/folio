@@ -3,12 +3,9 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
+import { policy, syncServer } from "./src/server";
 
-/** Books are untrusted input: nothing remote may load, and no inline script may run. */
-const CSP = [
-  "default-src 'none'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self'", "img-src 'self' blob: data:",
-  "font-src 'self' blob: data:", "connect-src 'self' blob:", "worker-src 'self'", "manifest-src 'self'", "base-uri 'none'", "form-action 'none'",
-].join("; ");
+const server = syncServer(process.env.FOLIO_SYNC_SERVER);
 
 function folioBuild(): Plugin {
   let out = "";
@@ -27,7 +24,7 @@ function folioBuild(): Plugin {
         seen.set(key, f);
       }
     },
-    transformIndexHtml: () => [{ tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: CSP }, injectTo: "head-prepend" }],
+    transformIndexHtml: () => [{ tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: policy(server) }, injectTo: "head-prepend" }],
     closeBundle() {
       const files = readdirSync(out, { recursive: true, withFileTypes: true })
         .filter((f) => f.isFile() && f.name !== "sw.js")
@@ -46,5 +43,6 @@ function folioBuild(): Plugin {
 export default defineConfig({
   base: "./",
   plugins: [react(), folioBuild()],
+  define: { __SYNC_SERVER__: JSON.stringify(server ?? "") },
   build: { target: "es2022", outDir: join(import.meta.dirname, "dist"), chunkSizeWarningLimit: 900 },
 });

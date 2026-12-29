@@ -1,18 +1,19 @@
 import type { Annotation, AnnotationColor, Book, Bookmark, InkStroke, Locator, ReadingPosition } from "@folio/core";
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
-import { bookData, db, put, remove } from "./db";
+import { bookData, db, put, remove, saveNote } from "./db";
 import type { TocItem } from "./epub";
 import { EpubView } from "./EpubView";
 import { bookErrorText } from "./Library";
 import { newId, now } from "./books";
 import { byPlace, NoteBody } from "./Notes";
-import { ThemePicker } from "./Preferences";
+import { COLORS, ThemePicker, TintSwitch } from "./Preferences";
+import { SERVER_WORDS } from "./serverWords";
 import { currentSettings, updateSettings, useSettings } from "./settings";
+import { fetchFile, isConnected, problemOf, readSettled, sync, useArrivals } from "./sync";
 import { clearToasts, date, Dialog, fa, Icon, IconButton, percent, save, toast } from "./ui";
 import type { Hit, Position, Selected, ViewHandle, ViewProps } from "./view";
 
 const PdfView = lazy(() => import("./PdfView").then((m) => ({ default: m.PdfView })));
-const COLORS: [AnnotationColor, string][] = [["sun", "طلایی"], ["sage", "سبز"], ["clay", "آجری"], ["sky", "آبی"]];
 
 interface Loaded {
   book: Book;
@@ -27,6 +28,11 @@ const sameSpot = (a: Locator, b: Locator) =>
 export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
   const [loaded, setLoaded] = useState<Loaded>();
   const [error, setError] = useState("");
+  /** Share of the file that has arrived, while it is fetched from the owner's server. */
+  const [coming, setComing] = useState<number>();
+  /** The file did not come; pressing again may help. */
+  const [missing, setMissing] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [toc, setToc] = useState<TocItem[]>([]);
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
@@ -39,27 +45,64 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
   /** Full screen: the page alone. One tap shows or hides the tools. */
   const [full, setFull] = useState(false);
   const [bars, setBars] = useState(false);
+  /** The ink bar of a PDF is open. */
+  const [writing, setWriting] = useState(false);
   const settings = useSettings();
   const view = useRef<ViewHandle>(null);
   const stage = useRef<HTMLDivElement>(null);
 
+  /** The reading place that this screen knows: where the reader is, and how new the stored place is. */
+  const place = useRef<{ spot?: Locator; at: string; first: boolean }>({ at: "", first: true });
   useEffect(() => {
     let gone = false;
+    setError("");
+    setMissing(false);
     void (async () => {
       const d = await db();
       const book = await d.get("books", bookId);
-      const file = book && (await d.get("files", book.edition.sha256));
-      if (!book || !file) return setError("این کتاب روی این دستگاه نیست.");
+      if (!book) return setError("این کتاب روی این دستگاه نیست.");
+      let file = await d.get("files", book.edition.sha256);
+      if (!file) {
+        try {
+          setComing(0);
+          await fetchFile(book.edition, (share) => !gone && setComing(share));
+          file = await d.get("files", book.edition.sha256);
+        } catch (e) {
+          if (gone) return;
+          setMissing(true);
+          return setError(`فایل این کتاب هنوز در این مرورگر نیست. ${SERVER_WORDS.fa.problems[problemOf(e)]}`);
+        } finally {
+          if (!gone) setComing(undefined);
+        }
+      }
+      if (!file) return setError("این کتاب روی این دستگاه نیست.");
       const data = await bookData(book.edition.id);
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (gone) return;
+      place.current = { spot: data.position?.locator, at: data.position?.updatedAt ?? "", first: true };
       setAnnotations(data.annotations);
       setBookmarks(data.bookmarks);
       setInk(data.ink);
       setLoaded({ book, file: bytes, start: jump ?? data.position?.locator });
     })().catch(() => setError("کتاب باز نشد. صفحه را دوباره باز کن."));
     return () => void (gone = true);
-  }, [bookId]);
+  }, [bookId, attempt]);
+
+  useArrivals(() => {
+    if (!loaded) return;
+    void readSettled(async () => ({ book: await (await db()).get("books", bookId), ...(await bookData(loaded.book.edition.id)) })).then((d) => {
+      if (!d.book) return setError("این کتاب روی دستگاه دیگری حذف شد.");
+      setAnnotations(d.annotations);
+      setBookmarks(d.bookmarks);
+      setInk(d.ink);
+      const p = d.position;
+      if (!p || p.updatedAt <= place.current.at) return;
+      place.current.at = p.updatedAt;
+      // Never moves the page by itself: someone may be reading it.
+      if (!position || !sameSpot(p.locator, position.locator))
+        toast(`روی دستگاه دیگری تا ${p.label} خوانده‌ای.`, { action: { label: "برو آن‌جا", run: () => view.current?.goTo(p.locator) } });
+    }, () => undefined);
+  });
 
   // From the notes screen: show exactly which text it was.
   useEffect(() => {
@@ -71,7 +114,14 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
   const onPosition = (p: Position) => {
     setPosition(p);
     if (!loaded) return;
+    const known = place.current;
+    // Opening a book is not reading on. Saved as new, it would undo the progress that another device has yet to send.
+    const still = (known.first && !jump) || (!!known.spot && sameSpot(known.spot, p.locator));
+    known.first = false;
+    known.spot = p.locator;
+    if (still && sync && isConnected(sync.status)) return;
     const row: ReadingPosition = { ...p, editionId: loaded.book.edition.id, updatedAt: now() };
+    known.at = row.updatedAt;
     void save(() => put("positions", row), "جای خواندن ذخیره نشد. فضای دستگاه را بررسی کن.");
   };
 
@@ -79,7 +129,15 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
     setAnnotations((l) => [...l.filter((x) => x.id !== a.id), a]);
     void save(() => put("annotations", a));
   };
-  const annotate = (type: Annotation["type"], color: AnnotationColor = "sun") => {
+  const edited = (next: Annotation, seen: Annotation) => {
+    setAnnotations((l) => [...l.filter((x) => x.id !== next.id), next]);
+    const copy = newId();
+    void save(async () => {
+      const other = await saveNote(next, seen, copy);
+      if (other) setAnnotations((l) => [...l.filter((x) => x.id !== other.id), other]);
+    });
+  };
+  const annotate = (type: Annotation["type"], color: AnnotationColor = settings.markColor) => {
     if (!selected || !loaded) return;
     const at = now();
     const a: Annotation = {
@@ -87,6 +145,7 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
       place: selected.place, forReview: false, revision: 1, createdAt: at, updatedAt: at,
     };
     store(a);
+    if (type === "highlight") updateSettings({ markColor: color });
     view.current?.clearSelection();
     setSelected(null);
     if (type === "note") setEditing(a.id);
@@ -180,7 +239,8 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
   if (error || !loaded)
     return (
       <div className="reader-message">
-        <p role={error ? "alert" : "status"}>{error || "در حال باز کردن کتاب…"}</p>
+        <p role={error ? "alert" : "status"}>{error || (coming === undefined ? "در حال باز کردن کتاب…" : `در حال گرفتن کتاب از سرور خودت… ${percent(coming)}`)}</p>
+        {missing && <button type="button" onClick={() => setAttempt(attempt + 1)}>تلاش دوباره</button>}
         <a href="#/">برگشت به کتابخانه</a>
       </div>
     );
@@ -207,20 +267,22 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
       <header className="reader-bar">
         <a className="icon-btn" href="#/" aria-label="برگشت به کتابخانه" title="برگشت به کتابخانه"><Icon name="back" /></a>
         <h1 className="title"><bdi>{book.title}</bdi>{book.author && <small className="muted"><bdi>{book.author}</bdi></small>}</h1>
-        <IconButton icon="list" label="فهرست و نشانه‌ها" active={panel === "toc"} onClick={() => toggle("toc")} />
+        <span className="page-label muted"><bdi>{position?.label}</bdi></span>
+        <IconButton icon="bookmark" label={marked ? "برداشتن نشانه" : "نشانه‌گذاری این صفحه"} fill={!!marked} onClick={toggleBookmark} />
+        <IconButton icon="list" label="فهرست" active={panel === "toc"} onClick={() => toggle("toc")} />
         <IconButton icon="search" label="جستجو در کتاب" active={panel === "search"} onClick={() => toggle("search")} />
-        <IconButton icon="notes" label="یادداشت‌های این کتاب" active={panel === "notes"} onClick={() => toggle("notes")} />
-        <IconButton icon="type" label="نمایش" active={panel === "type"} onClick={() => toggle("type")} />
-        <IconButton icon="bookmark" label={marked ? "برداشتن نشانه" : "نشانه گذاشتن"} active={!!marked} fill={!!marked} onClick={toggleBookmark} />
-        <IconButton icon={full ? "shrink" : "expand"} label={full ? "خروج از تمام‌صفحه" : "تمام‌صفحه"} onClick={full ? leaveFull : enterFull} />
+        <IconButton icon="notes" label="یادداشت‌ها" active={panel === "notes"} onClick={() => toggle("notes")} />
+        {book.edition.format === "pdf" && <IconButton icon="pen" label="نوشتن با قلم" active={writing} onClick={() => setWriting(!writing)} />}
+        <IconButton icon="type" label="ظاهر" active={panel === "type"} onClick={() => toggle("type")} />
+        <IconButton icon={full ? "shrink" : "expand"} label={full ? "خروج از تمرکز" : "تمرکز"} onClick={full ? leaveFull : enterFull} />
       </header>
       <div className="reader-body">
         <div className="stage" ref={stage} onTouchStart={touchStart} onTouchEnd={touchEnd} onClick={tap} onPointerDownCapture={(e) => (pointer.current = e.pointerType)}>
-          <button type="button" className="turn" aria-label={rtl ? "صفحهٔ قبل" : "صفحهٔ بعد"} onClick={() => (rtl ? view.current?.prev() : view.current?.next())}><Icon name="right" /></button>
+          <button type="button" className="turn" aria-label={rtl ? "صفحهٔ قبل" : "صفحهٔ بعد"} onClick={() => (rtl ? view.current?.prev() : view.current?.next())}><span><Icon name="right" /></span></button>
           {book.edition.format === "epub"
             ? <EpubView {...shared} />
-            : <Suspense fallback={<p className="center" role="status">در حال باز کردن کتاب…</p>}><PdfView {...shared} ink={ink} onInk={setInk} /></Suspense>}
-          <button type="button" className="turn" aria-label={rtl ? "صفحهٔ بعد" : "صفحهٔ قبل"} onClick={() => (rtl ? view.current?.next() : view.current?.prev())}><Icon name="left" /></button>
+            : <Suspense fallback={<p className="center" role="status">در حال باز کردن کتاب…</p>}><PdfView {...shared} ink={ink} onInk={setInk} writing={writing} onWriting={setWriting} /></Suspense>}
+          <button type="button" className="turn" aria-label={rtl ? "صفحهٔ بعد" : "صفحهٔ قبل"} onClick={() => (rtl ? view.current?.next() : view.current?.prev())}><span><Icon name="left" /></span></button>
         </div>
         {panel && (
           <aside className={`panel ${panel}`} aria-label="پنل کتاب">
@@ -248,7 +310,7 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
                       <NoteBody a={a} />
                       {lost.includes(a.id) && <p className="warn">جای دقیق این یادداشت در متن پیدا نشد. متن آن سالم است.</p>}
                       <footer>
-                        <button type="button" onClick={() => go((v) => v.goTo(a.locator, true))}><bdi>{a.place}</bdi></button>
+                        <button type="button" onClick={() => go((v) => v.goTo(a.locator, true))}>برو به صفحه</button>
                         <button type="button" onClick={() => setEditing(a.id)}>ویرایش</button>
                       </footer>
                     </li>
@@ -258,7 +320,7 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
             )}
             {panel === "type" && (
               <>
-                <h2>نمایش</h2>
+                <h2>ظاهر</h2>
                 <ThemePicker />
                 {book.edition.format === "epub" ? (
                   <>
@@ -277,18 +339,19 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
                         <option value="narrow">باریک</option><option value="normal">معمولی</option><option value="wide">باز</option>
                       </select>
                     </label>
-                    <label>صفحه‌ها
-                      <select value={settings.pages} onChange={(e) => updateSettings({ pages: e.target.value as typeof settings.pages })}>
-                        <option value="auto">دو صفحه، اگر جا شود</option><option value="single">یک صفحه</option>
-                      </select>
-                    </label>
+                    <label className="check"><input type="checkbox" checked={settings.pages === "single"} onChange={(e) => updateSettings({ pages: e.target.checked ? "single" : "auto" })} /> تک‌صفحه‌ای</label>
                     <label>قلم
                       <select value={settings.font} onChange={(e) => updateSettings({ font: e.target.value as typeof settings.font })}>
                         <option value="book">قلم کتاب</option><option value="vazirmatn">وزیرمتن</option><option value="amiri">امیری</option><option value="serif">Crimson Pro</option>
                       </select>
                     </label>
                   </>
-                ) : <p className="muted">صفحهٔ PDF چیدمان ثابت دارد؛ اندازه را با بزرگ‌نمایی تغییر بده.</p>}
+                ) : (
+                  <>
+                    <TintSwitch />
+                    <p className="muted">حروف داخل PDF را ناشر ثابت کرده است؛ برای بزرگ دیدن از دکمه‌های زیر صفحه استفاده کن.</p>
+                  </>
+                )}
                 <label className="check"><input type="checkbox" checked={settings.hideNotes} onChange={(e) => updateSettings({ hideNotes: e.target.checked })} /> پنهان کردن یادداشت‌ها و خط قلم</label>
               </>
             )}
@@ -309,13 +372,13 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
       {selected && (
         <div className="selection-bar" role="toolbar" aria-label="متن انتخاب‌شده" onPointerDown={(e) => e.preventDefault()}
           style={{ left: Math.max(170, Math.min(innerWidth - 170, selected.x)), top: selected.top > 130 ? selected.top - 60 : Math.min(innerHeight - 70, selected.bottom + 14) }}>
-          {COLORS.map(([c, name]) => <button key={c} type="button" className={`swatch ${c}`} aria-label={`هایلایت ${name}`} title={`هایلایت ${name}`} onClick={() => annotate("highlight", c)} />)}
-          <IconButton icon="underline" label="زیرخط" onClick={() => annotate("underline")} />
-          <IconButton icon="notes" label="یادداشت" onClick={() => annotate("note")} />
-          <IconButton icon="copy" label="کپی" onClick={() => void navigator.clipboard.writeText(selected.quote).then(() => toast("کپی شد."), () => toast("مرورگر اجازهٔ کپی نداد.", { error: true }))} />
+          {COLORS.map(([c, name]) => <button key={c} type="button" className={`swatch ${c}`} aria-label={`هایلایت ${name}`} title={`هایلایت ${name}`} aria-pressed={c === settings.markColor} onClick={() => annotate("highlight", c)} />)}
+          <IconButton caption icon="underline" label="زیرخط" onClick={() => annotate("underline")} />
+          <IconButton caption icon="notes" label="یادداشت" onClick={() => annotate("note")} />
+          <IconButton caption icon="copy" label="کپی" onClick={() => void navigator.clipboard.writeText(selected.quote).then(() => toast("کپی شد."), () => toast("مرورگر اجازهٔ کپی نداد.", { error: true }))} />
         </div>
       )}
-      {note && <NoteEditor key={note.id} note={note} onSave={store} onDelete={erase} onClose={() => setEditing(undefined)} />}
+      {note && <NoteEditor key={note.id} note={note} onSave={edited} onDelete={erase} onClose={() => setEditing(undefined)} />}
     </div>
   );
 }
@@ -352,13 +415,25 @@ function SearchPanel({ view, onGo }: { view: React.RefObject<ViewHandle | null>;
   );
 }
 
-function NoteEditor({ note, onSave, onDelete, onClose }: { note: Annotation; onSave: (a: Annotation) => void; onDelete: (a: Annotation) => void; onClose: () => void }) {
+function NoteEditor({ note, onSave, onDelete, onClose }: { note: Annotation; onSave: (next: Annotation, seen: Annotation) => void; onDelete: (a: Annotation) => void; onClose: () => void }) {
   const [draft, setDraft] = useState(note);
   const dropped = useRef(false);
+  /** The version that the draft was made from. */
+  const seen = useRef(note);
+  const same = () => draft.personalText === seen.current.personalText && draft.color === seen.current.color && draft.forReview === seen.current.forReview;
   const flush = () => {
-    if (dropped.current || (draft.personalText === note.personalText && draft.color === note.color && draft.forReview === note.forReview)) return;
-    onSave({ ...draft, type: draft.personalText.trim() ? "note" : draft.type, revision: note.revision + 1, updatedAt: now() });
+    if (dropped.current || same()) return;
+    const next: Annotation = { ...draft, type: draft.personalText.trim() ? "note" : draft.type, revision: Math.max(note.revision, seen.current.revision) + 1, updatedAt: now() };
+    const from = seen.current;
+    seen.current = next;
+    onSave(next, from);
   };
+  // Another device changed the note. Untouched here, it is simply shown; otherwise saveNote keeps both.
+  useEffect(() => {
+    if (note === seen.current || !same()) return;
+    seen.current = note;
+    setDraft(note);
+  }, [note]);
   // Saves while typing, so a crash or a closed tab costs at most a second of text.
   useEffect(() => {
     const t = setTimeout(flush, 800);
@@ -371,9 +446,9 @@ function NoteEditor({ note, onSave, onDelete, onClose }: { note: Annotation; onS
   return (
     <Dialog title="یادداشت" onClose={onClose}>
       <p className="muted"><bdi>{note.place}</bdi></p>
-      <blockquote className={`quote ${draft.color}`} dir="auto">{note.quote}</blockquote>
+      <blockquote className={`quote picked ${draft.color}`} dir="auto">{note.quote}</blockquote>
       <label>نوشتهٔ من
-        <textarea dir="auto" rows={6} autoFocus value={draft.personalText} onChange={(e) => setDraft({ ...draft, personalText: e.target.value })} />
+        <textarea className="own" dir="auto" rows={6} autoFocus value={draft.personalText} onChange={(e) => setDraft({ ...draft, personalText: e.target.value })} />
       </label>
       <div className="row">
         {COLORS.map(([c, name]) => <button key={c} type="button" className={`swatch ${c}`} aria-label={name} aria-pressed={draft.color === c} onClick={() => setDraft({ ...draft, color: c })} />)}

@@ -11,6 +11,20 @@ struct WritingPaper: UIViewRepresentable {
         var text: UIColor
         var hint: UIColor
         var byHand: Bool
+        /// Size of lines and letters. Beside a book the paper is narrow, so they are a larger part of its width.
+        var scale = 1.0
+        /// Height of a page as a part of its width. Nothing for a strip that always has more room below.
+        var page: Double?
+
+        /// Parts of the width.
+        var pitch: Double { 0.078 * scale }
+        var letters: Double { 0.046 * scale }
+        static let inset = 0.07
+        /// How long the paper is, with `used` as the lowest place that has something on it.
+        func length(used: Double, seen: Double) -> Double {
+            guard let page else { return max(used + seen * 0.75, seen) }
+            return max(used > page - pitch ? used + 4 * pitch : page, page)
+        }
     }
 
     let ink: InkBook
@@ -54,6 +68,8 @@ final class PaperView: UIView, UITextViewDelegate, UIScrollViewDelegate, UIGestu
     /// Where each paper was left.
     private var offsets: [String: CGFloat] = [:]
     private var keyboard: CGFloat = 0
+    /// The old paper fades when another one is shown. A page that turns over needs no fading.
+    var fades = true
     var save: (String, String) -> Void = { _, _ in }
     var onSign: () -> Void = {}
 
@@ -67,7 +83,7 @@ final class PaperView: UIView, UITextViewDelegate, UIScrollViewDelegate, UIGestu
 
     // Everything is a part of the width, so text and ink keep their places when the margin is resized.
     private var across: CGFloat { max(scroll.bounds.width, 1) }
-    private var pitch: CGFloat { across * 0.078 }
+    private var pitch: CGFloat { across * (look?.pitch ?? 0.078) }
 
     init(ink: InkBook) {
         self.ink = ink
@@ -122,7 +138,7 @@ final class PaperView: UIView, UITextViewDelegate, UIScrollViewDelegate, UIGestu
         let isOther = id != new
         if isOther {
             close()
-            if surface != nil, window != nil, let old = scroll.snapshotView(afterScreenUpdates: false) {
+            if fades, surface != nil, window != nil, let old = scroll.snapshotView(afterScreenUpdates: false) {
                 // The old paper fades while the page goes over, so nothing blinks.
                 old.frame = scroll.frame
                 old.isUserInteractionEnabled = false
@@ -189,12 +205,13 @@ final class PaperView: UIView, UITextViewDelegate, UIScrollViewDelegate, UIGestu
 
     /// The paper is as long as what is on it, and there is always room for more below.
     private func measure() {
-        let inset = across * 0.07
+        let inset = across * WritingPaper.Look.inset
         words.textContainerInset = UIEdgeInsets(top: pitch, left: inset, bottom: pitch, right: inset)
         let typed = words.text.isEmpty ? 0 : words.sizeThatFits(CGSize(width: across, height: .greatestFiniteMagnitude)).height
         let drawn = (surface.map { ink.lines(on: $0).map(\.box.maxY).max() ?? 0 } ?? 0) * across
         let put = (id.map { ink.items(on: $0).map(\.bottom).max() ?? 0 } ?? 0) * across
-        let height = max(max(typed, drawn, put) + scroll.bounds.height * 0.75, scroll.bounds.height).rounded(.up)
+        let length = look?.length(used: max(typed, drawn, put) / across, seen: scroll.bounds.height / across) ?? 0
+        let height = max(length * across, scroll.bounds.height).rounded(.up)
         words.frame = CGRect(x: 0, y: 0, width: across, height: height)
         placed.frame = words.frame
         hint.isHidden = !words.text.isEmpty || drawn > 0 || put > 0
@@ -214,6 +231,12 @@ final class PaperView: UIView, UITextViewDelegate, UIScrollViewDelegate, UIGestu
         follow()
         canvas.setNeedsDisplay()
     }
+
+    /// How far a paper is scrolled, or was when it was left.
+    func top(of id: String) -> CGFloat { id == self.id ? scroll.contentOffset.y : offsets[id] ?? 0 }
+    var isTyping: Bool { typing != nil }
+    /// For a gesture that comes before scrolling.
+    var scrolling: UIPanGestureRecognizer { scroll.panGestureRecognizer }
 
     // MARK: Placed items
 
@@ -313,7 +336,7 @@ final class PaperView: UIView, UITextViewDelegate, UIScrollViewDelegate, UIGestu
 
     /// Each paragraph runs in its own direction. Lines are as high as the rules, so typed words stand on them.
     private func restyle() {
-        let size = across * 0.046, face = Face.named(look?.byHand == true ? "hand" : "book", size), color = look?.text ?? .label
+        let size = across * (look?.letters ?? 0.046), face = Face.named(look?.byHand == true ? "hand" : "book", size), color = look?.text ?? .label
         let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft, all = words.text as NSString
         face.style(words.textStorage, color: color, line: pitch, rtlHint: rtl)
         let caret = min(words.selectedRange.location, all.length)
@@ -363,7 +386,7 @@ private final class InkCanvas: UIView {
     }
 }
 
-private final class RuleView: UIView {
+final class RuleView: UIView {
     var look: WritingPaper.Look? { didSet { if look != oldValue { setNeedsDisplay() } } }
     var pitch: CGFloat = 30 { didSet { if pitch != oldValue { setNeedsDisplay() } } }
     /// The first two lines are left out at the head of the paper.
@@ -379,18 +402,25 @@ private final class RuleView: UIView {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
     override func draw(_: CGRect) {
-        guard let look, look.style != .plain, let context = UIGraphicsGetCurrentContext() else { return }
-        context.setFillColor(look.rule.cgColor)
+        guard let look, let context = UIGraphicsGetCurrentContext() else { return }
         // The view starts one line above the paper when the paper is at its top.
-        var y = isAtTop ? 3 * pitch : 0
-        while y < bounds.height {
+        Self.paint(look, from: isAtTop ? 3 * pitch : 0, to: bounds.height, width: bounds.width, pitch: pitch, in: context)
+    }
+
+    /// Also for small pictures of pages and for PDF.
+    static func paint(_ look: WritingPaper.Look, from top: CGFloat, to end: CGFloat, width: CGFloat, pitch: CGFloat, in context: CGContext) {
+        guard look.style != .plain, pitch > 0 else { return }
+        context.setFillColor(look.rule.cgColor)
+        // Thinner where the whole paper is small.
+        let thick = min(1, max(width / 500, 0.35)), dots = (12 / look.scale).rounded()
+        var y = top
+        while y < end {
             if look.style == .ruled {
-                context.fill(CGRect(x: bounds.width * 0.05, y: y - 0.5, width: bounds.width * 0.9, height: 1))
+                context.fill(CGRect(x: width * 0.05, y: y - thick / 2, width: width * 0.9, height: thick))
             } else {
-                var x = bounds.width * 0.05
-                while x <= bounds.width * 0.951 {
-                    context.fillEllipse(in: CGRect(x: x - 1.1, y: y - 1.1, width: 2.2, height: 2.2))
-                    x += bounds.width * 0.9 / 12
+                for i in 0 ... Int(dots) {
+                    let x = width * (0.05 + 0.9 * Double(i) / dots), r = 1.1 * thick
+                    context.fillEllipse(in: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r))
                 }
             }
             y += pitch

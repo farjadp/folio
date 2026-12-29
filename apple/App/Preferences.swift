@@ -52,6 +52,18 @@ enum Sort: String, CaseIterable, Identifiable {
     }
 }
 
+enum NotebookSort: String, CaseIterable, Identifiable {
+    case recent, title, mine
+    var id: String { rawValue }
+    var name: LocalizedStringKey {
+        switch self {
+        case .recent: "Last used"
+        case .title: "Title"
+        case .mine: "My order"
+        }
+    }
+}
+
 enum Ambience: String, CaseIterable, Identifiable {
     case off, rain, brown
     var id: String { rawValue }
@@ -102,6 +114,7 @@ final class Preferences {
     var textSize: TextSize { didSet { store.set(textSize.rawValue, forKey: "textSize") } }
     var singlePage: Bool { didSet { store.set(singlePage, forKey: "singlePage") } }
     var sort: Sort { didSet { store.set(sort.rawValue, forKey: "sort") } }
+    var notebookSort: NotebookSort { didSet { store.set(notebookSort.rawValue, forKey: "notebookSort") } }
     var markColor: AnnotationColor { didSet { store.set(markColor.rawValue, forKey: "markColor") } }
     var fingerDraws: Bool { didSet { store.set(fingerDraws, forKey: "fingerDraws") } }
     /// The margin beside the book: open, its part of the room, and whether it lies on the other side than usual.
@@ -123,6 +136,9 @@ final class Preferences {
     /// Minutes a day. 0 means no goal.
     var dailyGoal: Int { didSet { store.set(dailyGoal, forKey: "dailyGoal") } }
 
+    /// The reader has not yet shown that the connection code is kept somewhere. The code itself is only in the Keychain.
+    var codeIsUnsaved: Bool { didSet { store.set(codeIsUnsaved, forKey: "codeIsUnsaved") } }
+
     private init() {
         let store = Self.testName.flatMap(UserDefaults.init(suiteName:)) ?? .standard
         self.store = store
@@ -134,6 +150,7 @@ final class Preferences {
         textSize = choice("textSize", .normal)
         singlePage = flag("singlePage", false)
         sort = choice("sort", .recent)
+        notebookSort = choice("notebookSort", .recent)
         markColor = choice("markColor", .sun)
         // Without a Pencil the reader says so first, see `ReaderView.takePen`.
         fingerDraws = flag("fingerDraws", Self.hasPencil && !UIPencilInteraction.prefersPencilOnlyDrawing)
@@ -156,6 +173,7 @@ final class Preferences {
         volume = store.object(forKey: "volume") as? Double ?? 0.4
         keepsStatistics = flag("keepsStatistics", true)
         dailyGoal = store.object(forKey: "dailyGoal") as? Int ?? 0
+        codeIsUnsaved = flag("codeIsUnsaved", false)
         #if DEBUG
         if let wanted = ProcessInfo.processInfo.environment["FOLIO_TEST_AMBIENCE"].flatMap(Ambience.init) { ambience = wanted }
         #endif

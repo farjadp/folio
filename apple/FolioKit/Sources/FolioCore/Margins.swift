@@ -44,9 +44,19 @@ public struct MarginSheet: Codable, Hashable, Identifiable, Sendable {
 
     public var page: Int { if case .pdf(let l) = anchor { l.pageIndex } else { 0 } }
 
-    /// By page; at one page the margin first, then the sheets in their order.
+    /// Both lie at one place: one page of a PDF, or the same words of an EPUB.
+    public func isBeside(_ other: MarginSheet) -> Bool {
+        if case .epub(let a) = anchor, case .epub(let b) = other.anchor { return a.href == b.href && a.start == b.start }
+        return page == other.page
+    }
+
+    /// By page; at one page the margin first, then the sheets in their order. In an EPUB by chapter file and place in its text.
     public static func byPlace(_ a: MarginSheet, _ b: MarginSheet) -> Bool {
-        (a.page, a.kind == .margin ? 0 : 1, a.ordinal, a.createdAt, a.id) < (b.page, b.kind == .margin ? 0 : 1, b.ordinal, b.createdAt, b.id)
+        if case .epub(let p) = a.anchor, case .epub(let q) = b.anchor {
+            guard p.href == q.href else { return p.href.compare(q.href, options: .numeric) == .orderedAscending }
+            return (p.start, a.ordinal, a.createdAt, a.id) < (q.start, b.ordinal, b.createdAt, b.id)
+        }
+        return (a.page, a.kind == .margin ? 0 : 1, a.ordinal, a.createdAt, a.id) < (b.page, b.kind == .margin ? 0 : 1, b.ordinal, b.createdAt, b.id)
     }
 }
 

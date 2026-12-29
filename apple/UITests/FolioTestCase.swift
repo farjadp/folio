@@ -56,6 +56,26 @@ class FolioTestCase: XCTestCase {
         add(shot)
     }
 
+    /// Taps once, when the button lies still. The simulator may change its keyboard after typing, and then a sheet moves.
+    func tapWhenStill(_ button: XCUIElement, line: UInt = #line) {
+        XCTAssertTrue(button.waitForExistence(timeout: 5), line: line)
+        var last = CGRect.null, since = Date.now
+        let end = Date.now + 10
+        while Date.now < end {
+            let now = button.frame
+            if now != last || !button.isEnabled { (last, since) = (now, .now) } else if Date.now.timeIntervalSince(since) > 1 { break }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        button.tap()
+    }
+
+    /// Turns the device and goes on when the window has its new shape.
+    func turn(to orientation: UIDeviceOrientation, _ app: XCUIApplication, line: UInt = #line) {
+        XCUIDevice.shared.orientation = orientation
+        let turned = expectation(for: NSPredicate { _, _ in (app.windows.firstMatch.frame.height > app.windows.firstMatch.frame.width) == orientation.isPortrait }, evaluatedWith: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [turned], timeout: 15), .completed, "the window did not turn", line: line)
+    }
+
     func expect(_ element: XCUIElement, _ label: String, line: UInt = #line) {
         let match = expectation(for: NSPredicate(format: "label == %@", label), evaluatedWith: element)
         XCTAssertEqual(XCTWaiter.wait(for: [match], timeout: 20), .completed, "expected \(label), saw \(element.label)", line: line)
@@ -75,5 +95,62 @@ class FolioTestCase: XCTestCase {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.35)))
         }
         XCTAssertTrue(element.exists)
+    }
+
+    // MARK: The reader's own server
+
+    /// packages/sync/test/host.ts: the real server on this computer, and devices of the web app's client beside it. Run with
+    /// node packages/sync/test/with-host.mjs xcodebuild test …
+    var host: String? { ProcessInfo.processInfo.environment["FOLIO_SYNC_HOST"] }
+
+    @discardableResult
+    func ask(_ op: String, _ fields: [String: Any] = [:], line: UInt = #line) throws -> Any {
+        var request = URLRequest(url: try XCTUnwrap(URL(string: "\(try XCTUnwrap(host))/control")))
+        request.httpMethod = "POST"
+        request.httpBody = try JSONSerialization.data(withJSONObject: fields.merging(["op": op]) { $1 })
+        var data: Data?
+        let done = expectation(description: op)
+        URLSession.shared.dataTask(with: request) { got, _, _ in data = got; done.fulfill() }.resume()
+        wait(for: [done], timeout: 60)
+        let answer = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(data)) as? [String: Any])
+        XCTAssertNil(answer["error"], op, line: line)
+        return answer["ok"] ?? NSNull()
+    }
+
+    /// Asks until it is so. The app syncs by itself, a few seconds after a change.
+    func until(_ what: String, within seconds: Double = 40, line: UInt = #line, _ isSo: () throws -> Bool) rethrows {
+        let end = Date.now.addingTimeInterval(seconds)
+        while Date.now < end {
+            if try isSo() { return }
+            Thread.sleep(forTimeInterval: 0.7)
+        }
+        XCTFail("never: \(what)", line: line)
+    }
+
+    /// The rows of a device of the web client, after it has synced.
+    func rows(_ name: String, _ kind: String) throws -> [[String: Any]] {
+        try ask("sync", ["name": name])
+        return try XCTUnwrap(ask("rows", ["name": name]) as? [[String: Any]]).filter { ($0["key"] as? String)?.hasPrefix(kind + "/") == true }.compactMap { $0["data"] as? [String: Any] }
+    }
+
+    func openServerPage(_ app: XCUIApplication) {
+        leave(for: isPersian(app) ? "تنظیمات" : "Settings", app)
+        let row = app.buttons["server"]
+        find(row, in: app)
+        row.tap()
+        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 5))
+    }
+    func isPersian(_ app: XCUIApplication) -> Bool { app.launchArguments.contains("(fa)") }
+
+    func enter(code: String, _ app: XCUIApplication) {
+        let field = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'code' AND (elementType == %d OR elementType == %d)", XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue)).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        if let old = field.value as? String, !old.isEmpty, !old.contains("XXXXX") {
+            field.press(forDuration: 1.2)
+            if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
+        }
+        field.typeText(code)
+        app.buttons["connect"].tap()
     }
 }

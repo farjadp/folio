@@ -36,14 +36,19 @@ Source: Notion Folio v1.0 (private Notion page). Consolidated engineering invent
 | R30 Labs | — | — | parallel translations, original/translation spreads, multi-book notebook, reading paths | timelines, characters/maps, philosopher comparison, historical context, next book, knowledge gaps, courses/exams, simulated author dialogue, Vision Pro/E-Ink/plugins/automation |
 
 ## Built on the iPad, PDF only, simulator only, 2026-12-28
-Parts of these modules exist; none is complete. R01, R02 (interactive curl, spine, thickness, shadows, sound, effects off, Reduce Motion; no dog-ear), R03 (contents, slider, search, bookmarks), R04 (pen, marker, eraser, undo), R06, R07 (four themes), R08 (interface font and size), R09 (rain, noise), R10 (page sound in step with the turn; one volume shared with the background), R11 (focus), R12 (status, favorites, sort, details), R14, R20 (Markdown, JSON), R21 (explain, translate, summarize, ask), R24, R26 (manual backup), R27 (keys in Keychain, consent). Evidence: ADR27 to ADR33 in 11.
+Parts of these modules exist; none is complete. R01, R02 (interactive curl, spine, thickness, shadows, sound, effects off, Reduce Motion; no dog-ear), R03 (contents, slider, search, bookmarks), R04 (pen, marker, eraser, undo), R06, R07 (four themes), R08 (interface font and size), R09 (rain, noise), R10 (page sound in step with the turn; one volume shared with the background), R11 (focus), R12 (status, favorites, sort, details), R14 (with free notebooks of the reader's own; no tags, no audio), R20 (Markdown, JSON; PDF of a notebook), R21 (explain, translate, summarize, ask), R24, R26 (manual backup), R27 (keys in Keychain, consent). Evidence: ADR27 to ADR33, ADR43, ADR44 and ADR50 in 11.
 
 R25, first part: the same modules on iPhone, with R28 in part (names, touch sizes, large text, Reduce Motion). Evidence: ADR42 in 11.
+
+R12 and R21, in part: covers drawn with the reader's own key, in four fixed looks. Evidence: ADR55 in 11.
 
 R05 in part: a margin for each printed opening and inserted sheets, for PDF, on iPad and on an upright iPhone, with advanced items. Evidence: ADR43 and ADR44 in 11.
 
 ## EPUB on iPad and iPhone, simulator only, 2026-12-28
-Built for EPUB too: R01 (EPUB 2 and 3, one page or two, both directions, resume, contents, footnotes, tables, MathML, links), R02 as for PDF, R03 (contents, slider, search, bookmarks), R06 in part (highlight, underline, typed notes, notebook with jumps back), R08 (font, size, line spacing, margins, the book's own style kept), reading statistics and backup. Not built for EPUB: R04 (ink, see ADR46) and AI. Tests: `EpubTests`, `EpubReadingTests`, and `epub-text.test.ts` in `packages/core` with the shared fixture `epub-text-v1.json`.
+Built for EPUB too: R01 (EPUB 2 and 3, one page or two, both directions, resume, contents, footnotes, tables, MathML, links), R02 as for PDF, R03 (contents, slider, search, bookmarks), R06 in part (highlight, underline, typed notes, notebook with jumps back), R08 (font, size, line spacing, margins, the book's own style kept), reading statistics and backup. R04 and R05 in part: handwriting, typing and items on a sheet beside the text (ADR48, `EpubSheetTests`). Not built for EPUB: ink on the text itself (ADR46) and AI. Tests: `EpubTests`, `EpubReadingTests`, and `epub-text.test.ts` in `packages/core` with the shared fixture `epub-text-v1.json`.
+
+## Several devices, simulator only, 2026-12-28
+R26 in part: books, notes, ink, margins, sheets, placed items, pictures and reading places are the same on iPad and iPhone, through the reader's own server. Optional. So are notebooks and drawn covers. The web reader takes part too, and keeps margins, sheets and notebooks without showing them. Collections, statistics and settings do not sync. Evidence: ADR54, ADR56 and "Build 4 together" in 11.
 
 ## Traceability
 R01–R06: 04 and 05; R07–R11: 05 and 06; R12–R14: 03–05; R15–R24: 03 and 07; R25–R29: 02, 08, 09; R30: deferred. Backlog in 10 covers initial gates and selected later work; remaining features require individual acceptance criteria before scheduling. This register is not a commitment to implement all P1–P3 features.

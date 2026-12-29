@@ -121,6 +121,7 @@ struct ReaderView: View {
         reader.onSign = { [meter] in meter.sign() }
         reader.onMiddle = { [app] in app.isFocused.toggle() }
         reader.ink.onChange = { [app, book] in app.changeInk(of: book, add: $0, remove: $1) }
+        app.openInk = reader.ink
         meter.begin(book.edition.id) { [app] in app.save($0) }
         self.reader = reader
         reader.draw(app.notes(of: book))

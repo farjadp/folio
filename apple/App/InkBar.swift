@@ -3,10 +3,17 @@ import SwiftUI
 
 /// The Pencil's tools. The same bar serves the pages, the margin and the sheets.
 struct InkBar: View {
-    let book: Book
-    let reader: PdfReader
+    let ink: InkBook
+    /// Only beside a PDF does the bar put sheets in.
+    private var insert: (book: Book, reader: PdfReader)?
     @Environment(\.room) private var room
     @State private var showsLine = false
+
+    init(book: Book, reader: PdfReader) {
+        ink = reader.ink
+        insert = (book, reader)
+    }
+    init(ink: InkBook) { self.ink = ink }
 
     var body: some View {
         VStack(spacing: 8) {
@@ -48,8 +55,6 @@ struct InkBar: View {
         .accessibilityIdentifier("ink-bar")
     }
 
-    private var ink: InkBook { reader.ink }
-
     @ViewBuilder private var history: some View {
         Button { ink.undo() } label: { icon("arrow.uturn.backward") }.disabled(!ink.canUndo).opacity(ink.canUndo ? 1 : 0.35).accessibilityLabel("Undo").keyboardShortcut("z")
         Button { ink.redo() } label: { icon("arrow.uturn.forward") }.disabled(!ink.canRedo).opacity(ink.canRedo ? 1 : 0.35).accessibilityLabel("Redo")
@@ -60,7 +65,7 @@ struct InkBar: View {
         tool(.marker, "Marker", "highlighter")
         tool(.eraser, "Eraser", "eraser")
         tool(.lasso, "Select strokes", "lasso")
-        if room != .low { InsertSheetButton(book: book, reader: reader) { icon("doc.badge.plus") }.accessibilityLabel("Insert sheet") }
+        if room != .low, let insert { InsertSheetButton(book: insert.book, reader: insert.reader) { icon("doc.badge.plus") }.accessibilityLabel("Insert sheet") }
     }
     private var colors: some View {
         ForEach(InkBook.colors, id: \.hex) { c in

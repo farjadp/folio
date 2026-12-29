@@ -62,8 +62,8 @@ function mergeLines(rects: NormRect[]): NormRect[] {
   return out;
 }
 
-export function PdfView(props: ViewProps & { ink: InkStroke[]; onInk(next: (prev: InkStroke[]) => InkStroke[]): void }) {
-  const { ref, book, file, start, annotations, settings, ink, onInk, onReady, onError, onPosition, onSelect, onOpenAnnotation } = props;
+export function PdfView(props: ViewProps & { ink: InkStroke[]; onInk(next: (prev: InkStroke[]) => InkStroke[]): void; writing: boolean; onWriting(on: boolean): void }) {
+  const { ref, book, file, start, annotations, settings, ink, onInk, writing, onWriting, onReady, onError, onPosition, onSelect, onOpenAnnotation } = props;
   const editionId = book.edition.id;
   const [doc, setDoc] = useState<PDFDocumentProxy>();
   const [index, setIndex] = useState(start?.kind === "pdf" ? start.pageIndex : 0);
@@ -73,7 +73,9 @@ export function PdfView(props: ViewProps & { ink: InkStroke[]; onInk(next: (prev
   const [area, setArea] = useState({ w: 0, h: 0 });
   const [flash, setFlash] = useState<NormRect[]>();
   const [pending, setPending] = useState<{ pageIndex: number; start: number; end: number }>();
-  const [tool, setTool] = useState<Tool>("none");
+  const [held, setHeld] = useState<Exclude<Tool, "none">>("pen");
+  // Not set by an effect: the pen would come after its bar, and a stroke in between would be lost.
+  const tool: Tool = writing ? held : "none";
   const [color, setColor] = useState(INK_COLORS[0]!);
   const [history, setHistory] = useState<{ done: Change[]; undone: Change[] }>({ done: [], undone: [] });
   const scroller = useRef<HTMLDivElement>(null);
@@ -441,11 +443,19 @@ export function PdfView(props: ViewProps & { ink: InkStroke[]; onInk(next: (prev
     onOpenAnnotation(hit.id);
   };
 
-  const pick = (t: Tool) => {
-    setTool(tool === t ? "none" : t);
+  const pick = (t: Exclude<Tool, "none">) => {
+    setHeld(t);
     setChosen(new Set());
     getSelection()?.removeAllRanges();
   };
+  // The pen button of the reader opens the ink bar with the pen in hand; closing the bar puts it down.
+  useEffect(() => {
+    if (writing) getSelection()?.removeAllRanges();
+    else {
+      setHeld("pen");
+      setChosen(new Set());
+    }
+  }, [writing]);
   const at = (x: number, y: number) => toScreen([x, y, 0]);
   const [zero, moved] = [at(0, 0), at(...shift)];
   const slide = `translate(${moved[0] - zero[0]} ${moved[1] - zero[1]})`;
@@ -458,7 +468,7 @@ export function PdfView(props: ViewProps & { ink: InkStroke[]; onInk(next: (prev
       <div className="pdf-scroll" ref={scroller} dir="ltr">
         {viewport && (
           <div
-            ref={sheet} className="sheet" data-tool={tool} data-page={index} data-testid="pdf-page" style={{ width: w, height: h }}
+            ref={sheet} className="sheet" data-tool={tool} data-tint={settings.tintPages || undefined} data-page={index} data-testid="pdf-page" style={{ width: w, height: h }}
             onPointerDownCapture={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={click}
           >
             <div className="pdf-canvas" ref={canvasHost} />
@@ -476,22 +486,30 @@ export function PdfView(props: ViewProps & { ink: InkStroke[]; onInk(next: (prev
         )}
       </div>
       <div className="pdf-tools" role="toolbar" aria-label="ابزار صفحه">
-        <IconButton icon="hand" label="انتخاب متن" active={tool === "none"} onClick={() => pick("none")} />
-        <IconButton icon="pen" label="قلم" active={tool === "pen"} onClick={() => pick("pen")} />
-        <IconButton icon="marker" label="ماژیک" active={tool === "marker"} onClick={() => pick("marker")} />
-        <IconButton icon="eraser" label="پاک‌کن" active={tool === "eraser"} onClick={() => pick("eraser")} />
-        <IconButton icon="lasso" label="انتخاب و جابه‌جایی خط‌ها" active={tool === "select"} onClick={() => pick("select")} />
-        {(tool === "pen" || tool === "marker") &&
-          INK_COLORS.map((c, i) => (
-            <button key={c} type="button" className="swatch" aria-label={`رنگ ${INK_NAMES[i]}`} aria-pressed={c === color} style={{ background: c }} onClick={() => setColor(c)} />
-          ))}
-        <span className="sep" />
-        <IconButton icon="undo" label="برگرداندن" disabled={!history.done.length} onClick={undo} />
-        <IconButton icon="redo" label="انجام دوباره" disabled={!history.undone.length} onClick={redo} />
-        <span className="sep" />
+        {writing && (
+          <>
+            <IconButton icon="pen" label="قلم" active={tool === "pen"} onClick={() => pick("pen")} />
+            <IconButton icon="marker" label="ماژیک" active={tool === "marker"} onClick={() => pick("marker")} />
+            <IconButton icon="eraser" label="پاک‌کن" active={tool === "eraser"} onClick={() => pick("eraser")} />
+            <IconButton icon="lasso" label="انتخاب و جابه‌جایی خط‌ها" active={tool === "select"} onClick={() => pick("select")} />
+            <span className="sep" />
+            {INK_COLORS.map((c, i) => (
+              <button key={c} type="button" className="swatch" aria-label={`رنگ ${INK_NAMES[i]}`} aria-pressed={c === color} style={{ backgroundColor: c }} onClick={() => setColor(c)} />
+            ))}
+            <span className="sep" />
+          </>
+        )}
+        {(writing || history.done.length + history.undone.length > 0) && (
+          <>
+            <IconButton icon="undo" label="واگرد" disabled={!history.done.length} onClick={undo} />
+            <IconButton icon="redo" label="انجام دوباره" disabled={!history.undone.length} onClick={redo} />
+            <span className="sep" />
+          </>
+        )}
         <IconButton icon="minus" label="کوچک‌تر" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z / 1.25))} />
         <IconButton icon="plus" label="بزرگ‌تر" disabled={zoom >= 5} onClick={() => setZoom((z) => Math.min(5, z * 1.25))} />
         <IconButton icon="rotate" label="چرخاندن صفحه" onClick={() => setTurn((t) => (t + 90) % 360)} />
+        {writing && <button type="button" className="done" onClick={() => onWriting(false)}>تمام</button>}
       </div>
     </div>
   );

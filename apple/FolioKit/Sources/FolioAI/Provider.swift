@@ -64,7 +64,7 @@ enum AIEvent: Equatable {
 }
 
 extension AIProvider {
-    private func base(_ path: String, key: String) -> URLRequest {
+    func base(_ path: String, key: String) -> URLRequest {
         let host = switch self {
         case .anthropic: "https://api.anthropic.com/v1/"
         case .openai: "https://api.openai.com/v1/"
@@ -168,6 +168,7 @@ extension AIProvider {
         case 503, 529: return .busy
         // Google answers 400, not 401, to a wrong key. Anthropic answers 400 when the credit is used up.
         case 400 where text.contains("API_KEY_INVALID") || text.contains("API key not valid"): return .key
+        case 400 where text.contains("moderation_blocked"): return .declined
         case 400 where text.contains("credit balance"): return .billing
         case 400 where text.contains("context_length") || text.contains("too long"): return .tooLong
         default: return .server

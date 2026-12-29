@@ -1,11 +1,12 @@
 import { normalizeForSearch, type Book, type BookStatus, type ReadingPosition } from "@folio/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { openBook, openNote } from "./App";
-import { bookData, db, deleteBook, put } from "./db";
+import { bookData, db, deleteBook, editBook } from "./db";
 import { BookError } from "./epub";
 import { importBook, now } from "./books";
 import { NoteBody } from "./Notes";
 import { updateSettings, useSettings, type Settings } from "./settings";
+import { hiddenSheets, isConnected, readSettled, useArrivals, useSync } from "./sync";
 import { date, Dialog, fa, Icon, IconButton, percent, save, toast } from "./ui";
 
 const REASONS: Record<BookError["reason"], string> = {
@@ -18,16 +19,15 @@ const REASONS: Record<BookError["reason"], string> = {
 };
 export const bookErrorText = (reason: string) => REASONS[reason as BookError["reason"]] ?? REASONS.corrupt;
 const STATUS: Record<BookStatus, string> = { reading: "در حال خواندن", later: "برای بعد", finished: "تمام‌شده" };
-const SORTS: [Settings["sort"], string][] = [["recent", "آخرین خواندن"], ["added", "تازه‌ترین ورود"], ["title", "عنوان"], ["author", "نویسنده"]];
+const SORTS: [Settings["sort"], string][] = [["recent", "آخرین خوانده‌شده"], ["title", "عنوان"], ["author", "نویسنده"], ["added", "تاریخ افزودن"]];
 type Filter = "all" | "favorite" | BookStatus;
 
 export function Cover({ book }: { book: Book }) {
   return book.cover ? (
-    <img className="cover" dir={book.direction} src={book.cover} alt="" />
+    <img className="cover" src={book.cover} alt="" />
   ) : (
-    <div className={`cover plain tone-${parseInt(book.edition.sha256.slice(0, 2), 16) % 5}`} dir={book.direction} aria-hidden="true">
+    <div className="cover plain" aria-hidden="true">
       <strong>{book.title}</strong>
-      <span>{book.author}</span>
     </div>
   );
 }
@@ -36,6 +36,8 @@ export function Library() {
   const [books, setBooks] = useState<Book[]>();
   const [positions, setPositions] = useState(new Map<string, ReadingPosition>());
   const [counts, setCounts] = useState(new Map<string, number>());
+  /** Files that are in this browser. Sync brings a book before its file. */
+  const [files, setFiles] = useState<ReadonlySet<string>>();
   const { shelf, sort } = useSettings();
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -47,12 +49,15 @@ export function Library() {
 
   const refresh = async () => {
     const d = await db();
-    setPositions(new Map((await d.getAll("positions")).map((p) => [p.editionId, p])));
+    const [positions, annotations, books, files] = await readSettled(() => Promise.all([d.getAll("positions"), d.getAll("annotations"), d.getAll("books"), d.getAllKeys("files")]));
+    setPositions(new Map(positions.map((p) => [p.editionId, p])));
     const n = new Map<string, number>();
-    for (const a of await d.getAll("annotations")) n.set(a.editionId, (n.get(a.editionId) ?? 0) + 1);
+    for (const a of annotations) n.set(a.editionId, (n.get(a.editionId) ?? 0) + 1);
     setCounts(n);
-    setBooks(await d.getAll("books"));
+    setFiles(new Set(files));
+    setBooks(books);
   };
+  useArrivals(() => void refresh().catch(() => undefined));
   useEffect(() => {
     refresh().catch(() => {
       setBooks([]);
@@ -134,20 +139,13 @@ export function Library() {
       ) : books && (
         <>
           <header className="page-head">
-            <h1>کتابخانهٔ من</h1>
+            <h1>کتابخانهٔ تو</h1>
             <span className="muted">{fa(books.length)} کتاب</span>
-            <input type="search" placeholder="عنوان یا نویسنده" aria-label="جستجو در کتابخانه" value={query} onChange={(e) => setQuery(e.target.value)} />
-            <select aria-label="ترتیب" value={sort} onChange={(e) => updateSettings({ sort: e.target.value as typeof sort })}>
-              {SORTS.map(([k, name]) => <option key={k} value={k}>{name}</option>)}
-            </select>
-            <div className="pair" role="group" aria-label="شکل نمایش">
-              <IconButton icon="grid" label="قفسه" active={shelf === "grid"} onClick={() => updateSettings({ shelf: "grid" })} />
-              <IconButton icon="list" label="فهرست" active={shelf === "list"} onClick={() => updateSettings({ shelf: "list" })} />
-            </div>
+            <input type="search" placeholder="جستجوی عنوان یا نویسنده" aria-label="جستجو در کتابخانه" value={query} onChange={(e) => setQuery(e.target.value)} />
             {picker}
           </header>
           {resume && at && (
-            <section className="resume card">
+            <section className="resume">
               <Cover book={resume} />
               <div>
                 <p className="kicker">ادامهٔ خواندن</p>
@@ -163,10 +161,19 @@ export function Library() {
               <button type="button" className="primary" onClick={() => openBook(resume.id)}><Icon name="reading" /> ادامه بده</button>
             </section>
           )}
-          <div className="chips filters" role="group" aria-label="فیلتر">
-            {([["all", "همه"], ["reading", STATUS.reading], ["later", STATUS.later], ["finished", STATUS.finished], ["favorite", "برگزیده"]] as [Filter, string][]).map(([k, name]) => (
-              <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{name}</button>
-            ))}
+          <div className="shelves">
+            <div className="chips filters" role="group" aria-label="فیلتر">
+              {([["all", "همه"], ["reading", STATUS.reading], ["later", STATUS.later], ["finished", STATUS.finished], ["favorite", "برگزیده‌ها"]] as [Filter, string][]).map(([k, name]) => (
+                <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{name}</button>
+              ))}
+            </div>
+            <select aria-label="ترتیب" value={sort} onChange={(e) => updateSettings({ sort: e.target.value as typeof sort })}>
+              {SORTS.map(([k, name]) => <option key={k} value={k}>{name}</option>)}
+            </select>
+            <div className="pair" role="group" aria-label="شکل نمایش">
+              <IconButton icon="grid" label="قفسه" active={shelf === "grid"} onClick={() => updateSettings({ shelf: "grid" })} />
+              <IconButton icon="list" label="فهرست" active={shelf === "list"} onClick={() => updateSettings({ shelf: "list" })} />
+            </div>
           </div>
           <ul className={`shelf ${shelf}`}>
             {shown.map((b) => {
@@ -174,13 +181,13 @@ export function Library() {
               return (
                 <li key={b.id}>
                   <button type="button" className="book" onClick={() => openBook(b.id)} aria-label={`خواندن ${b.title}`}>
-                    <span className="stand"><Cover book={b} /></span>
+                    <span className="stand"><Cover book={b} />{b.favorite && <span className="fav"><Icon name="star" fill /><span className="sr">برگزیده</span></span>}</span>
                     <strong dir="auto">{b.title}</strong>
-                    <span className="by" dir="auto">{b.author || "نویسنده نامشخص"}</span>
-                    <small>{[b.edition.format.toUpperCase(), p ? percent(p.progress) : "شروع نشده", noted(b)].filter(Boolean).map((x, i) => <span key={x}>{i > 0 && " · "}<bdi>{x}</bdi></span>)}</small>
-                    <span className="track" aria-hidden="true"><i style={{ width: `${(p?.progress ?? 0) * 100}%` }} /></span>
+                    <span className="by" dir="auto">{b.author}</span>
+                    {p ? <span className="track" aria-hidden="true"><i style={{ width: `${p.progress * 100}%` }} /></span> : <span className="track none" />}
+                    <small>{[b.edition.format.toUpperCase(), p ? percent(p.progress) : "شروع نشده", noted(b), files && !files.has(b.edition.sha256) && "هنوز دانلود نشده"].filter((x) => typeof x === "string" && x).map((x, i) => <span key={String(x)}>{i > 0 && "، "}<bdi>{x}</bdi></span>)}</small>
                   </button>
-                  <IconButton icon="gear" label={`مشخصات ${b.title}`} onClick={() => setEditing(b)} />
+                  <IconButton icon="info" label={`مشخصات ${b.title}`} onClick={() => setEditing(b)} />
                 </li>
               );
             })}
@@ -194,15 +201,18 @@ export function Library() {
 }
 
 function Details({ book, position, onClose }: { book: Book; position?: ReadingPosition; onClose: () => void }) {
+  const status = useSync();
+  const connected = isConnected(status);
   const [b, setB] = useState(book);
   const [losing, setLosing] = useState<number>();
+  const [sheets, setSheets] = useState(0);
   const [data, setData] = useState<Awaited<ReturnType<typeof bookData>>>();
   useEffect(() => void bookData(book.edition.id).then(setData, () => undefined), [book]);
   const latest = [...(data?.annotations ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 3);
   const change = (patch: Partial<Book>) => {
-    const next = { ...b, ...patch, updatedAt: now() };
-    setB(next);
-    void save(() => put("books", next), "تغییر ذخیره نشد.");
+    const part = { ...patch, updatedAt: now() };
+    setB({ ...b, ...part });
+    void save(() => editBook(b.id, part), "تغییر ذخیره نشد.");
   };
   return (
     <Dialog title="مشخصات کتاب" onClose={onClose} wide>
@@ -241,11 +251,12 @@ function Details({ book, position, onClose }: { book: Book; position?: ReadingPo
       {losing === undefined ? (
         <button type="button" className="danger" onClick={async () => {
           const d = await bookData(b.edition.id);
+          setSheets(await hiddenSheets(b.edition.id));
           setLosing(d.annotations.length + d.ink.length + d.bookmarks.length);
         }}><Icon name="trash" /> حذف کتاب</button>
       ) : (
         <div className="confirm" role="alert">
-          <p>{losing ? `کتاب با ${fa(losing)} یادداشت، نشانه و خط قلم برای همیشه حذف می‌شود.` : "کتاب از این دستگاه حذف می‌شود."}</p>
+          <p>{losing ? `کتاب با ${fa(losing)} یادداشت، نشانه و خط قلم برای همیشه حذف می‌شود.` : "کتاب از این دستگاه حذف می‌شود."}{sheets > 0 && ` ${fa(sheets)} برگ حاشیه از آیپد هم حذف می‌شود که این‌جا دیده نمی‌شود.`}{connected && " از دستگاه‌های دیگرت هم حذف می‌شود."}</p>
           <button type="button" className="danger" onClick={async () => { if (await save(() => deleteBook(b), "کتاب حذف نشد.")) onClose(); }}>حذف برای همیشه</button>
           <button type="button" onClick={() => setLosing(undefined)}>نگه دار</button>
         </div>

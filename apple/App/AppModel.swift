@@ -44,6 +44,8 @@ final class AppModel {
     private(set) var passage: EpubLocator?
     /// The book was opened to read what is beside it.
     var wantsMargin = false
+    /// The same for an EPUB: the sheet to open.
+    var wantsSheet: String?
     private(set) var bookmarks: [Bookmark] = []
     private(set) var annotations: [Annotation] = []
     /// Margins and inserted sheets of every book.
@@ -51,12 +53,22 @@ final class AppModel {
     /// Text boxes, pictures and stickers on them.
     private(set) var items: [SheetItem] = []
     private(set) var sessions: [ReadingSession] = []
+    /// Notebooks that belong to no book.
+    @ObservationIgnored private(set) lazy var shelf = NotebookShelf(app: self)
     /// nil when nothing is being imported.
     private(set) var importProgress: Double?
     private(set) var notice: Notice?
     var showsNotice = false
     /// False when the library itself cannot be opened. Importing is then off, so nothing is written over.
     private(set) var isReady = false
+    /// Books whose file is not on this device, only on the reader's server.
+    private(set) var missing: Set<String> = []
+    /// Optional: the reader's own server.
+    let server = Server()
+    /// Open forms that hold a copy of a note or a book. Sync waits for them, or their Save would undo what another device wrote.
+    @ObservationIgnored var openForms = 0
+    /// The ink on the screen, which is read once when a book opens.
+    @ObservationIgnored weak var openInk: InkBook?
 
     private var library: Library?
     private var queue: [Arrival] = []
@@ -73,6 +85,8 @@ final class AppModel {
         dropped,
     ])
     private var lastWrite: Task<Void, Never>?
+    /// Grows with every change made here, so that reading the library again never brings back what was there before one.
+    @ObservationIgnored private(set) var edits = 0
     private var importing: Task<Void, Never>?
     /// What the message about added files says while it is on the screen.
     private var outcome = Outcome()
@@ -98,6 +112,7 @@ final class AppModel {
             self.library = library
             try await reload()
             isReady = true
+            server.begin(self, library)
         } catch LibraryError.newerData {
             say("Your library needs a newer Folio", "It was saved by a newer version. Nothing was changed. Update Folio to open it.")
         } catch {
@@ -127,12 +142,14 @@ final class AppModel {
     func file(of book: Book) -> URL? { library?.file(of: book.edition) }
 
     func open(_ book: Book, at page: Int? = nil, passage: EpubLocator? = nil) {
+        shelf.close()
         target = page
         self.passage = passage
         openBook = book
     }
     func show(_ screen: Screen) {
         self.screen = screen
+        shelf.close()
         openBook = nil
         isFocused = false
     }
@@ -224,16 +241,16 @@ final class AppModel {
         }
     }
     func insertSheet(in book: Book, page: Int, paper: PaperStyle) -> MarginSheet {
-        let now = isoStamp(.now), last = sheets.filter { $0.editionId == book.edition.id && $0.kind == .sheet && $0.page == page }.map(\.ordinal).max() ?? 0
-        let sheet = MarginSheet(
-            id: newId(), editionId: book.edition.id, anchor: .pdf(PdfLocator(editionId: book.edition.id, pageIndex: page)), kind: .sheet, ordinal: last + 1, paper: paper,
-            folded: true, createdAt: now, updatedAt: now
-        )
+        insertSheet(in: book, at: .pdf(PdfLocator(editionId: book.edition.id, pageIndex: page)), paper: paper)
+    }
+    func insertSheet(in book: Book, at place: Locator, paper: PaperStyle) -> MarginSheet {
+        let now = isoStamp(.now)
+        var sheet = MarginSheet(id: newId(), editionId: book.edition.id, anchor: place, kind: .sheet, paper: paper, folded: true, createdAt: now, updatedAt: now)
+        sheet.ordinal = (sheets.filter { $0.editionId == book.edition.id && $0.kind == .sheet && $0.isBeside(sheet) }.map(\.ordinal).max() ?? 0) + 1
         sheets.append(sheet)
-        write { try await $0.save(sheet) }
+        write { [sheet] in try await $0.save(sheet) }
         return sheet
     }
-    /// With the ink on it.
     func delete(_ sheet: MarginSheet) {
         sheets.removeAll { $0.id == sheet.id }
         items.removeAll { $0.sheetId == sheet.id }
@@ -283,7 +300,7 @@ final class AppModel {
         guard Preferences.shared.keepsStatistics else { return }
         if let i = sessions.firstIndex(where: { $0.id == session.id }) { sessions[i] = session } else { sessions.append(session) }
         // Not worth a warning: a lost minute is not lost work.
-        Task { try? await library?.save(session) }
+        write(orElse: {}) { try await $0.save(session) }
     }
     func deleteSessions() {
         sessions = []
@@ -293,21 +310,95 @@ final class AppModel {
     // MARK: Books
 
     func update(_ book: Book) {
-        Task {
-            do {
-                guard let saved = try await library?.update(book) else { return }
-                if let i = books.firstIndex(where: { $0.id == saved.id }) { books[i] = saved }
-            } catch { sayNotSaved() }
+        write { library in
+            let saved = try await library.update(book)
+            if let i = self.books.firstIndex(where: { $0.id == saved.id }) { self.books[i] = saved }
+        }
+    }
+    /// Changes only what stands on the cover, so a page read or a star given meanwhile stays.
+    func setCover(_ id: String, title: String, author: String, language: String?, cover: String, style: CoverStyle) async -> Bool {
+        guard var book = books.first(where: { $0.id == id }) else { return false }
+        book.title = title
+        book.author = author
+        book.language = language
+        book.cover = cover
+        book.coverStyle = style
+        return await save(book)
+    }
+    /// Brings back the cover in the book's own file.
+    func restoreCover(_ id: String) async {
+        guard let library, var book = books.first(where: { $0.id == id }) else { return }
+        do { book.cover = try await library.originalCover(of: book) } catch { return say("The first cover could not be read", "Your drawn cover was kept.") }
+        book.coverStyle = nil
+        _ = await save(book)
+    }
+    private func save(_ book: Book) async -> Bool {
+        guard library != nil else { return false }
+        return await withCheckedContinuation { answer in
+            write(orElse: {
+                self.sayNotSaved()
+                answer.resume(returning: false)
+            }) { library in
+                let saved = try await library.update(book)
+                if let i = self.books.firstIndex(where: { $0.id == saved.id }) { self.books[i] = saved }
+                answer.resume(returning: true)
+            }
         }
     }
     func delete(_ book: Book) {
         if openBook?.id == book.id { openBook = nil }
-        Task {
-            do {
-                try await library?.delete(book)
-                try await reload()
-            } catch { say("The book was not removed", "Try again.") }
+        write(orElse: { self.say("The book was not removed", "Try again.") }) { try await $0.delete(book) }
+        Task { try? await reload() }
+    }
+
+    // MARK: Changes from other devices
+
+    /// A pen on the paper, a text box in use or an open form. Search fields do not count.
+    private var isHandBusy: Bool { openForms > 0 || openInk?.isWriting == true || shelf.open?.ink.isWriting == true || (UIResponder.first as? UITextView)?.isEditable == true }
+    func waitForHand() async {
+        while isHandBusy, (try? await Task.sleep(for: .milliseconds(300))) != nil {}
+    }
+
+    /// Shows what sync has written.
+    func follow(_ rows: [RowChange]) async {
+        let before = openBook
+        try? await reload()
+        if let before, openBook?.id == before.id {
+            // The same book, perhaps with another title. When two devices added one file, one of the two entries stays and carries on.
+            if let now = books.first(where: { $0.id == before.id }) ?? books.first(where: { $0.edition.sha256 == before.edition.sha256 }) {
+                if now != before { openBook = now }
+            } else {
+                openBook = nil
+                isFocused = false
+                say("This book was removed", "It was removed on another of your devices.")
+            }
         }
+        if rows.isEmpty || rows.contains(where: { [.ink, .sheet, .sheetInk, .sheetItem].contains($0.type) }) { await redrawInk() }
+        if rows.isEmpty || rows.contains(where: { $0.type == .notebookInk || $0.type == .notebookItem }) { await shelf.redrawInk() }
+    }
+    private func redrawInk() async {
+        while let ink = openInk, let book = openBook {
+            let now = edits, lines = await self.ink(of: book)
+            guard openInk === ink else { return }
+            if now == edits, !ink.isWriting {
+                ink.load(lines)
+                ink.loadItems(items(of: book))
+                return
+            }
+            await waitForHand()
+        }
+    }
+
+    /// Fetches the file of a book from the reader's server.
+    func fetch(_ book: Book, progress: @escaping @Sendable (Double) -> Void) async throws {
+        try await server.download(book.edition, progress: progress)
+        missing.remove(book.id)
+    }
+    /// A book that the browser extension sent, after the same checks as any import.
+    func arrived(_ title: String, refused: LibraryError? = nil) async {
+        if let refused { return say("A book from the extension was not added", Text(verbatim: "\u{2068}\(title)\u{2069}: " + String(localized: BookFiles.reason(refused)))) }
+        try? await reload()
+        flash("A book from the extension was added")
     }
 
     // MARK: Backup
@@ -318,8 +409,12 @@ final class AppModel {
         let day = Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
         let url = URL.temporaryDirectory.appending(path: "Folio-\(day).folio")
         do {
+            // A backup holds whole books, so what is only on the server comes here first.
+            for book in books where missing.contains(book.id) { try? await fetch(book) { _ in } }
             try await library.backUp(to: url)
             return url
+        } catch BackupError.missingFiles(let count) {
+            say("The backup was not made", "Books whose file is not on this device: \(count). Open each of them once while you are online, then try again.")
         } catch LibraryError.noSpace {
             say("The backup was not made", "The device is out of space.")
         } catch {
@@ -334,7 +429,8 @@ final class AppModel {
         do {
             let added = try await library.restore(from: url)
             try await reload()
-            say("The backup is restored", "Books added: \(added.books). Notes added or updated: \(added.notes). What you already had is still here.")
+            server.changed()
+            say("The backup is restored", "Books added: \(added.books). Notes added or updated: \(added.notes). Notebooks added or updated: \(added.notebooks). What you already had is still here.")
         } catch BackupError.notFolio {
             say(title, "This is not a Folio backup.")
         } catch BackupError.newerVersion {
@@ -350,25 +446,27 @@ final class AppModel {
 
     func librarySize() async -> Int { await library?.size() ?? 0 }
 
-    private func write(_ work: @escaping (Library) async throws -> Void) {
+    /// The library, once everything before is saved.
+    func settled() async -> Library? {
+        await lastWrite?.value
+        return library
+    }
+    func write(orElse failed: (() -> Void)? = nil, _ work: @escaping (Library) async throws -> Void) {
         guard let library else { return }
+        edits += 1
         // One after another, so an old version of a note can never land after a new one.
         let before = lastWrite
         lastWrite = Task {
             await before?.value
-            do { try await work(library) } catch { sayNotSaved() }
+            do { try await work(library) } catch { if let failed { failed() } else { sayNotSaved() } }
+            server.changed()
         }
     }
     private func sayNotSaved() { say("Your last change was not saved", "The device may be out of space. Free some space, then make the change again.") }
 
     func savePosition(_ position: ReadingPosition) {
         positions[position.editionId] = position
-        guard let library else { return }
-        Task {
-            do { try await library.savePosition(position) } catch {
-                say("Your place was not saved", "The device may be out of space. Free some space, then turn the page once.")
-            }
-        }
+        write(orElse: { self.say("Your place was not saved", "The device may be out of space. Free some space, then turn the page once.") }) { try await $0.savePosition(position) }
     }
 
     // MARK: Import
@@ -463,6 +561,7 @@ final class AppModel {
                     case .duplicate(let book): now.known.append(book)
                     }
                     try await reload()
+                    server.changed()
                 } catch is CancellationError {
                     // The person asked for it.
                 } catch {
@@ -525,13 +624,22 @@ final class AppModel {
 
     private func reload() async throws {
         guard let library else { return }
-        books = try await library.books()
-        positions = try await library.positions()
-        bookmarks = try await library.bookmarks()
-        annotations = try await library.annotations()
-        sheets = try await library.sheets()
-        items = try await library.sheetItems()
-        sessions = try await library.sessions()
+        while true {
+            // Everything that was changed here must be in the library before it is read, and nothing may change while it is read.
+            await lastWrite?.value
+            let now = edits
+            let new = (
+                try await library.books(), try await library.positions(), try await library.bookmarks(), try await library.annotations(),
+                try await library.sheets(), try await library.sheetItems(), try await library.sessions(), try await library.missingFiles()
+            )
+            let notebooks = try await NotebookShelf.Content(library)
+            guard now == edits else { continue }
+            (books, positions, bookmarks, annotations, sheets, items, sessions) = (new.0, new.1, new.2, new.3, new.4, new.5, new.6)
+            let gone = Set(new.7.map(\.id))
+            missing = Set(books.filter { gone.contains($0.edition.id) }.map(\.id))
+            shelf.show(notebooks)
+            return
+        }
     }
 
     private func explain(_ reason: LibraryError?) { say("This file was not added", Text(BookFiles.reason(reason))) }
@@ -562,6 +670,22 @@ final class AppModel {
             reopening = nil
         }
     }
+}
+
+extension UIResponder {
+    private static weak var found: UIResponder?
+    /// The one that gets what is typed.
+    @MainActor static var first: UIResponder? {
+        found = nil
+        UIApplication.shared.sendAction(#selector(answer), to: nil, from: nil, for: nil)
+        return found
+    }
+    @objc private func answer() { Self.found = self }
+}
+
+extension View {
+    /// For a form with a copy of something from the library.
+    func holdsSync(_ model: AppModel) -> some View { onAppear { model.openForms += 1 }.onDisappear { model.openForms -= 1 } }
 }
 
 /// Lower case, like the ids the web app makes.

@@ -7,6 +7,13 @@ extension Locator {
     /// The passage of an EPUB. nil for a place in a PDF.
     var passage: EpubLocator? { if case .epub(let l) = self { l } else { nil } }
 }
+extension EpubLocator {
+    /// The first words of the place, for lists.
+    var shortQuote: String {
+        let words = quote.split(whereSeparator: \.isWhitespace), first = words.prefix(6).joined(separator: " ")
+        return first.isEmpty ? "" : String(localized: "“\(words.count > 6 ? first + "…" : first)”")
+    }
+}
 
 /// Where the reader is in one EPUB. The pages are drawn by `EpubPage`; this object alone decides what is open.
 ///
@@ -53,6 +60,12 @@ final class EpubReader {
     private(set) var lost: Set<String> = []
     /// Bookmarks on the open pages.
     private(set) var marked: [String] = []
+    /// Pens and paper of the sheets. Nothing is ever drawn on the text.
+    let ink = InkBook()
+    /// The sheet that lies open beside the text.
+    private(set) var sheet: String?
+    /// Sheets of the open pages, in the order of the text.
+    private(set) var sheetsHere: [String] = []
     /// Places left by a jump, to come back to.
     private(set) var trail: [(chapter: Int, start: Int)] = []
 
@@ -82,6 +95,11 @@ final class EpubReader {
     @ObservationIgnored private var labels: [Int: [(at: Int, label: String)]] = [:]
     @ObservationIgnored private var notes: [Annotation] = []
     @ObservationIgnored private var bookmarks: [Bookmark] = []
+    private struct SheetPlace: Equatable {
+        var id: String
+        var place: EpubLocator
+    }
+    @ObservationIgnored private var sheets: [SheetPlace] = []
     @ObservationIgnored private var found: [String: (EpubLocator, ResolvedText)] = [:]
     @ObservationIgnored private var flash: (chapter: Int, range: Range<Int>)?
     @ObservationIgnored private var selecting: Task<Void, Never>?
@@ -241,6 +259,7 @@ final class EpubReader {
             syncing = nil
             guard !hasFailed, place != nil else { return }
             await updateBookmarks()
+            await updateSheets()
             await front.rendered()
             guard syncing == nil else { return }
             crashes = 0
@@ -372,18 +391,29 @@ final class EpubReader {
         Task { await updateBookmarks() }
     }
 
-    private func resolve(_ note: Annotation, in chapter: Int) -> ResolvedText? {
-        guard let place = note.locator.passage, let text = texts[chapter] else { return nil }
-        if let known = found[note.id], known.0 == place { return known.1 }
+    private func resolve(_ id: String, _ place: EpubLocator, in chapter: Int) -> ResolvedText? {
+        guard let text = texts[chapter] else { return nil }
+        if let known = found[id], known.0 == place { return known.1 }
         let at = place.resolved(in: text)
-        found[note.id] = (place, at)
-        if at.status == .exact { lost.remove(note.id) } else { lost.insert(note.id) }
+        found[id] = (place, at)
+        return at
+    }
+    private func resolve(_ note: Annotation, in chapter: Int) -> ResolvedText? {
+        guard let place = note.locator.passage, let at = resolve(note.id, place, in: chapter) else { return nil }
+        let isLost = at.status != .exact
+        if isLost != lost.contains(note.id) { if isLost { lost.insert(note.id) } else { lost.remove(note.id) } }
         return at
     }
 
     private func marks(in chapter: Int) -> [EpubPage.Mark] {
         let href = book.spine[chapter].href, dark = look.recolors
-        return notes.filter { $0.locator.passage?.href == href }.compactMap { note in
+        var seen: Set<Int> = []
+        // Several sheets at one place have one mark. A sheet whose words are gone keeps it where they most likely were.
+        let papers = sheets.filter { $0.place.href == href }.compactMap { sheet -> EpubPage.Mark? in
+            guard let at = resolve(sheet.id, sheet.place, in: chapter), seen.insert(at.start).inserted else { return nil }
+            return EpubPage.Mark(id: sheet.id, range: at.start ..< at.start + 1, kind: .sheet, color: css(dark ? 0xB39B68 : 0x8C7540))
+        }
+        return papers + notes.filter { $0.locator.passage?.href == href }.compactMap { note in
             guard let at = resolve(note, in: chapter), at.status == .exact, at.start < at.end else { return nil }
             let isLine = note.type == .underline
             return EpubPage.Mark(id: note.id, range: at.start ..< at.end, kind: isLine ? .underline : .highlight, color: css(isLine ? (dark ? 0xEDA995 : 0x8F4C38) : Palette.markHex(note.color, dark: dark)))
@@ -416,6 +446,54 @@ final class EpubReader {
             if let opening = try? await front.opening(at: at.resolved(in: text).start), opening == place.opening { here.append(mark.id) }
         }
         if mine == decision, here != marked { marked = here }
+    }
+
+    // MARK: Sheets
+
+    /// Writing on a sheet changes its date many times a minute. Only a new, moved or removed one changes the pages.
+    func setSheets(_ list: [MarginSheet]) {
+        let now = list.compactMap { sheet in sheet.kind == .sheet ? sheet.anchor.passage.map { SheetPlace(id: sheet.id, place: $0) } : nil }
+        guard now != sheets else { return }
+        sheets = now
+        isDressed = false
+        pictures.forget()
+        if front.chapter != nil { sync() }
+    }
+    func openSheet(_ id: String) {
+        ink.end()
+        sheet = id
+        // The sheet takes room from the text. Its own words must still be there afterwards.
+        if place != nil, let words = sheets.first(where: { $0.id == id })?.place, words.href == book.spine[chapter].href, let at = resolve(id, words, in: chapter) { anchor = at.start }
+        if ink.tool == nil, Preferences.hasPencil || Preferences.shared.fingerDraws { ink.tool = .pen }
+    }
+    func closeSheet() {
+        ink.end()
+        ink.tool = nil
+        ink.chosen = nil
+        sheet = nil
+    }
+    func sheetsOnPage() async -> [String] {
+        guard let place, front.chapter == chapter else { return [] }
+        let href = book.spine[chapter].href
+        var here: [(at: Int, id: String)] = []
+        for sheet in sheets where sheet.place.href == href {
+            guard let at = resolve(sheet.id, sheet.place, in: chapter)?.start else { continue }
+            if let opening = try? await front.opening(at: at), opening == place.opening { here.append((at, sheet.id)) }
+        }
+        // Sheets at one place come in the order they were made, which is how the list has them.
+        return here.enumerated().sorted { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }.map(\.element.id)
+    }
+    private func updateSheets() async {
+        let mine = decision, here = await sheetsOnPage()
+        if mine == decision, here != sheetsHere { sheetsHere = here }
+    }
+    /// The chapter and the first words of a place.
+    func name(_ at: EpubLocator) -> String {
+        let chapter = label(at: at.start, in: book.index(of: at.href) ?? 0)
+        var words = at
+        // At the head of a chapter the words begin with its name.
+        if words.quote.hasPrefix(chapter) { words.quote.removeFirst(chapter.count) }
+        return [chapter, words.shortQuote].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// The start of the open page, for a new bookmark.

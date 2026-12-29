@@ -1,9 +1,9 @@
 import {
-  BACKUP_FORMAT, BACKUP_VERSION, BackupError, bookTitle, guessDirection, parseLibraryData, parseManifest,
+  BACKUP_FORMAT, BACKUP_VERSION, BackupError, bookTitle, guessDirection, guessPdfDirection, parseLibraryData, parseManifest,
   type Book, type LibraryData, type Manifest,
 } from "@folio/core";
 import { unzipSync, Zip, ZipPassThrough } from "fflate";
-import { addBook, db, readAll, writeAll } from "./db";
+import { addBook, addFile, db, readAll, writeAll } from "./db";
 import { BookError, Epub } from "./epub";
 import { fa } from "./ui";
 
@@ -23,12 +23,17 @@ export async function importBook(file: File, keepSecondCopy = false): Promise<Im
   const data = new Uint8Array(await file.arrayBuffer());
   const hash = await sha256(data);
   const same = (await (await db()).getAll("books")).filter((b) => b.edition.sha256 === hash);
-  if (same[0] && !keepSecondCopy) return { kind: "duplicate", book: same[0] };
+  if (same[0] && !keepSecondCopy) {
+    if (await (await db()).getKey("files", hash)) return { kind: "duplicate", book: same[0] };
+    // Sync brought the book without its file, and this is that file. The hash covers every byte.
+    await addFile(hash, new Blob([data], { type: file.type }));
+    return { kind: "added", book: same[0] };
+  }
 
   const isPdf = new TextDecoder("latin1").decode(data.subarray(0, 1024)).includes("%PDF-");
   const isZip = data[0] === 0x50 && data[1] === 0x4b;
   if (!isPdf && !isZip) throw new BookError("unsupported");
-  const meta = isPdf ? await readPdfMeta(data.slice()) : await readEpubMeta(data);
+  const meta = isPdf ? await readPdfMeta(data.slice(), file.name) : await readEpubMeta(data);
   const at = now();
   const title = bookTitle(meta.title, file.name);
   const book: Book = {
@@ -41,7 +46,7 @@ export async function importBook(file: File, keepSecondCopy = false): Promise<Im
   return { kind: "added", book };
 }
 
-async function readPdfMeta(data: Uint8Array) {
+async function readPdfMeta(data: Uint8Array, fileName: string) {
   const { openPdf, pageText, renderCover } = await import("./pdf");
   const doc = await openPdf(data);
   try {
@@ -50,7 +55,7 @@ async function readPdfMeta(data: Uint8Array) {
     for (let i = 1; i <= Math.min(5, doc.numPages) && sample.length < 2000; i++) sample += (await pageText(await doc.getPage(i))).text;
     const title = info?.Title?.trim() ?? "";
     const cover = await renderCover(await doc.getPage(1)).catch(() => undefined);
-    return { title, author: info?.Author?.trim() ?? "", language: info?.Language, direction: guessDirection(sample || title), cover };
+    return { title, author: info?.Author?.trim() ?? "", language: info?.Language, direction: guessPdfDirection(sample, title, fileName), cover };
   } finally {
     await doc.loadingTask.destroy();
   }
@@ -81,8 +86,11 @@ async function thumbnail(blob: Blob): Promise<string> {
   }
 }
 
-export async function createBackup(): Promise<Blob> {
+/** `fetchFile` brings the file of a book that sync brought here without it. A backup is complete or it is not made. */
+export async function createBackup(fetchFile?: (book: Book) => Promise<unknown>): Promise<Blob> {
   const data = await readAll();
+  const here = new Set(await (await db()).getAllKeys("files"));
+  for (const b of data.books) if (!here.has(b.edition.sha256)) await fetchFile?.(b);
   const encoder = new TextEncoder();
   const json = encoder.encode(JSON.stringify(data));
   const manifest: Manifest = {

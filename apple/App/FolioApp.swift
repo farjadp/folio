@@ -4,6 +4,7 @@ import SwiftUI
 @main
 struct FolioApp: App {
     @State private var model = AppModel()
+    @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
@@ -15,6 +16,9 @@ struct FolioApp: App {
                 .onOpenURL { url in
                     if url.pathExtension.lowercased() == "folio" { Task { await model.restore(from: url) } } else { model.receive(url) }
                 }
+        }
+        .onChange(of: phase) { _, now in
+            if now == .active { model.server.start() } else if now == .background { model.server.stop() }
         }
     }
 }
@@ -31,15 +35,19 @@ struct RootView: View {
             HStack(spacing: 0) {
                 if room == .wide, !model.isFocused { Rail() }
                 Group {
-                    if let book = model.openBook, book.edition.format == .epub {
+                    if let book = model.openBook, model.missing.contains(book.id) {
+                        FetchView(book: book).id(book.id)
+                    } else if let book = model.openBook, book.edition.format == .epub {
                         EpubReaderView(book: book, file: model.file(of: book), start: model.passage ?? model.positions[book.edition.id]?.locator.passage)
                             .id("\(book.id) \(book.direction.rawValue) \(model.passage?.href ?? "") \(model.passage?.start ?? -1)")
                     } else if let book = model.openBook {
                         ReaderView(book: book, file: model.file(of: book), start: model.target ?? model.positions[book.edition.id]?.locator.pageIndex)
                             .id("\(book.id) \(book.direction.rawValue) \(model.target ?? -1)")
+                    } else if let open = model.shelf.open {
+                        NotebookView(open: open).id(open.id)
                     } else {
                         switch model.screen {
-                        case .library: LibraryView()
+                        case .library: LibraryRoom()
                         case .notes: NotesView()
                         case .statistics: StatisticsView()
                         case .settings: SettingsView()
@@ -48,8 +56,8 @@ struct RootView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            // An open book has bars of its own and needs all the height.
-            if room != .wide, model.openBook == nil, !isTyping { TabRow() }
+            // An open book or notebook has bars of its own and needs all the height.
+            if room != .wide, model.openBook == nil, model.shelf.open == nil, !isTyping { TabRow() }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in isTyping = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in isTyping = false }

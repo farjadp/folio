@@ -90,6 +90,22 @@ final class ContractTests: XCTestCase {
         XCTAssertEqual(guessDirection("123"), .ltr)
     }
 
+    /// The same cases as in core.test.ts.
+    func testPdfDirection() {
+        let cases: [(sample: String, title: String, fileName: String, expected: Direction)] = [
+            ("", "تاریخ یک شهر", "scan0001.pdf", .rtl),
+            ("", "", "تاریخ یک شهر.pdf", .rtl),
+            ("", "Untitled scan by Some Scanner 2000", "تاریخ شهر.pdf", .rtl),
+            ("- 1 -", "تاریخ یک شهر", "scan.pdf", .rtl),
+            ("www.example.com www.example.com www.example.com www.example.com www.example.com ", "", "تاریخ.pdf", .rtl),
+            ("تاریخ", "History", "history.pdf", .rtl),
+            ("- 1 -", "A History", "a history.pdf", .ltr),
+            ("", "", "tarikh_shahr.pdf", .ltr),
+            ("Reading is a slow conversation. Reading is a slow conversation. Reading is a slow conversation. Reading is a slow conversation. Reading is a slow conversation. ", "کتاب", "کتاب.pdf", .ltr),
+        ]
+        for c in cases { XCTAssertEqual(guessPdfDirection(sample: c.sample, title: c.title, fileName: c.fileName), c.expected, "\(c)") }
+    }
+
     func testSpreads() {
         // Cover alone, then 1-2, 3-4.
         XCTAssertEqual(Spread.next(after: 0, count: 5, twoUp: true), 1)

@@ -1,36 +1,7 @@
 import XCTest
 
 /// Reading EPUB books, the way a person does it. The books are made by apple/Spikes/epub/make_books.py.
-final class EpubReadingTests: FolioTestCase {
-    private func launch(_ language: String, _ books: [String], extra: [String: String] = [:]) throws -> XCUIApplication {
-        let bundle = Bundle(for: Self.self)
-        let paths = try books.map { name in
-            let parts = name.split(separator: ".").map(String.init)
-            return try XCTUnwrap(bundle.path(forResource: parts[0], ofType: parts.count > 1 ? parts[1] : "epub"))
-        }
-        return try launch(language: language, extra: ["FOLIO_TEST_IMPORT": paths.joined(separator: "|")].merging(extra) { $1 })
-    }
-    private func open(_ language: String, _ book: String, extra: [String: String] = [:]) throws -> XCUIApplication {
-        let app = try launch(language, [book], extra: extra)
-        let cover = app.buttons["book"].firstMatch
-        XCTAssertTrue(cover.waitForExistence(timeout: 20))
-        cover.tap()
-        XCTAssertTrue(app.staticTexts["page"].waitForExistence(timeout: 20))
-        // The first page needs a web process, which a busy Mac starts slowly. The label has no comma before that.
-        let set = expectation(for: NSPredicate(format: "label CONTAINS ',' OR label CONTAINS '،'"), evaluatedWith: app.staticTexts["page"])
-        wait(for: [set], timeout: 90)
-        return app
-    }
-    private func page(_ app: XCUIApplication, _ start: String, timeout: TimeInterval = 40, line: UInt = #line) {
-        let label = app.staticTexts["page"]
-        let match = expectation(for: NSPredicate(format: "label BEGINSWITH %@", start), evaluatedWith: label)
-        XCTAssertEqual(XCTWaiter.wait(for: [match], timeout: timeout), .completed, "expected \(start), saw \(label.label)", line: line)
-    }
-    private func drag(_ app: XCUIApplication, from: CGFloat, to: CGFloat, hold: TimeInterval = 0, speed: XCUIGestureVelocity = 700) {
-        app.coordinate(withNormalizedOffset: CGVector(dx: from, dy: 0.72))
-            .press(forDuration: 0.03, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: to, dy: 0.66)), withVelocity: speed, thenHoldForDuration: hold)
-    }
-
+final class EpubReadingTests: EpubTestCase {
     func testReadTurnAndComeBack() throws {
         try only(phone: false)
         var app = try open("en", "english")
@@ -228,14 +199,6 @@ final class EpubReadingTests: FolioTestCase {
         }
     }
 
-    private func selectWord(_ app: XCUIApplication, line: UInt = #line) {
-        for y in [0.5, 0.45, 0.55, 0.4] {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: y)).press(forDuration: 1.0)
-            if app.buttons["Underline"].waitForExistence(timeout: 6) { return }
-        }
-        XCTFail("no words were selected", line: line)
-    }
-
     func testNotesBookmarksAndSearch() throws {
         try only(phone: false)
         var app = try open("en", "english")
@@ -282,9 +245,14 @@ final class EpubReadingTests: FolioTestCase {
         keep("e13-notebook")
         app.buttons["Go to page"].firstMatch.tap()
         page(app, "Part 1, page 1 of", timeout: 90)
+        let opened = Date.now
         app.buttons["Next page"].tap()
         page(app, "Part 1, page 2 of")
+        // Under five seconds is a glance, which the app does not count. A fast Mac gets here in four.
+        let read = expectation(for: NSPredicate { _, _ in Date.now.timeIntervalSince(opened) > 6 }, evaluatedWith: nil)
+        wait(for: [read], timeout: 15)
         app.buttons["Statistics"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Pages turned'")).firstMatch.waitForExistence(timeout: 10), "the page of statistics did not open")
         // Two pages lie open, so one turn is two pages. The first run may have saved its own turn before it was stopped.
         let turned = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Pages turned' AND (label CONTAINS '2' OR label CONTAINS '3' OR label CONTAINS '4')")).firstMatch
         let number = app.staticTexts.matching(NSPredicate(format: "label == '2' OR label == '4' OR label == '3'")).firstMatch

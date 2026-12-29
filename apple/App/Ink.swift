@@ -152,6 +152,7 @@ final class InkBook {
     var isWriting: Bool { act != nil }
 
     func load(_ saved: [Line]) {
+        unpick()
         lines = Dictionary(grouping: saved, by: \.surface).mapValues { $0.sorted { $0.order < $1.order } }
         isLoaded = true
         redraw()

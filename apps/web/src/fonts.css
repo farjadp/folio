@@ -1,16 +1,6 @@
-/* Typefaces of the Stitch design. All are OFL-1.1 and ship with the app, so nothing loads from the network. */
+/* The same typefaces as the iPad app. All are OFL-1.1 and ship with the app, so nothing loads from the network. */
 @import "@fontsource-variable/vazirmatn/wght.css";
 @import "@fontsource-variable/crimson-pro/wght.css";
 @import "@fontsource-variable/crimson-pro/wght-italic.css";
-@import "@fontsource-variable/caveat/wght.css";
 @import "@fontsource/amiri/arabic-400.css";
 @import "@fontsource/amiri/arabic-700.css";
-
-/* Letters only: spaces, digits and marks in Persian labels must come from Vazirmatn. */
-@font-face {
-  font-family: "Raleway Letters";
-  src: url("@fontsource-variable/raleway/files/raleway-latin-wght-normal.woff2") format("woff2");
-  font-weight: 100 900;
-  font-display: swap;
-  unicode-range: U+41-5A, U+61-7A;
-}

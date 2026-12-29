@@ -2,6 +2,7 @@ import { normalizeForSearch, notesToJson, notesToMarkdown, safeFileName, type An
 import { useEffect, useMemo, useState } from "react";
 import { openNote } from "./App";
 import { db } from "./db";
+import { readSettled, useArrivals } from "./sync";
 import { date, download, fa } from "./ui";
 
 /** Reading order inside a book. */
@@ -17,7 +18,9 @@ const KIND: Record<Annotation["type"], string> = { highlight: "هایلایت", 
 export function NoteBody({ a }: { a: Annotation }) {
   return (
     <>
-      <blockquote className={`quote ${a.color}`} dir="auto">{a.quote}</blockquote>
+      <p className="kind muted"><i className={`dot ${a.color}`} /><bdi>{a.place}</bdi>{a.forReview && <span>برای مرور</span>}</p>
+      <blockquote className="quote" dir="auto">{a.quote}</blockquote>
+      {a.conflictOf && <p className="warn">این یادداشت روی دو دستگاه با هم عوض شده بود. هر دو نسخه مانده‌اند؛ هر کدام را نمی‌خواهی حذف کن.</p>}
       {a.personalText && <p className="mine" dir="auto">{a.personalText}</p>}
     </>
   );
@@ -29,12 +32,16 @@ export function Notes() {
   const [query, setQuery] = useState("");
   const [bookId, setBookId] = useState("");
   const [kind, setKind] = useState<"all" | "note" | "review">("all");
-  useEffect(() => {
-    void db().then(async (d) => {
-      setBooks(await d.getAll("books"));
-      setNotes(await d.getAll("annotations"));
-    });
-  }, []);
+  const load = () =>
+    void readSettled(async () => {
+      const d = await db();
+      return Promise.all([d.getAll("books"), d.getAll("annotations")]);
+    }).then(([books, notes]) => {
+      setBooks(books);
+      setNotes(notes);
+    }, () => undefined);
+  useEffect(load, []);
+  useArrivals(load);
 
   const groups = useMemo(() => {
     const q = normalizeForSearch(query).text.trim();
@@ -85,12 +92,11 @@ export function Notes() {
           </header>
           <ul>
             {list.map((a) => (
-              <li key={a.id} className="card">
-                <p className="muted kind"><i className={`dot ${a.color}`} />{KIND[a.type]}{a.forReview && "، برای مرور"}<span>{date(a.createdAt)}</span></p>
+              <li key={a.id}>
                 <NoteBody a={a} />
                 <footer>
-                  <span className="muted"><bdi>{a.place}</bdi></span>
-                  <button type="button" onClick={() => openNote(book.id, a)}>برو به متن</button>
+                  <span className="muted">{KIND[a.type]}، {date(a.createdAt)}</span>
+                  <button type="button" onClick={() => openNote(book.id, a)}>برو به صفحه</button>
                 </footer>
               </li>
             ))}

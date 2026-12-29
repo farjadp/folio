@@ -14,6 +14,9 @@ Proposed logical schema; UUID identifiers, UTC timestamps, foreign keys, schema 
 | MarginSheet | id, editionId, anchor, kind (margin or sheet), ordinal, paperStyle, text, folded, createdAt, updatedAt |
 | SheetStroke | id, editionId, sheetId, tool, color, opacity?, width, points, order, createdAt, updatedAt? |
 | SheetItem | id, editionId, sheetId, kind (text, image or sticker), x, y, w, h, rotation, order, text?, font?, size?, color?, align?, asset?, createdAt, updatedAt |
+| Notebook | id, title, cover, paperStyle, direction, order, archived, deletedAt?, createdAt, updatedAt |
+| NotebookPage | id, notebookId, order, title?, paperStyle, text, folded, createdAt, updatedAt |
+| NotebookPlace | notebookId, pageId, updatedAt |
 | NotebookEntry | id, editionId?, annotationId?, locatorJSON?, body, kind |
 | KnowledgeEntry | id, annotationId?, sourceLocator, sourceQuote, interpretation, kind, tags |
 | ReviewCard | id, knowledgeId?, sourceLocator, front, back, type, suspended, schedulingState |
@@ -31,6 +34,7 @@ Built on the iPad (ADR43). The types are in `packages/core/src/types.ts`, the ru
 
 - A margin has the id `margin~<edition>~<page>`, so two devices that write beside the same pages make one margin. `page` is the first page of the printed opening: 0 for the cover, then 1, 3, 5.
 - x, y and width of a `SheetStroke` are parts of the paper width. y has no upper limit, because the paper grows. A wider margin therefore shows the same writing larger.
+- A sheet beside EPUB text has an `epub` anchor (ADR48). Its `page` is 0, so its place comes from the anchor, never from `page`.
 - `paperStyle` is any string. An unknown one is kept and shown as plain paper.
 - A stroke needs its sheet. Removing a sheet removes its ink.
 - Database version 3 on the iPad adds the tables `sheets` and `sheetInk` and changes no old table. A backup carries them as the optional keys `sheets` and `sheetInk`, and its version stays 1.
@@ -41,6 +45,30 @@ Placed items, built on the iPad (ADR44), fixture `fixtures/items-v1.json`.
 - `font` is "hand", "book" or "plain". A device without the handwriting font shows the text in another one and keeps the name.
 - `asset` holds the checksum, type and size of a picture. The file is `pictures/<sha256>` in the library and in a backup. A picture that no item uses is deleted when the library opens the next time, because Undo may need it until then.
 - Database version 4 adds the table `sheetItems` and changes no old table. A backup has the optional key `sheetItems`.
+
+## Notebooks of the reader's own
+
+Built on the iPad (ADR50). The types are in `packages/core/src/types.ts`, the rules in `notebooks.ts`, the fixture in `fixtures/notebooks-v1.json`.
+
+- A notebook belongs to no book. It is never an `Edition` and never a `MarginSheet`, so older code cannot take it for a broken book.
+- A page is the paper of a sheet: the same units, and it grows downwards when it is full. Its ink is a `SheetStroke` and its items are `SheetItem`, with the notebook as `editionId` and the page as `sheetId`. They have tables of their own.
+- `order` may be a fraction. Putting a page between two others changes one record. When no number fits between two neighbours, the row is numbered again.
+- `cover` and `paperStyle` are any string. An unknown one is kept, and shown as navy and as plain paper.
+- A deleted notebook has `deletedAt`. It can be brought back for 30 days; then it goes with its pages when the library opens, or, while a server is connected, after a complete sync, so that a device that brought it back is heard first. A page that was put away has `folded`, and stays until the reader erases it.
+- `NotebookPlace` is the last page and the last use. It is apart from the notebook, so opening one never looks newer than a new name.
+- Database version 5 adds the tables `notebooks`, `notebookPages`, `notebookPlaces`, `notebookInk` and `notebookItems` and changes no old table. A backup carries them as optional keys of the same names, and its version stays 1. Older code opens such a backup and leaves the notebooks out. A backup that this older code writes again has no notebooks.
+
+### Notebooks and sync
+
+The contract, both clients and the iPad carry all five tables, one record per row. The web reader has no notebooks yet: it keeps the rows and passes them on. Rules: [13](13-ACCOUNT-SYNC.md), sections 4 and 8. They go further than "the newest `updatedAt` wins": fields are joined, and two texts of one page both stay.
+
+## Sync
+
+Built on the iPad and iPhone (ADR56), described in [13-ACCOUNT-SYNC](13-ACCOUNT-SYNC.md).
+
+- Database version 6 adds tables for sync and changes no old table. They stay empty until a server is connected.
+- A row that sync writes keeps the fields this version does not know. `Annotation.conflictOf` and `Book.source` are optional and new.
+- Sync state and keys are not in a backup. A restored library compares itself with the server as a new device does.
 
 ## Locator examples
 

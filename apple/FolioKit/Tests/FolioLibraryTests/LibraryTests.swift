@@ -70,6 +70,55 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(hits, [])
     }
 
+    /// Pages without words, like a scan. `stray` is the little text a scanner or a website leaves on each page.
+    private func scan(_ name: String, title: String? = nil, stray: String? = nil) throws -> URL {
+        let url = root.appendingPathComponent(name)
+        var box = CGRect(x: 0, y: 0, width: 400, height: 600)
+        let info = title.map { [kCGPDFContextTitle: $0] as CFDictionary }
+        let context = try XCTUnwrap(CGContext(url as CFURL, mediaBox: &box, info))
+        for page in 0 ..< 5 {
+            context.beginPDFPage(nil)
+            // Makes every file a different book.
+            context.fill(CGRect(x: 20, y: 20, width: 100 + name.unicodeScalars.reduce(page) { $0 + Int($1.value) % 97 }, height: 30))
+            if let stray {
+                context.textPosition = CGPoint(x: 40, y: 300)
+                let font = CTFontCreateWithName("Helvetica" as CFString, 12, nil)
+                CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: stray, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])), context)
+            }
+            context.endPDFPage()
+        }
+        context.closePDF()
+        return url
+    }
+
+    func testAScanTakesItsDirectionFromItsNames() async throws {
+        let library = try library()
+        func direction(_ url: URL) async throws -> Direction { try await add(library, url).direction }
+
+        let titled = try await direction(scan("scan0001.pdf", title: "تاریخ یک شهر"))
+        XCTAssertEqual(titled, .rtl, "Persian title")
+        let named = try await direction(scan("تاریخ یک شهر.pdf"))
+        XCTAssertEqual(named, .rtl, "Persian file name, no title")
+        let scanner = try await direction(scan("تاریخ شهر.pdf", title: "Untitled scan by Some Scanner 2000"))
+        XCTAssertEqual(scanner, .rtl, "Persian file name behind a scanner's title")
+        let digits = try await direction(scan("scan0002.pdf", title: "تاریخ یک شهر", stray: "- 1"))
+        XCTAssertEqual(digits, .rtl, "Characters without a letter")
+        let mark = try await direction(scan("تاریخ.pdf", stray: "www.example.com"))
+        XCTAssertEqual(mark, .rtl, "A website's mark on every page")
+
+        let english = try await direction(scan("a history.pdf", title: "A History", stray: "- 1"))
+        XCTAssertEqual(english, .ltr, "English scan")
+        let latin = try await direction(scan("tarikh_shahr.pdf"))
+        XCTAssertEqual(latin, .ltr, "A Latin name says nothing; the reader corrects it in the details")
+    }
+
+    func testTheTextOfABookCountsMoreThanItsName() async throws {
+        let url = root.appendingPathComponent("کتاب انگلیسی.pdf")
+        try FileManager.default.copyItem(at: fixture("english"), to: url)
+        let book = try await add(try library(), url)
+        XCTAssertEqual(book.direction, .ltr)
+    }
+
     func testSameFileIsNotAddedTwice() async throws {
         let library = try library()
         let first = try await add(library, try fixture("english"))
@@ -225,7 +274,7 @@ final class LibraryTests: XCTestCase {
         let book = try await add(try library(), try fixture("english"))
         do {
             let old = try Database(url: folder.appendingPathComponent("folio.sqlite"))
-            for table in ["sheetItems", "sheetInk", "sheets"] + Database.perBook { try old.execute("DROP TABLE \(table)") }
+            for table in ["syncEntries", "syncDeletions", "syncUploaded", "syncMeta", "notebookItems", "notebookInk", "notebookPlaces", "notebookPages", "notebooks", "sheetItems", "sheetInk", "sheets"] + Database.perBook { try old.execute("DROP TABLE \(table)") }
             try old.execute("PRAGMA user_version = 1")
         }
         let library = try library()
@@ -303,7 +352,7 @@ final class LibraryTests: XCTestCase {
 
         let empty = try Library(root: root.appendingPathComponent("other"))
         let result = try await empty.restore(from: file)
-        XCTAssertTrue(result == (1, 1))
+        XCTAssertTrue(result == (1, 1, 0))
         let books = try await empty.books(), notes = try await empty.annotations(), ink = try await empty.ink(of: book.edition.id), sessions = try await empty.sessions()
         XCTAssertEqual(books, [book])
         XCTAssertEqual(notes, [note(book)])
@@ -312,7 +361,7 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: empty.file(of: book.edition)), try Data(contentsOf: fixture("english")))
         // A second time adds nothing.
         let second = try await empty.restore(from: file)
-        XCTAssertTrue(second == (0, 0))
+        XCTAssertTrue(second == (0, 0, 0))
     }
 
     func testBackupMovesNotesToTheCopyAlreadyHere() async throws {

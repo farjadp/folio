@@ -1,0 +1,192 @@
+{
+  "between": [
+    {
+      "before": null,
+      "after": null,
+      "expect": 1
+    },
+    {
+      "before": null,
+      "after": 1,
+      "expect": 0
+    },
+    {
+      "before": 3,
+      "after": null,
+      "expect": 4
+    },
+    {
+      "before": 1,
+      "after": 2,
+      "expect": 1.5
+    },
+    {
+      "before": -1,
+      "after": 0,
+      "expect": -0.5
+    },
+    {
+      "before": 1,
+      "after": 1,
+      "expect": null
+    },
+    {
+      "before": 2,
+      "after": 1,
+      "expect": null
+    },
+    {
+      "before": 1,
+      "after": 1.0000000000000002,
+      "expect": null
+    }
+  ],
+  "sorted": [
+    "p3",
+    "p1",
+    "p2",
+    "p4"
+  ],
+  "notebooks": [
+    {
+      "paperStyle": "ruled",
+      "direction": "rtl",
+      "archived": false,
+      "createdAt": "2026-12-28T10:00:00.000Z",
+      "updatedAt": "2026-12-28T10:00:00.000Z",
+      "id": "n1",
+      "title": "دفتر زبان",
+      "cover": "navy",
+      "order": 1
+    },
+    {
+      "paperStyle": "squared",
+      "direction": "ltr",
+      "archived": true,
+      "createdAt": "2026-12-28T10:00:00.000Z",
+      "updatedAt": "2026-12-28T10:00:00.000Z",
+      "id": "n2",
+      "title": "Myth class",
+      "cover": "a colour of tomorrow",
+      "order": 0.5,
+      "deletedAt": "2026-12-29T10:00:00.000Z"
+    }
+  ],
+  "notebookPages": [
+    {
+      "notebookId": "n1",
+      "paperStyle": "ruled",
+      "text": "می‌روم، می‌روی\nto go, went",
+      "folded": false,
+      "createdAt": "2026-12-28T10:00:00.000Z",
+      "updatedAt": "2026-12-28T10:00:00.000Z",
+      "id": "p1",
+      "order": 1,
+      "title": "افعال"
+    },
+    {
+      "notebookId": "n1",
+      "paperStyle": "dotted",
+      "text": "",
+      "folded": false,
+      "createdAt": "2026-12-28T10:00:00.000Z",
+      "updatedAt": "2026-12-28T10:00:00.000Z",
+      "id": "p2",
+      "order": 1.5
+    },
+    {
+      "notebookId": "n1",
+      "paperStyle": "ruled",
+      "text": "",
+      "folded": true,
+      "createdAt": "2026-12-28T10:00:00.000Z",
+      "updatedAt": "2026-12-28T10:00:00.000Z",
+      "id": "p3",
+      "order": -2.25
+    },
+    {
+      "notebookId": "n1",
+      "paperStyle": "ruled",
+      "text": "",
+      "folded": false,
+      "createdAt": "2026-12-28T10:00:01.000Z",
+      "updatedAt": "2026-12-28T10:00:00.000Z",
+      "id": "p4",
+      "order": 1.5
+    }
+  ],
+  "notebookPlaces": [
+    {
+      "notebookId": "n1",
+      "pageId": "p2",
+      "updatedAt": "2026-12-28T10:00:00.000Z"
+    }
+  ],
+  "notebookInk": [
+    {
+      "id": "k1",
+      "editionId": "n1",
+      "sheetId": "p1",
+      "tool": "pen",
+      "color": "#1F3F77",
+      "opacity": 0.9,
+      "width": 0.003,
+      "points": [
+        [
+          0.1,
+          0.1,
+          0.5
+        ],
+        [
+          0.4,
+          1.3,
+          0.7
+        ]
+      ],
+      "order": 1,
+      "createdAt": "2026-12-28T10:00:00.000Z"
+    }
+  ],
+  "notebookItems": [
+    {
+      "id": "t1",
+      "editionId": "n1",
+      "sheetId": "p1",
+      "kind": "text",
+      "x": 0.5,
+      "y": 0.3,
+      "w": 0.6,
+      "h": 0.12,
+      "rotation": 0,
+      "order": 1,
+      "text": "«پژوهش» چرا ژرف؟ ۱۲۳",
+      "font": "hand",
+      "size": 0.03,
+      "color": "#1F3F77",
+      "align": "start",
+      "createdAt": "2026-12-28T10:00:00.000Z",
+      "updatedAt": "2026-12-28T10:00:00.000Z"
+    },
+    {
+      "id": "i1",
+      "editionId": "n1",
+      "sheetId": "p2",
+      "kind": "image",
+      "x": 0.4,
+      "y": 1.2,
+      "w": 0.5,
+      "h": 0.25,
+      "rotation": -12.5,
+      "order": 0,
+      "asset": {
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "type": "image/jpeg",
+        "width": 1600,
+        "height": 800,
+        "sizeBytes": 1234
+      },
+      "createdAt": "2026-12-28T10:00:00.000Z",
+      "updatedAt": "2026-12-28T10:00:00.000Z"
+    }
+  ]
+}
