@@ -1,13 +1,15 @@
 import type { Annotation, AnnotationColor, Book, Bookmark, InkStroke, Locator, ReadingPosition } from "@folio/core";
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
-import { bookData, db, put, remove } from "./db";
+import { bookData, db, put, remove, saveNote } from "./db";
 import type { TocItem } from "./epub";
 import { EpubView } from "./EpubView";
 import { bookErrorText } from "./Library";
 import { newId, now } from "./books";
 import { byPlace, NoteBody } from "./Notes";
 import { COLORS, ThemePicker, TintSwitch } from "./Preferences";
+import { SERVER_WORDS } from "./serverWords";
 import { currentSettings, updateSettings, useSettings } from "./settings";
+import { fetchFile, isConnected, problemOf, readSettled, sync, useArrivals } from "./sync";
 import { clearToasts, date, Dialog, fa, Icon, IconButton, percent, save, toast } from "./ui";
 import type { Hit, Position, Selected, ViewHandle, ViewProps } from "./view";
 
@@ -26,6 +28,11 @@ const sameSpot = (a: Locator, b: Locator) =>
 export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
   const [loaded, setLoaded] = useState<Loaded>();
   const [error, setError] = useState("");
+  /** Share of the file that has arrived, while it is fetched from the owner's server. */
+  const [coming, setComing] = useState<number>();
+  /** The file did not come; pressing again may help. */
+  const [missing, setMissing] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [toc, setToc] = useState<TocItem[]>([]);
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
@@ -44,23 +51,58 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
   const view = useRef<ViewHandle>(null);
   const stage = useRef<HTMLDivElement>(null);
 
+  /** The reading place that this screen knows: where the reader is, and how new the stored place is. */
+  const place = useRef<{ spot?: Locator; at: string; first: boolean }>({ at: "", first: true });
   useEffect(() => {
     let gone = false;
+    setError("");
+    setMissing(false);
     void (async () => {
       const d = await db();
       const book = await d.get("books", bookId);
-      const file = book && (await d.get("files", book.edition.sha256));
-      if (!book || !file) return setError("این کتاب روی این دستگاه نیست.");
+      if (!book) return setError("این کتاب روی این دستگاه نیست.");
+      let file = await d.get("files", book.edition.sha256);
+      if (!file) {
+        try {
+          setComing(0);
+          await fetchFile(book.edition, (share) => !gone && setComing(share));
+          file = await d.get("files", book.edition.sha256);
+        } catch (e) {
+          if (gone) return;
+          setMissing(true);
+          return setError(`فایل این کتاب هنوز در این مرورگر نیست. ${SERVER_WORDS.fa.problems[problemOf(e)]}`);
+        } finally {
+          if (!gone) setComing(undefined);
+        }
+      }
+      if (!file) return setError("این کتاب روی این دستگاه نیست.");
       const data = await bookData(book.edition.id);
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (gone) return;
+      place.current = { spot: data.position?.locator, at: data.position?.updatedAt ?? "", first: true };
       setAnnotations(data.annotations);
       setBookmarks(data.bookmarks);
       setInk(data.ink);
       setLoaded({ book, file: bytes, start: jump ?? data.position?.locator });
     })().catch(() => setError("کتاب باز نشد. صفحه را دوباره باز کن."));
     return () => void (gone = true);
-  }, [bookId]);
+  }, [bookId, attempt]);
+
+  useArrivals(() => {
+    if (!loaded) return;
+    void readSettled(async () => ({ book: await (await db()).get("books", bookId), ...(await bookData(loaded.book.edition.id)) })).then((d) => {
+      if (!d.book) return setError("این کتاب روی دستگاه دیگری حذف شد.");
+      setAnnotations(d.annotations);
+      setBookmarks(d.bookmarks);
+      setInk(d.ink);
+      const p = d.position;
+      if (!p || p.updatedAt <= place.current.at) return;
+      place.current.at = p.updatedAt;
+      // Never moves the page by itself: someone may be reading it.
+      if (!position || !sameSpot(p.locator, position.locator))
+        toast(`روی دستگاه دیگری تا ${p.label} خوانده‌ای.`, { action: { label: "برو آن‌جا", run: () => view.current?.goTo(p.locator) } });
+    }, () => undefined);
+  });
 
   // From the notes screen: show exactly which text it was.
   useEffect(() => {
@@ -72,13 +114,28 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
   const onPosition = (p: Position) => {
     setPosition(p);
     if (!loaded) return;
+    const known = place.current;
+    // Opening a book is not reading on. Saved as new, it would undo the progress that another device has yet to send.
+    const still = (known.first && !jump) || (!!known.spot && sameSpot(known.spot, p.locator));
+    known.first = false;
+    known.spot = p.locator;
+    if (still && sync && isConnected(sync.status)) return;
     const row: ReadingPosition = { ...p, editionId: loaded.book.edition.id, updatedAt: now() };
+    known.at = row.updatedAt;
     void save(() => put("positions", row), "جای خواندن ذخیره نشد. فضای دستگاه را بررسی کن.");
   };
 
   const store = (a: Annotation) => {
     setAnnotations((l) => [...l.filter((x) => x.id !== a.id), a]);
     void save(() => put("annotations", a));
+  };
+  const edited = (next: Annotation, seen: Annotation) => {
+    setAnnotations((l) => [...l.filter((x) => x.id !== next.id), next]);
+    const copy = newId();
+    void save(async () => {
+      const other = await saveNote(next, seen, copy);
+      if (other) setAnnotations((l) => [...l.filter((x) => x.id !== other.id), other]);
+    });
   };
   const annotate = (type: Annotation["type"], color: AnnotationColor = settings.markColor) => {
     if (!selected || !loaded) return;
@@ -182,7 +239,8 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
   if (error || !loaded)
     return (
       <div className="reader-message">
-        <p role={error ? "alert" : "status"}>{error || "در حال باز کردن کتاب…"}</p>
+        <p role={error ? "alert" : "status"}>{error || (coming === undefined ? "در حال باز کردن کتاب…" : `در حال گرفتن کتاب از سرور خودت… ${percent(coming)}`)}</p>
+        {missing && <button type="button" onClick={() => setAttempt(attempt + 1)}>تلاش دوباره</button>}
         <a href="#/">برگشت به کتابخانه</a>
       </div>
     );
@@ -320,7 +378,7 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
           <IconButton caption icon="copy" label="کپی" onClick={() => void navigator.clipboard.writeText(selected.quote).then(() => toast("کپی شد."), () => toast("مرورگر اجازهٔ کپی نداد.", { error: true }))} />
         </div>
       )}
-      {note && <NoteEditor key={note.id} note={note} onSave={store} onDelete={erase} onClose={() => setEditing(undefined)} />}
+      {note && <NoteEditor key={note.id} note={note} onSave={edited} onDelete={erase} onClose={() => setEditing(undefined)} />}
     </div>
   );
 }
@@ -357,13 +415,25 @@ function SearchPanel({ view, onGo }: { view: React.RefObject<ViewHandle | null>;
   );
 }
 
-function NoteEditor({ note, onSave, onDelete, onClose }: { note: Annotation; onSave: (a: Annotation) => void; onDelete: (a: Annotation) => void; onClose: () => void }) {
+function NoteEditor({ note, onSave, onDelete, onClose }: { note: Annotation; onSave: (next: Annotation, seen: Annotation) => void; onDelete: (a: Annotation) => void; onClose: () => void }) {
   const [draft, setDraft] = useState(note);
   const dropped = useRef(false);
+  /** The version that the draft was made from. */
+  const seen = useRef(note);
+  const same = () => draft.personalText === seen.current.personalText && draft.color === seen.current.color && draft.forReview === seen.current.forReview;
   const flush = () => {
-    if (dropped.current || (draft.personalText === note.personalText && draft.color === note.color && draft.forReview === note.forReview)) return;
-    onSave({ ...draft, type: draft.personalText.trim() ? "note" : draft.type, revision: note.revision + 1, updatedAt: now() });
+    if (dropped.current || same()) return;
+    const next: Annotation = { ...draft, type: draft.personalText.trim() ? "note" : draft.type, revision: Math.max(note.revision, seen.current.revision) + 1, updatedAt: now() };
+    const from = seen.current;
+    seen.current = next;
+    onSave(next, from);
   };
+  // Another device changed the note. Untouched here, it is simply shown; otherwise saveNote keeps both.
+  useEffect(() => {
+    if (note === seen.current || !same()) return;
+    seen.current = note;
+    setDraft(note);
+  }, [note]);
   // Saves while typing, so a crash or a closed tab costs at most a second of text.
   useEffect(() => {
     const t = setTimeout(flush, 800);

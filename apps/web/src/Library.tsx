@@ -1,11 +1,12 @@
 import { normalizeForSearch, type Book, type BookStatus, type ReadingPosition } from "@folio/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { openBook, openNote } from "./App";
-import { bookData, db, deleteBook, put } from "./db";
+import { bookData, db, deleteBook, editBook } from "./db";
 import { BookError } from "./epub";
 import { importBook, now } from "./books";
 import { NoteBody } from "./Notes";
 import { updateSettings, useSettings, type Settings } from "./settings";
+import { hiddenSheets, isConnected, readSettled, useArrivals, useSync } from "./sync";
 import { date, Dialog, fa, Icon, IconButton, percent, save, toast } from "./ui";
 
 const REASONS: Record<BookError["reason"], string> = {
@@ -35,6 +36,8 @@ export function Library() {
   const [books, setBooks] = useState<Book[]>();
   const [positions, setPositions] = useState(new Map<string, ReadingPosition>());
   const [counts, setCounts] = useState(new Map<string, number>());
+  /** Files that are in this browser. Sync brings a book before its file. */
+  const [files, setFiles] = useState<ReadonlySet<string>>();
   const { shelf, sort } = useSettings();
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -46,12 +49,15 @@ export function Library() {
 
   const refresh = async () => {
     const d = await db();
-    setPositions(new Map((await d.getAll("positions")).map((p) => [p.editionId, p])));
+    const [positions, annotations, books, files] = await readSettled(() => Promise.all([d.getAll("positions"), d.getAll("annotations"), d.getAll("books"), d.getAllKeys("files")]));
+    setPositions(new Map(positions.map((p) => [p.editionId, p])));
     const n = new Map<string, number>();
-    for (const a of await d.getAll("annotations")) n.set(a.editionId, (n.get(a.editionId) ?? 0) + 1);
+    for (const a of annotations) n.set(a.editionId, (n.get(a.editionId) ?? 0) + 1);
     setCounts(n);
-    setBooks(await d.getAll("books"));
+    setFiles(new Set(files));
+    setBooks(books);
   };
+  useArrivals(() => void refresh().catch(() => undefined));
   useEffect(() => {
     refresh().catch(() => {
       setBooks([]);
@@ -179,7 +185,7 @@ export function Library() {
                     <strong dir="auto">{b.title}</strong>
                     <span className="by" dir="auto">{b.author}</span>
                     {p ? <span className="track" aria-hidden="true"><i style={{ width: `${p.progress * 100}%` }} /></span> : <span className="track none" />}
-                    <small>{[b.edition.format.toUpperCase(), p ? percent(p.progress) : "شروع نشده", noted(b)].filter(Boolean).map((x, i) => <span key={x}>{i > 0 && "، "}<bdi>{x}</bdi></span>)}</small>
+                    <small>{[b.edition.format.toUpperCase(), p ? percent(p.progress) : "شروع نشده", noted(b), files && !files.has(b.edition.sha256) && "هنوز دانلود نشده"].filter((x) => typeof x === "string" && x).map((x, i) => <span key={String(x)}>{i > 0 && "، "}<bdi>{x}</bdi></span>)}</small>
                   </button>
                   <IconButton icon="info" label={`مشخصات ${b.title}`} onClick={() => setEditing(b)} />
                 </li>
@@ -195,15 +201,18 @@ export function Library() {
 }
 
 function Details({ book, position, onClose }: { book: Book; position?: ReadingPosition; onClose: () => void }) {
+  const status = useSync();
+  const connected = isConnected(status);
   const [b, setB] = useState(book);
   const [losing, setLosing] = useState<number>();
+  const [sheets, setSheets] = useState(0);
   const [data, setData] = useState<Awaited<ReturnType<typeof bookData>>>();
   useEffect(() => void bookData(book.edition.id).then(setData, () => undefined), [book]);
   const latest = [...(data?.annotations ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 3);
   const change = (patch: Partial<Book>) => {
-    const next = { ...b, ...patch, updatedAt: now() };
-    setB(next);
-    void save(() => put("books", next), "تغییر ذخیره نشد.");
+    const part = { ...patch, updatedAt: now() };
+    setB({ ...b, ...part });
+    void save(() => editBook(b.id, part), "تغییر ذخیره نشد.");
   };
   return (
     <Dialog title="مشخصات کتاب" onClose={onClose} wide>
@@ -242,11 +251,12 @@ function Details({ book, position, onClose }: { book: Book; position?: ReadingPo
       {losing === undefined ? (
         <button type="button" className="danger" onClick={async () => {
           const d = await bookData(b.edition.id);
+          setSheets(await hiddenSheets(b.edition.id));
           setLosing(d.annotations.length + d.ink.length + d.bookmarks.length);
         }}><Icon name="trash" /> حذف کتاب</button>
       ) : (
         <div className="confirm" role="alert">
-          <p>{losing ? `کتاب با ${fa(losing)} یادداشت، نشانه و خط قلم برای همیشه حذف می‌شود.` : "کتاب از این دستگاه حذف می‌شود."}</p>
+          <p>{losing ? `کتاب با ${fa(losing)} یادداشت، نشانه و خط قلم برای همیشه حذف می‌شود.` : "کتاب از این دستگاه حذف می‌شود."}{sheets > 0 && ` ${fa(sheets)} برگ حاشیه از آیپد هم حذف می‌شود که این‌جا دیده نمی‌شود.`}{connected && " از دستگاه‌های دیگرت هم حذف می‌شود."}</p>
           <button type="button" className="danger" onClick={async () => { if (await save(() => deleteBook(b), "کتاب حذف نشد.")) onClose(); }}>حذف برای همیشه</button>
           <button type="button" onClick={() => setLosing(undefined)}>نگه دار</button>
         </div>
