@@ -200,6 +200,37 @@ main { padding: 28px clamp(16px, 3vw, 40px) 80px; max-width: 1440px; margin: aut
 .line > :first-child { flex: 1; }
 .group > button { justify-content: space-between; padding: 8px 0; background: none; text-align: start; }
 .group > .font { color: var(--text); }
+a.line { text-decoration: none; }
+/* Your own server */
+.server-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.up { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; color: var(--muted); }
+.server[lang="en"] :is(h1, h2) { font-family: var(--title); }
+.server p:not(.line, .code) { max-width: 75ch; }
+.server > .foot { margin-top: 8px; }
+.server .line > :last-child { overflow-wrap: anywhere; text-align: end; }
+.group.open { padding: 14px 18px; display: grid; gap: 14px; }
+.group.open > :not(.code, .ask) { min-height: 0; border: 0; padding: 0; }
+.group.open form.row { align-items: end; }
+.group.open > button { min-height: 44px; }
+.group.open > button:not(.act) { justify-self: start; width: auto; padding-inline: 16px; border: 1px solid var(--line); border-radius: 8px; }
+.act { background: none; border: 0; justify-content: flex-start; padding-inline: 0; }
+.keep { border-inline-start: 3px solid var(--brass); }
+.keep h2 { margin: 0; }
+.said:empty { display: none; }
+.code { font: 500 0.95rem/1.8 ui-monospace, Menlo, Consolas, monospace; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; overflow-wrap: anywhere; user-select: all; }
+.qr { display: block; width: 232px; max-width: 100%; background: #fff; fill: #000; border-radius: 8px; justify-self: center; }
+.share, .steps > li, .group.open label { display: grid; gap: 10px; }
+.group.open label.check { display: flex; }
+.share > button { justify-self: start; }
+.steps { margin: 0; padding-inline-start: 22px; display: grid; gap: 18px; }
+.steps button.primary { justify-self: start; }
+.devices { display: grid; }
+.devices li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 0; }
+.devices li + li { border-top: 1px solid var(--line); }
+.devices small { display: block; }
+.ask { width: 100%; background: var(--raised); border-radius: 8px; padding: 14px; }
+.ask label.check { width: 100%; }
+.told { display: grid; gap: 4px; margin-top: 4px; }
 .font small { display: block; font-size: 1.05rem; color: var(--muted); }
 .font .vazirmatn { font-family: var(--vazir); }
 .font .classic { font-family: "Crimson Pro Variable", "Amiri", serif; }
