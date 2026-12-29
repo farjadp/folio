@@ -1735,17 +1735,6 @@
         }
       }
     },
-    "Off by default. With a key of your own, you can explain, translate, summarize or ask about selected text, a page, a chapter or your notes. Look for the sparkles button. Reading never needs it.": {
-      "extractionState": "manual",
-      "localizations": {
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "پیش‌فرض خاموش است. با کلید خودت می‌توانی دربارهٔ متن انتخابی، یک صفحه، یک فصل یا یادداشت‌هایت توضیح، ترجمه یا خلاصه بگیری یا سؤال کنی. دنبال دکمهٔ ستاره‌ها بگرد. خواندن هیچ‌وقت به آن نیاز ندارد."
-          }
-        }
-      }
-    },
     "One file with your books, notes, handwriting and statistics. It also opens in the web version. It is not encrypted, and API keys are never in it.": {
       "extractionState": "manual",
       "localizations": {
@@ -4306,6 +4295,369 @@
           "stringUnit": {
             "state": "translated",
             "value": "حاشیه به ارتفاع بیشتری نیاز دارد. در حالت عمودی با همهٔ نوشته‌هایت باز می‌شود."
+          }
+        }
+      }
+    },
+    "Draw covers": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کشیدن جلد"
+          }
+        }
+      }
+    },
+    "Draw a cover": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کشیدن جلد"
+          }
+        }
+      }
+    },
+    "Bring back the first cover": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برگرداندن جلد اول"
+          }
+        }
+      }
+    },
+    "Landscape": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افق"
+          }
+        }
+      }
+    },
+    "Look": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قالب"
+          }
+        }
+      }
+    },
+    "Color %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رنگ %lld"
+          }
+        }
+      }
+    },
+    "Language of the book": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "زبان کتاب"
+          }
+        }
+      }
+    },
+    "Not shown": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نشان داده نشود"
+          }
+        }
+      }
+    },
+    "Check these first: a scanned file often has a wrong title or author. They are saved with the cover.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اول این‌ها را ببین: فایل اسکن‌شده خیلی وقت‌ها عنوان یا نویسندهٔ اشتباه دارد. این‌ها همراه جلد ذخیره می‌شوند."
+          }
+        }
+      }
+    },
+    "What should the picture show? (optional)": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تصویر چه چیزی را نشان بدهد؟ (اختیاری)"
+          }
+        }
+      }
+    },
+    "Drawn by": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "طراح"
+          }
+        }
+      }
+    },
+    "Draw": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بکش"
+          }
+        }
+      }
+    },
+    "Draw again": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دوباره بکش"
+          }
+        }
+      }
+    },
+    "Drawing… This can take a minute or two.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "در حال کشیدن… شاید یکی دو دقیقه طول بکشد."
+          }
+        }
+      }
+    },
+    "Only the title, the author, your words above and a sample drawing by Folio go to %@, never the text of the book. Each drawing costs money on your account. Changing the look does not, except between an object and a landscape.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فقط عنوان، نویسنده، نوشتهٔ بالای خودت و یک طرح نمونهٔ خود Folio به %@ می‌رود، نه متن کتاب. هر طرح از حساب خودت هزینه برمی‌دارد. عوض کردن قالب هزینه ندارد، مگر بین افق و قالب‌های دیگر."
+          }
+        }
+      }
+    },
+    "Cover %lld of %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جلد %1$lld از %2$lld"
+          }
+        }
+      }
+    },
+    "Cover": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جلد"
+          }
+        }
+      }
+    },
+    "Skip": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رد کن"
+          }
+        }
+      }
+    },
+    "Use this cover": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "همین جلد"
+          }
+        }
+      }
+    },
+    "Send this to %@?": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این‌ها به %@ فرستاده شود؟"
+          }
+        }
+      }
+    },
+    "The title, the author, your words and a sample drawing by Folio leave this device and go to %@ with your own key. The text of the book, your notes and the file stay here. %@ charges your account for each drawing. Folio sends nothing by itself.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عنوان، نویسنده، نوشتهٔ تو و یک طرح نمونهٔ خود Folio از این دستگاه بیرون می‌رود و با کلید خودت به %1$@ فرستاده می‌شود. متن کتاب، یادداشت‌ها و فایل همین‌جا می‌ماند. %2$@ برای هر طرح از حساب تو پول برمی‌دارد. Folio خودش چیزی نمی‌فرستد."
+          }
+        }
+      }
+    },
+    "Preview of the cover": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پیش‌نمایش جلد"
+          }
+        }
+      }
+    },
+    "Without a drawing": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بدون طرح"
+          }
+        }
+      }
+    },
+    "With a drawing": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "با طرح"
+          }
+        }
+      }
+    },
+    "The answer was not a clear line drawing. Draw again, or say what the picture should show.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "چیزی که آمد یک طرح خطی روشن نبود. دوباره بکش، یا بگو تصویر چه چیزی را نشان بدهد."
+          }
+        }
+      }
+    },
+    "There is no connection. The cover you have stays.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اتصال اینترنت نیست. جلد فعلی سر جایش می‌ماند."
+          }
+        }
+      }
+    },
+    "The connection was lost before the drawing arrived. Draw again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اتصال پیش از رسیدن طرح قطع شد. دوباره بکش."
+          }
+        }
+      }
+    },
+    "The model declined to draw this. Say in your own words what the picture should show.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مدل حاضر نشد این را بکشد. با کلمات خودت بگو تصویر چه چیزی را نشان بدهد."
+          }
+        }
+      }
+    },
+    "The cover could not be made. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جلد ساخته نشد. دوباره امتحان کن."
+          }
+        }
+      }
+    },
+    "The cover was not saved. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جلد ذخیره نشد. دوباره امتحان کن."
+          }
+        }
+      }
+    },
+    "The first cover could not be read": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جلد اول خوانده نشد"
+          }
+        }
+      }
+    },
+    "Your drawn cover was kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جلد کشیده‌شده سر جایش ماند."
+          }
+        }
+      }
+    },
+    "Off by default. With a key of your own, you can explain, translate, summarize or ask about selected text, a page, a chapter or your notes. Look for the sparkles button. With an OpenAI or Google key, Folio can also draw a cover: hold a book in your library. Reading never needs it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پیش‌فرض خاموش است. با کلید خودت می‌توانی دربارهٔ متن انتخابی، یک صفحه، یک فصل یا یادداشت‌هایت توضیح، ترجمه یا خلاصه بگیری یا سؤال کنی. دنبال دکمهٔ ستاره‌ها بگرد. با کلید OpenAI یا Google، Folio می‌تواند جلد هم بکشد: در کتابخانه انگشتت را روی کتاب نگه دار. خواندن هیچ‌وقت به آن نیاز ندارد."
           }
         }
       }

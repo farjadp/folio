@@ -65,6 +65,16 @@ public struct AIClient: Sendable {
         }
     }
 
+    /// The picture as the provider made it. It may be anything: check it before use.
+    public func draw(_ provider: AIProvider, key: String, _ cover: CoverRequest) async throws -> Data {
+        do {
+            let (data, response) = try await session.data(for: provider.draw(cover, key: key))
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            guard status == 200 else { throw AIProvider.error(status: status, body: data) }
+            return try provider.picture(in: data)
+        } catch { throw Self.plain(error) }
+    }
+
     private static func plain(_ error: Error) -> Error {
         if error is AIError || error is CancellationError { return error }
         guard let error = error as? URLError else { return AIError.server }

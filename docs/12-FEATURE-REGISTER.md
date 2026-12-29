@@ -40,6 +40,8 @@ Parts of these modules exist; none is complete. R01, R02 (interactive curl, spin
 
 R25, first part: the same modules on iPhone, with R28 in part (names, touch sizes, large text, Reduce Motion). Evidence: ADR42 in 11.
 
+R12 and R21, in part: covers drawn with the reader's own key, in four fixed looks. Evidence: ADR55 in 11.
+
 R05 in part: a margin for each printed opening and inserted sheets, for PDF, on iPad and on an upright iPhone, with advanced items. Evidence: ADR43 and ADR44 in 11.
 
 ## EPUB on iPad and iPhone, simulator only, 2026-12-28

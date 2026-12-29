@@ -24,6 +24,9 @@ public struct Edition: Codable, Hashable, Sendable {
     }
 }
 
+/// The four approved looks of a drawn cover.
+public enum CoverStyle: String, Codable, CaseIterable, Sendable { case ivory, night, color, horizon }
+
 public struct Book: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var title: String
@@ -34,6 +37,8 @@ public struct Book: Codable, Hashable, Identifiable, Sendable {
     public var favorite: Bool
     /// Small data URL.
     public var cover: String?
+    /// Set when `cover` was drawn by Folio. The first cover is still in the book's own file.
+    public var coverStyle: CoverStyle?
     public var edition: Edition
     public var createdAt: String
     public var updatedAt: String

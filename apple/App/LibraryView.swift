@@ -14,6 +14,7 @@ struct LibraryView: View {
     @State private var filter = Filter.all
     @State private var editing: Book?
     @State private var deleting: Book?
+    @State private var drawing: CoverQueue?
 
     private enum Filter: CaseIterable {
         case all, reading, later, finished, favorite
@@ -87,6 +88,7 @@ struct LibraryView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in lookForCopy() }
         .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in lookForCopy() }
         .sheet(item: $editing) { BookDetails(book: $0) }
+        .sheet(item: $drawing) { CoverStudio(books: $0.books) }
         .confirmationDialog("Remove this book?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible, presenting: deleting) { book in
             Button("Remove", role: .destructive) { model.delete(book) }
             Button("Cancel", role: .cancel) {}
@@ -120,6 +122,16 @@ struct LibraryView: View {
                     }
                 }
             }
+            if !Assistant.shared.painters.isEmpty, case let bare = shown.filter({ $0.coverStyle == nil }), !bare.isEmpty {
+                Button { drawing = CoverQueue(books: bare) } label: {
+                    if room == .tall {
+                        Image(systemName: "paintbrush.pointed").font(.system(size: 16)).foregroundStyle(Palette.ink).frame(width: 44, height: 44).contentShape(.rect)
+                    } else {
+                        Label("Draw covers", systemImage: "paintbrush.pointed").font(.folio(14)).foregroundStyle(Palette.ink).frame(minHeight: 44)
+                    }
+                }
+                .accessibilityLabel("Draw covers").accessibilityIdentifier("draw-covers")
+            }
             Menu {
                 @Bindable var prefs = Preferences.shared
                 Picker("Order", selection: $prefs.sort) { ForEach(Sort.allCases) { Text($0.name).tag($0) } }
@@ -136,6 +148,8 @@ struct LibraryView: View {
 
     @ViewBuilder private func menu(_ book: Book) -> some View {
         Button("Details", systemImage: "info.circle") { editing = book }
+        if !Assistant.shared.painters.isEmpty { Button("Draw a cover", systemImage: "paintbrush.pointed") { drawing = CoverQueue(books: [book]) } }
+        if book.coverStyle != nil { Button("Bring back the first cover", systemImage: "arrow.uturn.backward") { Task { await model.restoreCover(book.id) } } }
         Button(book.favorite ? "Remove from favorites" : "Add to favorites", systemImage: book.favorite ? "star.slash" : "star") {
             var b = book
             b.favorite.toggle()
@@ -268,7 +282,7 @@ private struct Cover: View {
         .clipShape(.rect(cornerRadius: 3))
         .accessibilityHidden(true)
         .task(id: book.cover) {
-            guard let base64 = book.cover?.split(separator: ",").last, let data = Data(base64Encoded: String(base64)) else { return }
+            guard let base64 = book.cover?.split(separator: ",").last, let data = Data(base64Encoded: String(base64)) else { return image = nil }
             image = UIImage(data: data)
         }
     }
