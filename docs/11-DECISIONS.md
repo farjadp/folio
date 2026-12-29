@@ -272,7 +272,13 @@ Nine branches merged on top of build 3: covers (ADR55), a sheet beside EPUB (ADR
 - **Seal version 2** (packed) everywhere. The extension still sends its small arrivals as version 1, on purpose.
 - **Lost ink on the web, found and fixed.** A mouse or trackpad stroke that started right after the ink bar appeared was not drawn or saved: the pen was picked up a moment after its bar. On a busy computer 10 of 12 runs lost the first stroke. A stylus was not affected. Now 20 of 20 for each of INK-01, INK-02 (new, presses in the same instant) and PRD 1. The iPad and iPhone use other code.
 
-@@EVIDENCE@@
+Evidence, all on one Mac, Xcode 27.3, simulators with iOS and iPadOS 27.2:
+
+- FolioKit 181 passed, none skipped, with the real local server and with 25 libraries that the earlier apps wrote themselves (19 by build 3, 6 by the app with notebooks). Each went to version 6 with every row unchanged, then connected, and a second device got the same library with the same files. Installing this app over build 3 on a simulator opened its library.
+- UI tests with the local server: iPad 74 passed, 14 skipped; iPhone 60 passed, 28 skipped; none failed. All skipped tests are for the other device, except the test with two apps at once on one server, which was run by itself and passed on both.
+- `packages/core` 200, `packages/sync` 100, extension 23, site 9 and web 26 unit tests; sync in a real browser database 4. In Chromium: web 23, website 19, web with server 17, extension 20 (build 1234, not the pinned 1243). Release build for a device, unsigned.
+- Two iPhone tests had failed earlier, `CoverTests` and `EpubReadingTests.testOnASmallScreen`, while the Mac was overloaded (load 300 to 600 on 16 cores). The EPUB test then passed 3 of 3 unchanged, and saving a cover took about a second. A further failure in `CoverTests` was in the test: a phone scrolls back to the finished cover, so the button must be looked for again. One check in the extension's tests had no time limit of its own and got 10 s.
+- Not tested: a real iPad or iPhone, a real Apple Pencil or camera, Cloudflare with R2, the owner's own library, the purchased fonts in this build.
 
 ### ADR56, the reader's own server on iPad and iPhone, 2026-12-28
 
