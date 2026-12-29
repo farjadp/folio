@@ -31,6 +31,7 @@ Built on the iPad (ADR43). The types are in `packages/core/src/types.ts`, the ru
 
 - A margin has the id `margin~<edition>~<page>`, so two devices that write beside the same pages make one margin. `page` is the first page of the printed opening: 0 for the cover, then 1, 3, 5.
 - x, y and width of a `SheetStroke` are parts of the paper width. y has no upper limit, because the paper grows. A wider margin therefore shows the same writing larger.
+- A sheet beside EPUB text has an `epub` anchor (ADR48). Its `page` is 0, so its place comes from the anchor, never from `page`.
 - `paperStyle` is any string. An unknown one is kept and shown as plain paper.
 - A stroke needs its sheet. Removing a sheet removes its ink.
 - Database version 3 on the iPad adds the tables `sheets` and `sheetInk` and changes no old table. A backup carries them as the optional keys `sheets` and `sheetInk`, and its version stays 1.
