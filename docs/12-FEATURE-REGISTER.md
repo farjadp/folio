@@ -45,5 +45,8 @@ R05 in part: a margin for each printed opening and inserted sheets, for PDF, on 
 ## EPUB on iPad and iPhone, simulator only, 2026-12-28
 Built for EPUB too: R01 (EPUB 2 and 3, one page or two, both directions, resume, contents, footnotes, tables, MathML, links), R02 as for PDF, R03 (contents, slider, search, bookmarks), R06 in part (highlight, underline, typed notes, notebook with jumps back), R08 (font, size, line spacing, margins, the book's own style kept), reading statistics and backup. Not built for EPUB: R04 (ink, see ADR46) and AI. Tests: `EpubTests`, `EpubReadingTests`, and `epub-text.test.ts` in `packages/core` with the shared fixture `epub-text-v1.json`.
 
+## Several devices, simulator only, 2026-12-28
+R26 in part: books, notes, ink, margins, sheets, placed items, pictures and reading places are the same on iPad and iPhone, through the reader's own server. Optional. Notebooks wait until they come to the app. Collections, statistics and settings do not sync. Evidence: ADR56 in 11.
+
 ## Traceability
 R01–R06: 04 and 05; R07–R11: 05 and 06; R12–R14: 03–05; R15–R24: 03 and 07; R25–R29: 02, 08, 09; R30: deferred. Backlog in 10 covers initial gates and selected later work; remaining features require individual acceptance criteria before scheduling. This register is not a commitment to implement all P1–P3 features.

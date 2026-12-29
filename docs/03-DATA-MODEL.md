@@ -42,6 +42,14 @@ Placed items, built on the iPad (ADR44), fixture `fixtures/items-v1.json`.
 - `asset` holds the checksum, type and size of a picture. The file is `pictures/<sha256>` in the library and in a backup. A picture that no item uses is deleted when the library opens the next time, because Undo may need it until then.
 - Database version 4 adds the table `sheetItems` and changes no old table. A backup has the optional key `sheetItems`.
 
+## Sync
+
+Built on the iPad and iPhone (ADR56), described in [13-ACCOUNT-SYNC](13-ACCOUNT-SYNC.md).
+
+- Database version 6 adds tables for sync and changes no old table. They stay empty until a server is connected.
+- A row that sync writes keeps the fields this version does not know. `Annotation.conflictOf` and `Book.source` are optional and new.
+- Sync state and keys are not in a backup. A restored library compares itself with the server as a new device does.
+
 ## Locator examples
 
 ```json

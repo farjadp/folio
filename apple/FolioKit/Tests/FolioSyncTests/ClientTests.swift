@@ -301,6 +301,7 @@ final class ClientTests: XCTestCase {
             try await host.ask("fault", ["match": "POST push", "times": 9, "how": problem == "offline" ? "after" : problem])
             let s = await d.run(.waiting, Problem(rawValue: problem)!)
             XCTAssertNotNil(s.retryAt)
+            XCTAssertEqual(s.pending, 1, "the reader sees that something waits")
             try await host.ask("heal")
             _ = await d.run()
         }

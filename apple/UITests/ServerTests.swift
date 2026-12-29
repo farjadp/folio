@@ -33,13 +33,23 @@ final class ServerTests: FolioTestCase {
     private var now: String { Date.now.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: true)) }
 
     private func state(_ app: XCUIApplication) -> XCUIElement { app.descendants(matching: .any)["state"].firstMatch }
-    private func isInSync(_ app: XCUIApplication) -> Bool { state(app).exists && state(app).label.contains("Everything is in sync") }
+    /// The state is above what was looked at last, and a list keeps only the rows on the screen.
+    private func isInSync(_ app: XCUIApplication) -> Bool {
+        if !state(app).exists, app.navigationBars["Your own server"].exists { app.swipeDown() }
+        return state(app).exists && state(app).label.contains("Everything is in sync")
+    }
     private func connected(_ code: String, language: String = "en", extra: [String: String] = [:]) throws -> XCUIApplication {
         let app = try launch(language: language, extra: extra)
         openServerPage(app)
         enter(code: code, app)
         XCTAssertTrue(state(app).waitForExistence(timeout: 20))
         return app
+    }
+    /// It comes with the first answer of the server, and stands under the state.
+    private func problem(_ app: XCUIApplication) -> XCUIElement {
+        let problem = app.descendants(matching: .any)["problem"].firstMatch
+        XCTAssertTrue(problem.waitForExistence(timeout: 30))
+        return problem
     }
     private func message(_ app: XCUIApplication) -> XCUIElement { app.descendants(matching: .any)["server-message"].firstMatch }
 
@@ -63,7 +73,8 @@ final class ServerTests: FolioTestCase {
         find(address, in: app)
         address.tap()
         address.typeText(try XCTUnwrap(host))
-        app.buttons["Done, connect"].tap()
+        // On an iPad lying down the keyboard covers the button.
+        app.typeText("\n")
         expect(message(app), "OWNER on the server does not fit this device. Copy the value again and enter it in Cloudflare.")
         try ask("owner", ["value": value])
         find(app.buttons["Done, connect"], in: app)
@@ -198,7 +209,7 @@ final class ServerTests: FolioTestCase {
         find(address, in: app)
         address.tap()
         address.typeText(try XCTUnwrap(host))
-        app.buttons["Done, connect"].tap()
+        app.typeText("\n")
         let first = app.buttons["Erase it and start again"]
         XCTAssertTrue(first.waitForExistence(timeout: 15))
         keep("s14-in-use")
@@ -218,8 +229,7 @@ final class ServerTests: FolioTestCase {
         let code = try library(file: false), app = try launch(language: "en")
         openServerPage(app)
         enter(code: code, app)
-        let problem = app.descendants(matching: .any)["problem"].firstMatch
-        find(problem, in: app)
+        let problem = problem(app)
         XCTAssertTrue(problem.label.contains("R2 is off"), problem.label)
         keep("s20-no-files")
         leave(for: "Notes", app)
@@ -242,9 +252,9 @@ final class ServerTests: FolioTestCase {
         app.switches["Keep for review"].switches.firstMatch.tap()
         app.buttons["Save"].tap()
         openServerPage(app)
-        let problem = app.descendants(matching: .any)["problem"].firstMatch
-        find(problem, in: app)
+        let problem = problem(app)
         XCTAssertTrue(problem.label.contains("The server is full"), problem.label)
+        XCTAssertFalse(app.descendants(matching: .any)["to-send"].firstMatch.label.contains("Nothing"))
         keep("s22-full")
         try ask("heal")
         app.buttons["Sync now"].tap()
@@ -289,7 +299,7 @@ final class ServerTests: FolioTestCase {
         XCTAssertTrue(add.contains("#add."))
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "persian", withExtension: "pdf"))
         try ask("offer", ["code": add, "base64": try Data(contentsOf: url).base64EncodedString(), "title": "From the browser", "source": "https://example.org/a.pdf"])
-        try ask("offer", ["code": add, "base64": Data("no book".utf8).base64EncodedString(), "title": "Not a book"])
+        try ask("offer", ["code": add, "base64": Data("%PDF-1.7 but no more than that".utf8).base64EncodedString(), "title": "Not a book"])
         for _ in 0 ..< 6 where !app.buttons["Sync now"].isHittable { app.swipeDown() }
         app.buttons["Sync now"].tap()
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 20), "the file that is no book is refused, with its reason")

@@ -81,6 +81,10 @@ struct ServerView: View {
                 .listRowBackground(Palette.sheet)
                 .listRowSeparatorTint(Palette.line)
             }
+            // The answer stands at the top, and the button that asked may be far below.
+            .onChange(of: said) { if said != nil { withAnimation { place.scrollTo("top", anchor: .top) } } }
+            // Another page now, and its first lines count: after set-up they are the code to keep.
+            .onChange(of: server.isConnected) { place.scrollTo("top", anchor: .top) }
         }
         .font(.folio(16))
         .scrollContentBackground(.hidden)
@@ -114,6 +118,7 @@ private struct WorkButton: View {
 
 // MARK: Not connected
 
+/// A sheet or a question hangs on the one row that opens it. On a section it would hang on every row, and they would close each other.
 private struct ConnectSections: View {
     @Environment(\.openURL) private var openURL
     let sync: FolioSync
@@ -139,21 +144,14 @@ private struct ConnectSections: View {
             TextField("Connection code", text: $code, prompt: Text(verbatim: "https://…/#XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"), axis: .vertical).codeField().accessibilityIdentifier("code")
                 .onSubmit { enter(code) }
             Button("Scan the QR code", systemImage: "qrcode.viewfinder") { isScanning = true }.disabled(isBusy)
+                .sheet(isPresented: $isScanning) {
+                    QrScanner { text in
+                        code = text
+                        enter(text)
+                    }
+                }
             WorkButton(title: "Connect", isBusy: isBusy && setup == nil) { enter(code) }.disabled(isBusy || code.trimmed.isEmpty).accessibilityIdentifier("connect")
         } header: { head("Connect this device") } footer: { foot("A connected device shows the code under “Add a device”. The camera is used only while you scan.") }
-        .sheet(isPresented: $isScanning) {
-            QrScanner { text in
-                code = text
-                enter(text)
-            }
-        }
-        .confirmationDialog("This server holds another library", isPresented: Binding { replacing != nil } set: { if !$0 { replacing = nil } }, titleVisibility: .visible, presenting: replacing) { this in
-            Button("Erase it and start again", role: .destructive) { isSure = this }
-        } message: { _ in Text("It was made with another code. If you go on, everything on the server is erased for good and the library on this device takes its place.") }
-        .alert("Erase the library on the server?", isPresented: Binding { isSure != nil } set: { if !$0 { isSure = nil } }, presenting: isSure) { this in
-            Button("Erase it", role: .destructive) { connect(this, replace: true) }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in Text("This cannot be undone. Notes that are only on the server are lost.") }
 
         Section {
             if let setup {
@@ -172,6 +170,13 @@ private struct ConnectSections: View {
                 TextField("Server address", text: $address, prompt: Text(verbatim: "folio-sync.example.workers.dev")).codeField().keyboardType(.URL).accessibilityIdentifier("address")
                     .onSubmit { begin() }
                 WorkButton(title: "Done, connect", isBusy: isBusy, action: begin).disabled(isBusy || address.trimmed.isEmpty)
+                    .confirmationDialog("This server holds another library", isPresented: Binding { replacing != nil } set: { if !$0 { replacing = nil } }, titleVisibility: .visible, presenting: replacing) { this in
+                        Button("Erase it and start again", role: .destructive) { isSure = this }
+                    } message: { _ in Text("It was made with another code. If you go on, everything on the server is erased for good and the library on this device takes its place.") }
+                    .alert("Erase the library on the server?", isPresented: Binding { isSure != nil } set: { if !$0 { isSure = nil } }, presenting: isSure) { this in
+                        Button("Erase it", role: .destructive) { connect(this, replace: true) }
+                        Button("Cancel", role: .cancel) {}
+                    } message: { _ in Text("This cannot be undone. Notes that are only on the server are lost.") }
             } else {
                 Button("Set up a new server") {
                     Task {
@@ -206,7 +211,7 @@ private struct ConnectSections: View {
             } catch {
                 if this.isFirst { Preferences.shared.codeIsUnsaved = false }
                 let problem = Server.problem(of: error)
-                if problem == .inUse {
+                if problem == .inUse, this.isFirst {
                     replacing = this
                 } else if problem == .wrongCode, this.isFirst {
                     said = Said(text: "OWNER on the server does not fit this device. Copy the value again and enter it in Cloudflare.", isError: true)
@@ -289,6 +294,7 @@ private struct ConnectedSections: View {
 
         Section {
             LabeledContent("State") { Text(state) }.accessibilityElement(children: .combine).accessibilityIdentifier("state")
+                .task { await list() }
             if let last = status.lastSyncedAt.flatMap({ try? Date($0, strategy: .iso8601.year().month().day().time(includingFractionalSeconds: true)) }) {
                 LabeledContent("Last sync") { Text(last, format: .dateTime.day().month().hour().minute()) }
             } else {
@@ -326,7 +332,18 @@ private struct ConnectedSections: View {
                             .font(.folio(13)).foregroundStyle(Palette.muted)
                         }
                         Spacer()
-                        if !device.isThisOne { Button("Remove", role: .destructive) { removing = device }.buttonStyle(.borderless).foregroundStyle(Palette.danger).frame(minHeight: 44) }
+                        if !device.isThisOne {
+                            Button("Remove", role: .destructive) { removing = device }.buttonStyle(.borderless).foregroundStyle(Palette.danger).frame(minHeight: 44)
+                                .confirmationDialog("Remove this device?", isPresented: Binding { removing?.id == device.id } set: { if !$0 { removing = nil } }, titleVisibility: .visible) {
+                                    Button("Remove this device", role: .destructive) {
+                                        run {
+                                            try await sync.removeDevice(device.id)
+                                            await list()
+                                            say("Device removed. If it was lost or stolen, change the connection code too.")
+                                        }
+                                    }
+                                } message: { Text("It will no longer reach the server. What it already has stays on it.") }
+                        }
                     }
                     .accessibilityElement(children: .contain).accessibilityIdentifier("device")
                 }
@@ -337,16 +354,6 @@ private struct ConnectedSections: View {
                 Text("Loading…").foregroundStyle(Palette.muted)
             }
         } header: { head("Devices") }
-        .task { await list() }
-        .confirmationDialog("Remove this device?", isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, titleVisibility: .visible, presenting: removing) { device in
-            Button("Remove this device", role: .destructive) {
-                run {
-                    try await sync.removeDevice(device.id)
-                    await list()
-                    say("Device removed. If it was lost or stolen, change the connection code too.")
-                }
-            }
-        } message: { _ in Text("It will no longer reach the server. What it already has stays on it.") }
 
         Section {
             if let shown {
@@ -366,35 +373,35 @@ private struct ConnectedSections: View {
                     }
                 }
                 Button("Change the connection code", systemImage: "arrow.triangle.2.circlepath") { isChanging = true }.disabled(prefs.codeIsUnsaved)
+                    .confirmationDialog("Change the connection code?", isPresented: $isChanging, titleVisibility: .visible) {
+                        Button("Make a new code") {
+                            run {
+                                _ = try await sync.changeCode()
+                                // The old one was kept somewhere; the new one is not yet.
+                                prefs.codeIsUnsaved = true
+                                goUp()
+                            }
+                        }
+                    } message: { Text("The present code will connect no new device. Connected devices stay connected.") }
             }
         } header: { head("Add a device") } footer: { if status.problem == .noFiles { foot("The extension cannot send books until R2 is turned on for your server.") } }
         .disabled(isBusy)
-        .confirmationDialog("Change the connection code?", isPresented: $isChanging, titleVisibility: .visible) {
-            Button("Make a new code") {
-                run {
-                    _ = try await sync.changeCode()
-                    // The old one was kept somewhere; the new one is not yet.
-                    prefs.codeIsUnsaved = true
-                    goUp()
-                }
-            }
-        } message: { Text("The present code will connect no new device. Connected devices stay connected.") }
 
         Section {
             Button("Disconnect") { isLeaving = true }
+                .confirmationDialog("Disconnect this device?", isPresented: $isLeaving, titleVisibility: .visible) {
+                    Button("Disconnect", role: .destructive) { leave("Disconnected. Your library is still here.") { try await sync.disconnect() } }
+                } message: { Text("Books and notes stay on this device and no longer sync. The copy on the server stays too.") + absent }
             Button("Delete everything on my server", role: .destructive) { isErasing = true }.foregroundStyle(Palette.danger)
+                .confirmationDialog("Delete everything on your server?", isPresented: $isErasing, titleVisibility: .visible) {
+                    Button("Delete everything", role: .destructive) { isSureToErase = true }
+                } message: { Text("All notes, files and devices are deleted from the server. Every device keeps its own library.") + absent }
+                .alert("Are you sure?", isPresented: $isSureToErase) {
+                    Button("Delete it all from the server", role: .destructive) { leave("The server is empty. The library on this device is untouched.") { try await sync.eraseServer() } }
+                    Button("Cancel", role: .cancel) {}
+                } message: { Text("This cannot be undone. All your devices stop syncing.") }
         } header: { head("Disconnect and delete") } footer: { foot("Books and notes on this device stay in both cases.") }
         .disabled(isBusy)
-        .confirmationDialog("Disconnect this device?", isPresented: $isLeaving, titleVisibility: .visible) {
-            Button("Disconnect", role: .destructive) { leave("Disconnected. Your library is still here.") { try await sync.disconnect() } }
-        } message: { Text("Books and notes stay on this device and no longer sync. The copy on the server stays too.") + absent }
-        .confirmationDialog("Delete everything on your server?", isPresented: $isErasing, titleVisibility: .visible) {
-            Button("Delete everything", role: .destructive) { isSureToErase = true }
-        } message: { Text("All notes, files and devices are deleted from the server. Every device keeps its own library.") + absent }
-        .alert("Are you sure?", isPresented: $isSureToErase) {
-            Button("Delete it all from the server", role: .destructive) { leave("The server is empty. The library on this device is untouched.") { try await sync.eraseServer() } }
-            Button("Cancel", role: .cancel) {}
-        } message: { Text("This cannot be undone. All your devices stop syncing.") }
     }
 
     /// Books that will not open once the server is gone.
@@ -453,6 +460,7 @@ private struct KeepCodeSection: View {
     var body: some View {
         Section {
             Text("It is the only way to open the library on your next device. If the code and every device are lost, nobody can open what is on the server. Keep it on paper or in your password manager.")
+                .task { await load() }
             if let code {
                 SecretText(text: code, label: "Connection code", hasQr: true)
                 VStack(alignment: .leading, spacing: 8) {
@@ -473,7 +481,6 @@ private struct KeepCodeSection: View {
                 Text("Loading…").foregroundStyle(Palette.muted)
             }
         } header: { head("Keep your connection code") }
-        .task { await load() }
     }
     private func load() async {
         problem = nil

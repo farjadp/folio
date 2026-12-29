@@ -476,7 +476,12 @@ public actor FolioSync {
         let wait = max((error as? RemoteError)?.retryAfter ?? 0, min(longestWait, firstWait * pow(2, Double(failures))) * .random(in: 0.75 ... 1.25))
         failures = min(failures + 1, 20)
         plan(wait)
-        return show { ($0.phase, $0.problem, $0.retryAt) = (.waiting, problem, options.now().addingTimeInterval(wait)) }
+        // The reader wants to know what waits above all when nothing goes.
+        let pending = try? await SyncEngine(store: store, remote: try open().remote, now: options.now).waiting()
+        return show {
+            $0.pending = pending ?? $0.pending
+            ($0.phase, $0.problem, $0.retryAt) = (.waiting, problem, options.now().addingTimeInterval(wait))
+        }
     }
 
     /// Books from the extension. Each is removed from the server only after the library has it.

@@ -173,7 +173,7 @@ Manifest: `activeTab` (address of the current tab, only on click), `scripting`, 
 
 ## 8. How each app plugs in
 
-Nothing below is built. This branch does not touch `apps/` or `apple/`.
+iPad and iPhone are built (ADR56). The website is built on its own branch (ADR54).
 
 ### Website (`apps/web`)
 
@@ -191,16 +191,13 @@ Screens: set up, enter or scan a code, show and change the code, devices with "r
 
 ### iPad and iPhone (`apple/FolioKit`)
 
-One Swift implementation serves both. Port `sync.ts`, `seal.ts` and `connect.ts` and pass the three fixture files first; then `engine.ts` (about 540 lines) and `client.ts`.
+Built, see ADR56. `FolioCore` has the contract, the merge and the engine; `FolioLibrary` the sealing, the codes and the tables; `FolioSync` the client, the Keychain and the files; `apple/App/Server.swift` and `ServerView.swift` the screens. CryptoKit only.
 
-1. Tables for entries, deletions, uploads and state in the library's own database. Record deletes in the same transaction: on the iPad that includes `changeSheetItems` and `deleteSheet` in `Library.swift`. For a sheet or a book, record only its own delete: what is recorded by itself does not come back with it. The same for notebooks, in `NotebookLibrary.swift`: `deleteNotebook`, `deleteNotebookPage`, `changeNotebookInk`, `changeNotebookItems`, and where notebooks go after 30 days. Do not record a delete when only `deletedAt` or `folded` changes.
-   When sync is on, let expired notebooks go only after a complete sync, not at the start.
-   Write rows in the order that sync gives; a page comes after its notebook. Write a `NotebookPlace` directly: the normal save refuses an older one.
-2. Compare text by UTF-16 code units, not with Swift's `String` order.
-3. Keep fields you do not know when you write a row back. New optional fields: `conflictOf`, `Book.source`.
-4. Connection, library key and device id go into the Keychain. The device id must be `ThisDeviceOnly`.
-5. Scan the QR code with the camera, or type the code. Upload with a background `URLSession`.
-6. No account exists, so Apple's rules on account deletion and Sign in with Apple should not apply; check at review. ADR36's answer about encryption must be reviewed before a build with sync ships.
+- Database version 6 adds the tables for entries, deletions, uploads and state. A delete is recorded in the transaction that deletes. Migration runs from every earlier version.
+- An unknown record type waits beside the library, with every field, and goes on to a server that starts over. When notebooks come to the iPad: add their tables to the list in `LibrarySync.swift`, and record deletes in `deleteNotebook`, `deleteNotebookPage`, `changeNotebookInk`, `changeNotebookItems` and where notebooks go after 30 days. Do not record a delete when only `deletedAt` or `folded` changes. Let expired notebooks go only after a complete sync. The waiting records then appear by themselves.
+- Everything secret is in the Keychain as `WhenUnlockedThisDeviceOnly`: the code, the library key, the device token and the device id. A restored iPad therefore connects again as a new device.
+- Uploads run while the app is open and for the short time that iOS gives an app that is left. There is no background `URLSession` and no background mode: a large book goes on when Folio is opened again, from the last complete part.
+- What comes from outside waits while a pen is on the paper or a form is open.
 
 ## 9. Evidence
 
@@ -216,7 +213,7 @@ All on one Mac on 2026-12-28. The table needs no Cloudflare account.
 - The tests use the real Worker in `workerd`, Cloudflare's runtime, with its local D1 and R2. The folder was also copied out of the repository, installed alone, built with `wrangler deploy --dry-run`, and run with `wrangler dev`; two devices then connected, synced, exchanged a file and erased the server.
 - Among the client's tests: a claim by a stranger, wrong and old codes, a removed device, lost answers, a cut upload, a full server, a server without R2, and an extension token tried on 20 other requests.
 - Three random tests, for notes, sheets and notebooks, run 60 to 300 histories on three devices with failing requests. They were also run once with 2,000 to 3,000 each. That had found one lost word, and one stroke that stayed hidden after an undo; both are fixed.
-- The merge and order cases, with sheets, items and notebooks, were also run in Swift by a throwaway program: 101 of 101 comparisons. The encryption values passed there earlier. **The connection cases have not been run in Swift.**
+- The merge and order cases, with sheets, items and notebooks, were also run in Swift by a throwaway program: 101 of 101 comparisons. The encryption values passed there earlier. Since then `apple/FolioKit` passes the three fixture files itself (ADR56).
 
 **On Cloudflare, 2026-12-28.** Deployed with Wrangler to the owner's account, without R2, and tried with made-up data from Ontario; the database was in eastern North America. The test script is not in the repository.
 
@@ -239,7 +236,7 @@ New packages, development only, pinned: `wrangler` 4.177.0 and `@cloudflare/work
 ## 10. Known limits
 
 - On Cloudflare itself, book files (R2), the extension's arrivals, the deploy button and the real limits are untested. Computing time per request there has not been read yet. The deploy button works only once this folder is on the public `main` branch.
-- No screens, no Swift, no extension. Notebooks were synced only between test libraries, never with the iPad's own tables.
+- Notebooks were synced only between test libraries, never with the iPad's own tables.
 - Only Chromium was tested for the web database.
 - A file is held in memory while it is checked, so a book of several hundred megabytes may fail on a phone.
 - The engine reads the whole library for each sync. With 20,000 strokes an idle sync took 0.4 to 1.6 s on a busy Mac; phones are slower.
@@ -271,4 +268,4 @@ New packages, development only, pinned: `wrangler` 4.177.0 and `@cloudflare/work
 | optional; Folio works without it | |
 | free within Cloudflare's limits; R2 may ask for a payment card | "free forever", "unlimited" |
 
-Not to be said yet: that sync is available. No app has it.
+Not to be said yet: that sync is available. No released app has it.

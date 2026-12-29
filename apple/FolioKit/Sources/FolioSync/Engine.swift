@@ -171,6 +171,18 @@ struct SyncEngine: Sendable {
         return report
     }
 
+    /// How many rows still have to go, without asking the server. It changes nothing.
+    func waiting() async throws -> Int {
+        let snapshot = try await store.load(only: nil)
+        guard let state = snapshot.state else { return 0 }
+        let work = Work(snapshot, state, store)
+        let changed = work.rows.count { k, data in
+            guard let e = work.entries[k] else { return true }
+            return e.dirty || e.deleted || e.print != fingerprint(data)
+        }
+        return changed + work.entries.count { k, e in work.rows[k] == nil && (e.dirty || !e.deleted && work.deletions.contains(k)) }
+    }
+
     /// Notes what changed on this device since the last run, also while signed out.
     private func prepare(_ work: Work, _ info: LibraryInfo, _ keys: LibraryKeys, firstRound: Bool) async throws -> Bool {
         // Later rounds have moved past `info` themselves.

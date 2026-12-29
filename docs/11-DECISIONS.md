@@ -53,6 +53,7 @@ For every final ADR record context, alternatives, chosen option, consequences, e
 | ADR46 | Built from spike S03 | EPUB on the iPad is set by `WKWebView` with CSS columns, with book scripts off, no network and our own allowlist. TextKit and Readium were compared and not chosen. The paper page turn of ADR34 is kept, on pictures of the page. Freehand ink on EPUB is not built | [S03 result](#s03-result-epub-on-the-ipad-2026-12-28), `apple/Spikes/epub` |
 | ADR47 | Built | The EPUB reader on the iPad keeps a place as an offset in the text of a chapter, never as a page number. Page numbers count inside the chapter, the bar shows the percent of the whole book. The visible page is live text; a second, hidden page draws pictures of the current, next and previous opening for the turning paper. A note whose words are not found is never moved by itself: it stays in the list with a mark until the reader selects its new place. A web address in a book opens only after a question that shows it in full. The type settings are kept on the iPad, not in the backup | `apple/App/EpubReader.swift`, `EpubPages.swift`, `EpubReaderView.swift` |
 | ADR53 | Built, web and iPad | A PDF whose first five pages hold fewer than 100 letters, like a scan, takes its direction from the title and the file name as well: one of them in Persian is enough. With more text the text alone decides. The guess is made once, when a book is added; books already in the library are not changed. A Persian book with only Latin names, or whose text layer holds wrong Latin letters, still opens left to right. The reader corrects it under Details, "Pages turn", on the web «جهت ورق زدن» | `guessPdfDirection` in both cores with the same cases, `testAScanTakesItsDirectionFromItsNames`, web e2e. The limit of 100 is a choice, not measured on real books |
+| ADR56 | Built on iPad and iPhone, local server only | **The reader's own server.** The contract of ADR39 in Swift, with CryptoKit only. Optional, one page in Settings; no account, no background mode. Files come when a book is opened. An unknown record type waits beside the library and is never lost. **Not yet run on a real device or against Cloudflare.** The number is 56 because 53 to 55 were taken meanwhile | See "ADR56" below |
 
 ### Result on iPhone, 2026-12-28
 
@@ -235,3 +236,38 @@ Xcode 27.3, iPad Pro 11-inch (M5) simulators with iPadOS 27.2. No real iPad.
 
 1. Page sound in Silent Mode. Recommended: keep it muted, as for other quiet effects. The other way is the `playback` category.
 2. A share extension. It would take several files at once and files without an ending, and save them without leaving Telegram. It needs a new app identifier and an app group in the owner's Apple account, and one more target to maintain. Recommended: wait until one book at a time is a real nuisance.
+
+### ADR56, the reader's own server on iPad and iPhone, 2026-12-28
+
+**Choices**
+
+- **Deletes** are recorded in the transaction that deletes, by the library itself, so no screen can forget it. Nothing is recorded before a server is connected.
+- **An open page or form comes first.** What arrives waits until the pen is lifted and the form is closed. Then the page is drawn again. A changed reading place does not move a page that is open.
+- **Two versions of one note** are both kept. The second is marked "Another version".
+- **Delete against edit:** the edit wins, so nobody's words disappear.
+- **Files.** The library shows every book at once; a file is fetched when its book is opened. A backup first fetches what is missing, and says so if it cannot.
+- **Code.** It is shown once after set-up and asks for its last five characters. Later it is behind a button, hidden when the app is not in front, and copied for two minutes on this device only.
+- **Camera.** Asked for only when "Scan the QR code" is pressed. Typing always works.
+- **Extension.** A sent file goes through the same import as any other. A refused one is reported with its reason and removed from the server.
+- **Leaving.** "Disconnect" and "Delete everything on my server" both leave the library here. The second asks twice.
+- **Another library on the server** is replaced only after two questions.
+
+**What changes for the App Store.** App Store Connect was not touched. The owner decides both before a build with sync goes out.
+
+- *App Privacy.* Apple counts data as collected when it leaves the device and the developer or a partner can reach it for longer than the request needs ([App privacy details](https://developer.apple.com/app-store/app-privacy-details/)). The library goes, sealed, to a server that the reader runs; the maker of Folio has no access. So "Data Not Collected" can probably stay. Apple does not describe this case, so this is our reading, not Apple's answer. What must change is the text: the privacy policy, the description and the review notes may no longer say that nothing leaves the device except AI requests. Say: "If you connect your own server, your library is sent there, sealed on your device. We cannot reach it."
+- *Encryption.* The answer in ADR36, "no encryption of its own, SHA-256 and HTTPS only", is no longer true: the app seals data with AES-GCM and derives keys with HKDF. Both come from CryptoKit, part of the system; nothing of our own and no library. `ITSAppUsesNonExemptEncryption` is still `false`, as Apple asks for exempt encryption ([key](https://developer.apple.com/documentation/bundleresources/information-property-list/itsappusesnonexemptencryption)). **Whether sealing with CryptoKit is exempt was not confirmed.** Go through the questions in App Store Connect with these facts before the next upload; the guide also speaks of a yearly report ([export rules](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations)).
+- *Review notes.* The reviewer needs no server: every function works without one. Say what the camera is for.
+
+**Connecting real devices** (owner; nothing of this was done)
+
+1. Install a build of this branch on both devices. Make a `.folio` backup on each first.
+2. iPad with the library: Settings, "Your own server", "Set up a new server". Send the setup value to the Mac.
+3. On the Mac, in `services/sync`: `npx wrangler secret put OWNER`, and paste the value. The server that is deployed already is empty and closed until then.
+4. iPad: enter the address of the server, "Done, connect". Write the code down and type its last five characters.
+5. Wait for "Everything is in sync". Without R2 the page says that files stay here. To send books too: turn on R2 in Cloudflare, add the bucket (`services/sync/README.md`), deploy again, "Sync now".
+6. iPad: "Show the connection code". iPhone: "Scan the QR code".
+7. Without R2, add the same file on the iPhone: the notes are then in it.
+
+**Evidence**
+
+EVIDENCE
