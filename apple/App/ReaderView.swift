@@ -23,19 +23,20 @@ struct ReaderView: View {
     var body: some View {
         Group {
             if let reader {
-                VStack(spacing: 0) {
+                MarginHost(book: book, reader: reader) { VStack(spacing: 0) {
                     if !app.isFocused { bar(reader) }
                     ZStack {
                         PdfPages(
-                            reader: reader, theme: prefs.theme, tinted: prefs.tintsPages, singlePage: prefs.singlePage, tool: reader.ink.tool, fingerDraws: prefs.fingerDraws
+                            reader: reader, theme: prefs.theme, tinted: prefs.tintsPages, singlePage: prefs.singlePage, tool: reader.ink.tool, fingerDraws: prefs.fingerDraws && !reader.ink.isPencilOnly
                         )
-                        .ignoresSafeArea(edges: .bottom)
+                        // Above the slider there is nothing to ignore, and a keyboard for the margin would make the book taller.
+                        .ignoresSafeArea(edges: app.isFocused || reader.count == 1 ? .bottom : [])
                         turnButtons(reader)
                     }
                     .overlay(alignment: .bottom) { tools(reader).padding(.bottom, 16) }
                     .overlay(alignment: .topTrailing) { if app.isFocused { leaveFocus } }
                     if reader.count > 1, !app.isFocused { slider(reader) }
-                }
+                } }
                 .inspector(isPresented: Binding { panel != nil } set: { if !$0 { panel = nil } }) {
                     Group {
                         switch panel {
@@ -95,11 +96,11 @@ struct ReaderView: View {
         }
         reader.onTurn = { [meter] in meter.turned($0) }
         reader.onSign = { [meter] in meter.sign() }
-        reader.ink.onChange = { [app] in app.changeInk(add: $0, remove: $1) }
+        reader.ink.onChange = { [app, book] in app.changeInk(of: book, add: $0, remove: $1) }
         meter.begin(book.edition.id) { [app] in app.save($0) }
         self.reader = reader
         reader.draw(app.notes(of: book))
-        Task { reader.ink.load(await app.ink(of: book), editionId: book.edition.id) }
+        Task { reader.ink.load(await app.ink(of: book)) }
         Sound.shared.setReading(true)
         UIApplication.shared.isIdleTimerDisabled = prefs.staysAwake
     }
@@ -123,13 +124,19 @@ struct ReaderView: View {
             tool("Contents", "list.bullet", .contents)
             tool("Search in the book", "magnifyingglass", .search)
             tool("Notes", "note.text", .notes)
+            MarginButton(reader: reader)
             icon("Pen", "pencil.tip.crop.circle", on: reader.ink.tool != nil) { reader.ink.tool = reader.ink.tool == nil ? .pen : nil }
             if Assistant.shared.isReady { tool("Ask", "sparkles", .ask) }
             Menu {
                 @Bindable var prefs = Preferences.shared
                 Picker("Paper", selection: $prefs.theme) { ForEach(Theme.allCases) { Text($0.name).tag($0) } }
-                Toggle("Color the pages too", isOn: $prefs.tintsPages)
-                Toggle("One page at a time", isOn: $prefs.singlePage)
+                Group {
+                    Toggle("Color the pages too", isOn: $prefs.tintsPages)
+                    Toggle("One page at a time", isOn: $prefs.singlePage)
+                    if Hand.isHere { Toggle("My words in handwriting", isOn: $prefs.handwriting) }
+                }
+                // Without this a menu shows them dimmed, and they cannot be tapped.
+                .toggleStyle(.automatic)
             } label: { symbol("textformat.size", on: false) }
                 .accessibilityLabel("Appearance")
             icon("Focus", "arrow.up.left.and.arrow.down.right", on: false) {
@@ -171,8 +178,10 @@ struct ReaderView: View {
     }
 
     @ViewBuilder private func tools(_ reader: PdfReader) -> some View {
-        if reader.ink.tool != nil {
-            InkBar(ink: reader.ink)
+        if reader.margin.isPanel {
+            // The panel over the book has its own.
+        } else if reader.ink.tool != nil {
+            InkBar(book: book, reader: reader)
         } else if let picked = reader.picked, !picked.parts.isEmpty {
             HStack(spacing: 4) {
                 ForEach(AnnotationColor.allCases, id: \.self) { color in
@@ -271,7 +280,7 @@ struct ReaderView: View {
             .environment(\.layoutDirection, reader.isRTL ? .rightToLeft : .leftToRight)
             .padding(.horizontal, 28)
             .frame(height: 52)
-            .background(Palette.ivory)
+            .background(Palette.ivory.ignoresSafeArea(edges: .bottom))
     }
 }
 

@@ -37,6 +37,7 @@ final class PdfReader {
     /// A web address in the book that was tapped. Nothing opens until the reader agrees.
     var link: URL?
     let ink = InkBook()
+    let margin = MarginState()
     @ObservationIgnored var onMove: (Int, Int) -> Void = { _, _ in }
     /// Pages left behind by turning forward or back.
     @ObservationIgnored var onTurn: (Int) -> Void = { _ in }
@@ -67,7 +68,8 @@ final class PdfReader {
     func canTurn(forward: Bool) -> Bool { target(forward: forward) != nil }
     /// Turns by itself, for buttons and keys. A finger moves the paper through `turner`.
     func turn(forward: Bool) {
-        guard canTurn(forward: forward) else { return }
+        // A page does not go over under a pencil that is writing.
+        guard canTurn(forward: forward), !ink.isWriting else { return }
         if let turner { turner.turn(forward: forward) } else { commit(forward: forward, seconds: 0.3) }
     }
 
@@ -84,6 +86,7 @@ final class PdfReader {
     var opening: Opening { Opening(at: page, count: count, twoUp: twoUp) }
 
     func go(to wanted: Int, show: ((@escaping () -> Void) -> Void)? = nil) {
+        ink.end()
         let to = Spread.start(of: min(max(wanted, 0), count - 1), twoUp: twoUp)
         if show == nil { turner?.stop() }
         if let sheet = document.page(at: to) {
@@ -169,7 +172,14 @@ final class PdfReader {
             pages.insert(page)
             return mark
         }
+        repaint(pages)
+    }
+
+    /// PDFKit keeps the drawn page after `annotationsChanged` and paints it again only when the whole view asks for it.
+    func repaint(_ pages: Set<PDFPage>) {
+        guard !pages.isEmpty else { return }
         for page in pages { view?.annotationsChanged(on: page) }
+        view?.setNeedsDisplay()
         turner?.pagesChanged()
     }
 
@@ -235,7 +245,7 @@ private final class TintedPage: PDFPage {
         // where multiply has nothing to work on and the color hides the words.
         context.saveGState()
         transform(context, for: box)
-        for mark in annotations { (mark as? MarkAnnotation)?.paint(in: context) }
+        for mark in annotations { (mark as? PaintedMark)?.paint(in: context) }
         context.restoreGState()
     }
 
@@ -261,7 +271,12 @@ private final class TintedPage: PDFPage {
     }
 }
 
-private final class MarkAnnotation: PDFAnnotation {
+/// Belongs to the drawing of its page, so it also goes over with a turning page.
+protocol PaintedMark: PDFAnnotation {
+    func paint(in context: CGContext)
+}
+
+private final class MarkAnnotation: PDFAnnotation, PaintedMark {
     let noteId: String
     let lines: [CGRect]
     private let kind: AnnotationType
@@ -308,8 +323,8 @@ struct PdfPages: UIViewRepresentable {
         PageTint.shared.theme = tinted ? theme : nil
         return PagesView(reader: reader, singlePage: singlePage)
     }
-    func updateUIView(_ view: PagesView, context _: Context) {
-        view.apply(tint: tinted ? theme : nil, desk: UIColor(Paper.of(theme).desk), singlePage: singlePage, tool: tool, fingerDraws: fingerDraws)
+    func updateUIView(_ view: PagesView, context: Context) {
+        view.apply(tint: tinted ? theme : nil, desk: UIColor(Paper.of(theme).desk), singlePage: singlePage, besideMargin: context.environment.isBesideMargin, tool: tool, fingerDraws: fingerDraws)
     }
 }
 
@@ -318,6 +333,9 @@ final class PagesView: UIView, PDFViewDelegate, UIGestureRecognizerDelegate, PDF
     private let pdf = PDFView()
     private var laidOut = CGSize.zero
     private var singlePage: Bool
+    private var besideMargin = false
+    private var isDrawing = false
+    private var settling: Task<Void, Never>?
     private let pen = PenGesture()
     private var drawingOn: InkSheet?
     private var fingerDraws = false
@@ -373,7 +391,7 @@ final class PagesView: UIView, PDFViewDelegate, UIGestureRecognizerDelegate, PDF
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
-    func apply(tint: Theme?, desk: UIColor, singlePage: Bool, tool: InkBook.Tool?, fingerDraws: Bool) {
+    func apply(tint: Theme?, desk: UIColor, singlePage: Bool, besideMargin: Bool, tool: InkBook.Tool?, fingerDraws: Bool) {
         pdf.backgroundColor = desk
         let paper: UIColor = switch tint {
         case .dark: UIColor(Color(hex: 0x0D2438))
@@ -392,8 +410,9 @@ final class PagesView: UIView, PDFViewDelegate, UIGestureRecognizerDelegate, PDF
             pictures?.forget()
             setNeedsLayout()
         }
-        if self.singlePage != singlePage {
+        if self.singlePage != singlePage || self.besideMargin != besideMargin {
             self.singlePage = singlePage
+            self.besideMargin = besideMargin
             laidOut = .zero
             setNeedsLayout()
         }
@@ -412,14 +431,20 @@ final class PagesView: UIView, PDFViewDelegate, UIGestureRecognizerDelegate, PDF
         laidOut = bounds.size
         sheet?.finish(fade: false)
         pictures?.forget()
-        let two = !singlePage && bounds.width > bounds.height * 1.1 && reader.count > 1
+        let two = !singlePage && MarginLayout.showsTwoPages(width: bounds.width, height: bounds.height, besideMargin: besideMargin) && reader.count > 1
         pdf.displayMode = two ? .twoUp : .singlePage
         pdf.autoScales = true
         if let page = reader.document.page(at: Spread.start(of: reader.page, twoUp: two)) { pdf.go(to: page) }
         // SwiftUI may be in the middle of an update here.
         Task {
             reader.layout(twoUp: two)
-            settled()
+            restEdges()
+        }
+        // While the margin is being dragged the size changes many times. The pictures for the next turn wait for the last one.
+        settling?.cancel()
+        settling = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(120))
+            if !Task.isCancelled { self?.settled() }
         }
     }
 
@@ -436,6 +461,10 @@ final class PagesView: UIView, PDFViewDelegate, UIGestureRecognizerDelegate, PDF
         let point = tap.location(in: pdf)
         reader.onSign()
         guard !pen.isEnabled, let page = pdf.page(for: point, nearest: false) else { return }
+        if let sheet = reader.margin.sheet(at: pdf.convert(point, to: page), on: page) {
+            reader.margin.tapped = sheet
+            return
+        }
         reader.tapped = reader.note(at: pdf.convert(point, to: page), on: page)
     }
 
@@ -625,7 +654,7 @@ final class PagesView: UIView, PDFViewDelegate, UIGestureRecognizerDelegate, PDF
 
     override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
         guard gesture === pan else { return super.gestureRecognizerShouldBegin(gesture) }
-        guard style == .curl, !isZoomedIn, !(pen.isEnabled && fingerDraws) else { return false }
+        guard style == .curl, !isZoomedIn, !(pen.isEnabled && fingerDraws), !reader.ink.isWriting else { return false }
         let speed = pan.velocity(in: self)
         guard abs(speed.x) > abs(speed.y) * 1.2 else { return false }
         // The handles of a selection are dragged too.
@@ -654,18 +683,19 @@ final class PagesView: UIView, PDFViewDelegate, UIGestureRecognizerDelegate, PDF
         }
         switch pen.state {
         case .began:
-            guard let start = pen.fresh.first, let page = pdf.page(for: start.point, nearest: false) else { return }
+            guard !reader.ink.isWriting, let start = pen.fresh.first, let page = pdf.page(for: start.point, nearest: false) else { return }
             let index = reader.document.index(for: page)
             drawingOn = reader.ink.sheets.allObjects.first { $0.page == index && $0.window != nil }
-            reader.ink.begin(page: index, points: points(on: page))
+            isDrawing = true
+            reader.ink.begin(on: .page(index), points(on: page))
         case .changed:
             guard let index = drawingOn?.page, let page = reader.document.page(at: index) else { return }
             reader.ink.extend(points(on: page))
-        case .ended:
-            reader.ink.end()
-            drawingOn = nil
         default:
-            reader.ink.cancel()
+            // The stroke may be on the margin, where another hand is writing.
+            guard isDrawing else { return }
+            if pen.state == .ended { reader.ink.end() } else { reader.ink.cancel() }
+            isDrawing = false
             drawingOn = nil
         }
         reader.onSign()

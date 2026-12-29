@@ -52,6 +52,18 @@ enum Sort: String, CaseIterable, Identifiable {
     }
 }
 
+enum NotebookSort: String, CaseIterable, Identifiable {
+    case recent, title, mine
+    var id: String { rawValue }
+    var name: LocalizedStringKey {
+        switch self {
+        case .recent: "Last used"
+        case .title: "Title"
+        case .mine: "My order"
+        }
+    }
+}
+
 enum Ambience: String, CaseIterable, Identifiable {
     case off, rain, brown
     var id: String { rawValue }
@@ -99,8 +111,19 @@ final class Preferences {
     var textSize: TextSize { didSet { store.set(textSize.rawValue, forKey: "textSize") } }
     var singlePage: Bool { didSet { store.set(singlePage, forKey: "singlePage") } }
     var sort: Sort { didSet { store.set(sort.rawValue, forKey: "sort") } }
+    var notebookSort: NotebookSort { didSet { store.set(notebookSort.rawValue, forKey: "notebookSort") } }
     var markColor: AnnotationColor { didSet { store.set(markColor.rawValue, forKey: "markColor") } }
     var fingerDraws: Bool { didSet { store.set(fingerDraws, forKey: "fingerDraws") } }
+    /// The margin beside the book: open, its part of the room, and whether it lies on the other side than usual.
+    var marginOpen: Bool { didSet { store.set(marginOpen, forKey: "marginOpen") } }
+    var marginShare: Double { didSet { store.set(marginShare, forKey: "marginShare") } }
+    var marginFlipped: Bool { didSet { store.set(marginFlipped, forKey: "marginFlipped") } }
+    /// Text boxes, pictures and stickers beside the pen.
+    var advancedWriting: Bool { didSet { store.set(advancedWriting, forKey: "advancedWriting") } }
+    /// The reader's own words in the handwriting font, when this app has one.
+    var handwriting: Bool { didSet { store.set(handwriting, forKey: "handwriting") } }
+    /// For the next inserted sheet.
+    var paperStyle: PaperStyle { didSet { store.set(paperStyle.rawValue, forKey: "paperStyle") } }
     var staysAwake: Bool { didSet { store.set(staysAwake, forKey: "staysAwake") } }
     var turnStyle: TurnStyle { didSet { store.set(turnStyle.rawValue, forKey: "turnStyle") } }
     var pageSound: Bool { didSet { store.set(pageSound, forKey: "pageSound") } }
@@ -121,8 +144,20 @@ final class Preferences {
         textSize = choice("textSize", .normal)
         singlePage = flag("singlePage", false)
         sort = choice("sort", .recent)
+        notebookSort = choice("notebookSort", .recent)
         markColor = choice("markColor", .sun)
         fingerDraws = flag("fingerDraws", !UIPencilInteraction.prefersPencilOnlyDrawing)
+        var opensMargin = true
+        #if DEBUG
+        // Older tests touch the book at places that a margin would move.
+        opensMargin = ProcessInfo.processInfo.environment["FOLIO_TEST_NO_MARGIN"] == nil
+        #endif
+        marginOpen = flag("marginOpen", opensMargin)
+        marginShare = store.object(forKey: "marginShare") as? Double ?? MarginLayout.share
+        marginFlipped = flag("marginFlipped", false)
+        advancedWriting = flag("advancedWriting", false)
+        handwriting = flag("handwriting", true)
+        paperStyle = choice("paperStyle", .ruled)
         staysAwake = flag("staysAwake", false)
         turnStyle = choice("turnStyle", .curl)
         // Obeys the silent switch, see Sound.

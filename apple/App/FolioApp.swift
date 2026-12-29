@@ -28,9 +28,11 @@ struct RootView: View {
                 if let book = model.openBook {
                     ReaderView(book: book, file: model.file(of: book), start: model.target ?? model.positions[book.edition.id]?.locator.pageIndex)
                         .id("\(book.id) \(book.direction.rawValue) \(model.target ?? -1)")
+                } else if let open = model.shelf.open {
+                    NotebookView(open: open).id(open.id)
                 } else {
                     switch model.screen {
-                    case .library: LibraryView()
+                    case .library: LibraryRoom()
                     case .notes: NotesView()
                     case .statistics: StatisticsView()
                     case .settings: SettingsView()
@@ -72,6 +74,8 @@ private struct Rail: View {
         .padding(.vertical, 18)
         .frame(width: 88)
         .frame(maxHeight: .infinity)
+        // With a keyboard the buttons need more height than is offered. An overlay does not push the window up for that.
+        .modifier(AnyHeight())
         // The clock and the battery sit half over the rail and half over the page, in one dark color. So navy stays below them.
         .background(Palette.navy.ignoresSafeArea(edges: [.horizontal, .bottom]))
         .ignoresSafeArea(.keyboard)
@@ -95,4 +99,8 @@ private struct Rail: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(active ? .isSelected : [])
     }
+}
+
+private struct AnyHeight: ViewModifier {
+    func body(content: Content) -> some View { GeometryReader { place in content.frame(height: place.size.height) }.frame(width: 88) }
 }

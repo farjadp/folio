@@ -1,0 +1,24 @@
+{
+  "name": "folio-sync",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A small sync server for one person's Folio library, in their own Cloudflare account",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261217.1",
+    "typescript": "7.1.2",
+    "wrangler": "4.177.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "OWNER": { "description": "Folio shows this setup value: Settings, Your own server, Set up. It is not a password." },
+      "DB": { "description": "Notes, places and ink, sealed. Folio cannot be read here." },
+      "FILES": { "description": "Book files, sealed." }
+    }
+  }
+}

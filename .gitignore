@@ -11,3 +11,5 @@ xcuserdata
 DerivedData
 *.xcresult
 apps/site/src/fonts/*.ttf
+apple/App/Hand/*.ttf
+apple/App/Hand/*.otf
