@@ -163,6 +163,25 @@ class Work {
   }
 }
 
+/**
+ * For a library that moves to another server: the rows that only wait beside it, for their book or for an app that can
+ * show them. They may be nowhere else, so they are offered there like the rows of the library itself. Not those that
+ * the reader deleted, alone or with their book.
+ */
+export async function waitingRows(snapshot: Snapshot & { state: SyncState }, keys: LibraryKeys, device: string): Promise<[LocalKey, Entry][]> {
+  const work = new Work(snapshot, SYNC_TYPES);
+  const rows = [...work.entries].filter(([k, e]) => !e.deleted && e.data && !work.rows.has(k) && !work.deletions.has(k) && work.deletedAround(e) === undefined);
+  return Promise.all(
+    rows.map(async ([k, { type, id, edition, sheet, at, data }]): Promise<[LocalKey, Entry]> => [
+      k,
+      {
+        type, id, name: await recordKey(keys, type, id), edition, ...(sheet !== undefined && { sheet }), clock: { [device]: 1 }, rev: 1, at, by: device,
+        version: 0, dirty: true, sent: false, print: "", data: data!,
+      },
+    ]),
+  );
+}
+
 export interface Report {
   pulled: number;
   pushed: number;

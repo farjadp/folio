@@ -2,7 +2,7 @@ import {
   fileKey, fromHex, joinProof, libraryKeys, newRecoveryCode, newSenderKey, newToken, openRecord, parseArrival, readConnection, SealError, sealRecord,
   serverAddress, setupValue, toHex, tokenHash, unwrapLibraryKey, wrapLibraryKey, writeConnection, type Arrival, type Book, type Edition, type LibraryKeys,
 } from "@folio/core";
-import { SyncEngine, type Report } from "./engine";
+import { SyncEngine, waitingRows, type Report } from "./engine";
 import { FileSync, openFile, type Progress } from "./files";
 import { remote, RemoteError, type Fetch, type Problem, type Remote } from "./remote";
 import type { FileStore, LibraryStore, SecretStore } from "./store";
@@ -171,9 +171,12 @@ export class FolioSync {
       return this.refresh();
     }
     const keys = await libraryKeys(info.keyId, await unwrapLibraryKey(info.wrappedKey, code, info.keyId));
+    // Counting starts again too. Under the old name, a server used before would take new edits for old ones.
+    const device = crypto.randomUUID();
     await library.commit({
       startOver: other,
-      state: state && !other ? { on: true } : { on: true, server, library: info.library, device: state?.device ?? crypto.randomUUID(), cursor: 0, unread: {}, reader: "", lastSyncedAt: undefined },
+      ...(other && { entries: await waitingRows({ ...(await library.load()), state }, keys, device) }),
+      state: state && !other ? { on: true } : { on: true, server, library: info.library, device, cursor: 0, unread: {}, reader: "", lastSyncedAt: undefined },
     });
     // Replaced only now, so that a failure leaves the earlier connection as it was.
     const before = await this.secret<Connected>(CONNECTION);
