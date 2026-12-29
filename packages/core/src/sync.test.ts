@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import cases from "../fixtures/sync-v1.json";
 import {
   canonical, compareClocks, conflictId, editRecord, mergeRecords, moveToEdition, parseSyncRecord, SyncError,
-  type Annotation, type Book, type Clock, type SyncRecord,
+  type Annotation, type Clock, type Shared, type SyncRecord,
 } from "./index";
 
 type MoveCase = { name: string; type: "annotation"; data: Annotation; to: string; expect: { id: string; data: Annotation } };
-type MergeCase = { name: string; a: SyncRecord; b: SyncRecord; base?: Book; expect: { record: SyncRecord; copies: SyncRecord[] } };
+type MergeCase = { name: string; a: SyncRecord; b: SyncRecord; base?: Shared; expect: { record: SyncRecord; copies: SyncRecord[] } };
 
 describe("shared sync cases", () => {
   it.each(cases.order as unknown as { a: Clock; b: Clock; expect: string }[])("orders $a and $b", (c) => {

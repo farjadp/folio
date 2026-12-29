@@ -1,4 +1,4 @@
-import { assetOf, fileKey, FILE_PART, openPart, partCount, SealError, sealPart, toHex, type Book, type Edition, type LibraryKeys, type SheetAsset } from "@folio/core";
+import { assetOf, fileKey, FILE_PART, isItem, openPart, partCount, SealError, sealPart, toHex, type Book, type Edition, type LibraryKeys, type SheetAsset } from "@folio/core";
 import { DAY, TRASH_DAYS } from "./engine";
 import { RemoteError, type FileRemote } from "./remote";
 import type { Entry, FileStore, LibraryStore, LocalKey, RowData } from "./store";
@@ -61,7 +61,7 @@ export class FileSync {
     return sent;
   }
 
-  /** Brings the pictures of all sheets here. Returns how many are not on the server yet, or not as they should be. */
+  /** Brings the pictures of all sheets and notebooks here. Returns how many are not on the server yet, or not as they should be. */
   async fetchPictures(keys: LibraryKeys): Promise<number> {
     const { pictures } = this.files;
     if (!pictures) return 0;
@@ -99,7 +99,7 @@ export class FileSync {
     await this.store.commit({ uploaded: [name] }); // All of it came from there.
   }
 
-  /** Removes files that no book and no sheet has needed for 30 days. Call only after a complete sync. */
+  /** Removes files that no book, sheet or notebook has needed for 30 days. Call only after a complete sync. */
   async clean(keys: LibraryKeys): Promise<number> {
     const { state, entries, rows, uploaded } = await this.store.load();
     const names = await this.remote.names();
@@ -129,7 +129,7 @@ export class FileSync {
         const book = (e.deleted ? e.data : e.base) as Book | undefined;
         if (!e.deleted && !book) return undefined;
         if (book && (!e.deleted || Date.parse(e.at) > old)) wanted.add(await fileKey(keys, book.edition.sha256));
-      } else if (e.type === "sheetItem" && !e.deleted) {
+      } else if (isItem(e.type) && !e.deleted) {
         const item = rows.get(k) ?? e.data;
         if (!item) return undefined;
         const asset = assetOf(e.type, item);

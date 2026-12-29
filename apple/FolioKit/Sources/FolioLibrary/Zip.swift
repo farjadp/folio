@@ -76,6 +76,7 @@ final class ZipReader {
     private let file: Data
     private var entries: [String: Entry] = [:]
     var names: [String] { Array(entries.keys) }
+    func has(_ name: String) -> Bool { entries[name] != nil }
 
     init(url: URL) throws {
         file = try Data(contentsOf: url, options: .alwaysMapped)

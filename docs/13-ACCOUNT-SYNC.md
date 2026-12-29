@@ -69,16 +69,23 @@ One record per row: `{ v, type, id, clock, rev, at, by, deleted?, data }`. `data
 | `sheet` (margins and inserted sheets) | book | Different words on both: the later stays, the other becomes a folded sheet at the same place. An empty one gives way to words. If only fold or paper differ, no copy |
 | `sheetInk` | sheet | As `ink` |
 | `sheetItem` (text box, picture, sticker) | sheet | The later one stays. A text box with other words on both: the other one stays too, directly below it. An empty one gives way to words |
+| `notebook` | – | Joined field by field, as a book. Of two new names the later stays |
+| `notebookPage` | notebook | Joined field by field, so a page moved here and written there keeps both. Title or text changed on both: the later stays, the other becomes the next page, not put away |
+| `notebookPlace` | notebook | The later one stays |
+| `notebookInk`, `notebookItem` | page | As `sheetInk` and `sheetItem` |
 
 - `clock` counts the revisions of each device and shows whether one version was made knowing the other. Wall-clock time never decides that. "Later" means `rev`, then `at`, then device id, then text, so every device gives the same answer.
 - Deleted on one device and edited unseen on another: the edit stays.
-- A deleted book or sheet keeps its details for 30 days. If something unseen was added to it elsewhere, it returns. A reading place alone does not bring a book back.
+- A deleted book or sheet keeps its details for 30 days. If it was edited elsewhere, or something in it was, and the deleting device had not seen that, it returns whole, with all notes, ink and sheets that went with it. What the reader had deleted by itself before stays deleted. A reading place alone does not bring a book back.
+- For this, the tombstones of what was in it say `within` which delete took them, and each device keeps those rows until it knows how that delete ended. The same for sheets, notebooks and pages.
 - **A missing row is never a delete.** Only a delete that the app recorded is sent. A damaged database is filled again.
+- **Put away and deleted notebooks.** `folded`, `archived` and `deletedAt` are fields like any other. A device that deletes a notebook without having seen new writing in it takes it out of the bin again; the last page alone does not. Erased for good on one device and brought back or written in on another: the notebook returns, outside the bin.
+- Two pages may get the same `order`; then `createdAt` and `id` decide, on every device alike.
 - A margin is named after edition and page, so two devices make the same one. If both had imported the book on their own, the margins become one with both texts.
 
-**A new kind** needs its shape and name in `sync.ts`, a table in each app, and cases in the fixture. The server needs no change. An app that does not know a kind leaves it alone and reads it after an update. An app that knows it but has no table yet (the website and margins) says so with `kinds`; the records wait beside the library.
+**A new kind** needs its shape and name in `sync.ts`, a table in each app, and cases in the fixture. The server needs no change. An app that does not know a kind leaves it alone and reads it after an update. An app that knows it but has no table yet (the website, for margins and notebooks) says so with `kinds`; the records wait beside the library.
 
-**Pictures on a sheet** are files named by checksum, sealed like books, one file for all items that show it. They go up before books, and every device that can show sheets fetches them by itself. The item may arrive before its picture: the app shows a placeholder, `filesPending` stays true, and the next sync tries again. A picture that no item needs is removed from the server once it is 30 days old. A device that has it and wants it again, for example after an undo, sends it again after its next start.
+**Pictures on a sheet or notebook page** are files named by checksum, sealed like books, one file for all items that show it, also when a sheet and a notebook share it. They go up before books, and every device that can show sheets fetches them by itself. The item may arrive before its picture: the app shows a placeholder, `filesPending` stays true, and the next sync tries again. A picture that no item needs is removed from the server once it is 30 days old. A device that has it and wants it again, for example after an undo, sends it again after its next start.
 
 Without a common older version, sync cannot tell which side changed the words. So when one device rewrites a text box while another only moves it, the old words can stay as an extra box.
 
@@ -177,7 +184,7 @@ The server needs no permission, because it answers any origin and asks for a tok
 | Extension or its code stolen | Can only add | Unwanted books, and room taken until it is removed |
 | Script injected into the web app | Closed CSP; library key cannot be exported | It can read what is open, and the connection code |
 | Hostile web page aims at the hand-over | Only messages from the reader's own window and origin count | A script already inside the reader |
-| Data lost through sync | All-or-nothing writes, conflict copies, explicit deletes, 30 days for books and sheets | A note deleted knowingly is gone everywhere. **Sync is not a backup** |
+| Data lost through sync | All-or-nothing writes, conflict copies, explicit deletes, 30 days for books, sheets and notebooks | A note deleted knowingly is gone everywhere. **Sync is not a backup** |
 | Copied device state | Two texts under one revision are both kept | An app must make a new device id after a restore |
 
 ## 8. How each app plugs in
@@ -187,22 +194,24 @@ Nothing below is built. This branch does not touch `apps/` or `apple/`.
 ### Website (`apps/web`)
 
 1. In `db.ts`, open the next version of the database and call `addSyncStores(db)` in the upgrade.
-2. In `remove`, `deleteBook` and `changeInk`, add `"syncDeletions"` to the transaction and call `markDeleted(tx, type, id)`. **Without this, deletes come back.**
+2. In `remove`, `deleteBook` and `changeInk`, add `"syncDeletions"` to the transaction and call `markDeleted(tx, type, id)`; for a book, only for the book itself. **Without this, deletes come back.**
 3. Create one `FolioSync` with `idbLibrary`, `idbFiles`, `idbSecrets`, a `deviceName`, and `receive` set to the normal import. Call `start()` once, and `changed()` after each write.
 4. Refresh the open screen when `subscribe` reports the end of a sync. Read a row again before saving an edit.
 5. A book whose file is not here: offer `download(edition)`; say so when it is not complete (`notUploaded`).
 6. Show `conflictOf` copies beside the original.
 7. Call `acceptBooks` with the same import, for the extension without a server.
-8. When margins get tables, add them to `TABLES` in `idb.ts`, and `pictures` to `idbFiles`. The waiting records then appear, and the pictures follow.
+8. When margins and notebooks get tables, add them to `TABLES` in `idb.ts`, and `pictures` to `idbFiles`. The waiting records then appear, and the pictures follow.
 9. **CSP:** each owner has another address, and the policy is fixed when the site is built. Either the policy allows `connect-src https:`, which weakens the protection against a hostile book, or each owner builds the reader with their own address. To be decided before the website uses this (section 11).
 
 Screens: set up, enter or scan a code, show and change the code, devices with "remove", add an extension, turn off, delete everything.
 
 ### iPad and iPhone (`apple/FolioKit`)
 
-One Swift implementation serves both. Port `sync.ts`, `seal.ts` and `connect.ts` and pass the three fixture files first; then `engine.ts` (about 460 lines) and `client.ts`.
+One Swift implementation serves both. Port `sync.ts`, `seal.ts` and `connect.ts` and pass the three fixture files first; then `engine.ts` (about 540 lines) and `client.ts`.
 
-1. Tables for entries, deletions, uploads and state in the library's own database. Record deletes in the same transaction: on the iPad that includes `changeSheetItems` and `deleteSheet` in `Library.swift`. For a sheet or a book, its own delete is enough.
+1. Tables for entries, deletions, uploads and state in the library's own database. Record deletes in the same transaction: on the iPad that includes `changeSheetItems` and `deleteSheet` in `Library.swift`. For a sheet or a book, record only its own delete: what is recorded by itself does not come back with it. The same for notebooks, in `NotebookLibrary.swift`: `deleteNotebook`, `deleteNotebookPage`, `changeNotebookInk`, `changeNotebookItems`, and where notebooks go after 30 days. Do not record a delete when only `deletedAt` or `folded` changes.
+   When sync is on, let expired notebooks go only after a complete sync, not at the start.
+   Write rows in the order that sync gives; a page comes after its notebook. Write a `NotebookPlace` directly: the normal save refuses an older one.
 2. Compare text by UTF-16 code units, not with Swift's `String` order.
 3. Keep fields you do not know when you write a row back. New optional fields: `conflictOf`, `Book.source`.
 4. Connection, library key and device id go into the Keychain. The device id must be `ThisDeviceOnly`.
@@ -215,8 +224,8 @@ All on one Mac on 2026-12-28. The table needs no Cloudflare account.
 
 | What | Command | Result |
 |---|---|---|
-| Contract, merge, encryption, codes | `npm test -w @folio/core` | 150 passed |
-| Engine with two and three devices, margins, items, random histories; client, pictures, extension and server together | `npm test -w @folio/sync` | 84 passed |
+| Contract, merge, encryption, codes | `npm test -w @folio/core` | 188 passed |
+| Engine with two and three devices, margins, items, notebooks, random histories; client, pictures, extension and server together | `npm test -w @folio/sync` | 96 passed |
 | Extension, its own logic | `npm test -w @folio/extension` | 23 passed |
 | The built extension in Chromium with the server above and a website of test files | `npm run e2e -w @folio/extension` | 20 passed |
 | The web reader's own database in Chromium, with a reload | `npm run test:browser -w @folio/sync` | 4 passed |
@@ -224,7 +233,8 @@ All on one Mac on 2026-12-28. The table needs no Cloudflare account.
 
 - The tests use the real Worker in `workerd`, Cloudflare's runtime, with its local D1 and R2. The folder was also copied out of the repository, installed alone, built with `wrangler deploy --dry-run`, and run with `wrangler dev`; two devices then connected, synced, exchanged a file and erased the server.
 - Among the client's tests: a claim by a stranger, wrong and old codes, a removed device, lost answers, a cut upload, a full server, a server without R2, and an extension token tried on 20 other requests.
-- The merge and order cases, with sheets and items, were also run in Swift by a throwaway program: 75 of 75 comparisons. The encryption values passed there earlier. **The connection cases have not been run in Swift.**
+- Three random tests, for notes, sheets and notebooks, run 60 to 300 histories on three devices with failing requests. They were also run once with 2,000 to 3,000 each. That had found one lost word, and one stroke that stayed hidden after an undo; both are fixed.
+- The merge and order cases, with sheets, items and notebooks, were also run in Swift by a throwaway program: 101 of 101 comparisons. The encryption values passed there earlier. **The connection cases have not been run in Swift.**
 
 **On Cloudflare, 2026-12-28.** Deployed with Wrangler to the owner's account, without R2, and tried with made-up data from Ontario; the database was in eastern North America. The test script is not in the repository.
 
@@ -247,7 +257,7 @@ New packages, development only, pinned: `wrangler` 4.177.0 and `@cloudflare/work
 ## 10. Known limits
 
 - On Cloudflare itself, book files (R2), the extension's arrivals, the deploy button and the real limits are untested. Computing time per request there has not been read yet. The deploy button works only once this folder is on the public `main` branch.
-- No screens and no Swift. The extension is built, but no app can make its code or pick up its books.
+- No screens and no Swift. The extension is built, but no app can make its code or pick up its books. Notebooks were synced only between test libraries, never with the iPad's own tables.
 - The extension was tested in Chromium on one Mac only. Chrome's own permission question and the right-click menu itself were not pressed by a test. If the page that made a `blob:` file is gone, Chrome gives that file to nobody; the reader saves it and opens the saved file.
 - Only Chromium was tested for the web database.
 - A file is held in memory while it is checked, so a book of several hundred megabytes may fail on a phone.

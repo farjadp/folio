@@ -9,3 +9,5 @@ apps/extension/e2e/out
 xcuserdata
 DerivedData
 *.xcresult
+apple/App/Hand/*.ttf
+apple/App/Hand/*.otf

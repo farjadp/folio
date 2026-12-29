@@ -9,8 +9,8 @@ public struct DatabaseError: Error, CustomStringConvertible {
 /// A thin layer over the system SQLite. Not thread-safe: only the Library actor uses it.
 final class Database {
     /// Raise this and add a step in `migrate` for every change of a stored shape.
-    static let version: Int32 = 2
-    /// Tables of records that belong to one book and go away with it.
+    static let version: Int32 = 5
+    /// Tables of records that belong to one book and go away with it, made in version 2.
     static let perBook = ["bookmarks", "annotations", "ink", "sessions"]
     private var db: OpaquePointer?
 
@@ -43,6 +43,48 @@ final class Database {
                     CREATE TABLE \(table) (
                       id TEXT PRIMARY KEY, editionId TEXT NOT NULL REFERENCES books (editionId) ON DELETE CASCADE, json TEXT NOT NULL) STRICT;
                     CREATE INDEX \(table)_edition ON \(table) (editionId);
+                    """)
+                }
+            }
+            if found < 3 {
+                // Ink on a sheet has a table of its own, so nothing can take it for ink on a page.
+                try execute("""
+                CREATE TABLE sheets (
+                  id TEXT PRIMARY KEY, editionId TEXT NOT NULL REFERENCES books (editionId) ON DELETE CASCADE, json TEXT NOT NULL) STRICT;
+                CREATE INDEX sheets_edition ON sheets (editionId);
+                CREATE TABLE sheetInk (
+                  id TEXT PRIMARY KEY, editionId TEXT NOT NULL REFERENCES books (editionId) ON DELETE CASCADE,
+                  sheetId TEXT NOT NULL REFERENCES sheets (id) ON DELETE CASCADE, json TEXT NOT NULL) STRICT;
+                CREATE INDEX sheetInk_edition ON sheetInk (editionId);
+                CREATE INDEX sheetInk_sheet ON sheetInk (sheetId);
+                """)
+            }
+            if found < 4 {
+                try execute("""
+                CREATE TABLE sheetItems (
+                  id TEXT PRIMARY KEY, editionId TEXT NOT NULL REFERENCES books (editionId) ON DELETE CASCADE,
+                  sheetId TEXT NOT NULL REFERENCES sheets (id) ON DELETE CASCADE, json TEXT NOT NULL) STRICT;
+                CREATE INDEX sheetItems_edition ON sheetItems (editionId);
+                CREATE INDEX sheetItems_sheet ON sheetItems (sheetId);
+                """)
+            }
+            if found < 5 {
+                // Notebooks belong to no book, so none of these tables points at one.
+                try execute("""
+                CREATE TABLE notebooks (id TEXT PRIMARY KEY, json TEXT NOT NULL) STRICT;
+                CREATE TABLE notebookPages (
+                  id TEXT PRIMARY KEY, notebookId TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE, json TEXT NOT NULL) STRICT;
+                CREATE INDEX notebookPages_notebook ON notebookPages (notebookId);
+                CREATE TABLE notebookPlaces (
+                  notebookId TEXT PRIMARY KEY REFERENCES notebooks (id) ON DELETE CASCADE, updatedAt TEXT NOT NULL, json TEXT NOT NULL) STRICT;
+                """)
+                for table in ["notebookInk", "notebookItems"] {
+                    try execute("""
+                    CREATE TABLE \(table) (
+                      id TEXT PRIMARY KEY, notebookId TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
+                      pageId TEXT NOT NULL REFERENCES notebookPages (id) ON DELETE CASCADE, json TEXT NOT NULL) STRICT;
+                    CREATE INDEX \(table)_notebook ON \(table) (notebookId);
+                    CREATE INDEX \(table)_page ON \(table) (pageId);
                     """)
                 }
             }

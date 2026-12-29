@@ -1,4 +1,4 @@
-import type { Annotation, Book, Bookmark, InkStroke, MarginSheet, ReadingPosition, SheetItem, SheetStroke } from "./types";
+import type { Annotation, Book, Bookmark, InkStroke, MarginSheet, Notebook, NotebookPage, NotebookPlace, ReadingPosition, SheetItem, SheetStroke } from "./types";
 
 /**
  * Sync contract, version 1. Clients merge; the server only stores sealed records and never sees these shapes.
@@ -15,19 +15,34 @@ export interface SyncData {
   sheet: MarginSheet;
   sheetInk: SheetStroke;
   sheetItem: SheetItem;
+  notebook: Notebook;
+  notebookPage: NotebookPage;
+  notebookPlace: NotebookPlace;
+  notebookInk: SheetStroke;
+  notebookItem: SheetItem;
 }
 export type SyncType = keyof SyncData;
 /**
  * A new kind of record needs: its shape in SyncData, its name here, a line in dataFits, and a place in each app's store.
  * An app that does not know a kind yet leaves those records alone and reads them after an update.
  */
-export const SYNC_TYPES = ["book", "position", "bookmark", "annotation", "ink", "sheet", "sheetInk", "sheetItem"] as const satisfies readonly SyncType[];
+export const SYNC_TYPES = [
+  "book", "position", "bookmark", "annotation", "ink", "sheet", "sheetInk", "sheetItem",
+  "notebook", "notebookPage", "notebookPlace", "notebookInk", "notebookItem",
+] as const satisfies readonly SyncType[];
+/** Everything lives in a book or in a notebook. */
+export const rootOf = (type: SyncType) => (type.startsWith("notebook") ? "notebook" : "book");
+/** The paper that ink and items lie on. */
+export const paperOf = (type: SyncType) => (rootOf(type) === "notebook" ? "notebookPage" : "sheet");
 /** Others live inside these. Deleted, they keep their details for a while, in case something unseen inside needs them back. */
-export const holdsOthers = (type: SyncType) => type === "book" || type === "sheet";
-/** The sheet that a row lies on. It is shown only when that sheet is here. */
-export const sheetOf = (type: SyncType, data: SyncData[SyncType]) => (type === "sheetInk" || type === "sheetItem" ? (data as SheetStroke | SheetItem).sheetId : undefined);
+export const holdsOthers = (type: SyncType) => type === rootOf(type) || type === paperOf(type);
+const onPaper = (type: SyncType) => type === "sheetInk" || type === "notebookInk" || isItem(type);
+/** Text boxes, pictures and stickers. */
+export const isItem = (type: SyncType) => type === "sheetItem" || type === "notebookItem";
+/** The sheet or notebook page that a row lies on. It is shown only when that one is here. */
+export const sheetOf = (type: SyncType, data: SyncData[SyncType]) => (onPaper(type) ? (data as SheetStroke | SheetItem).sheetId : undefined);
 /** The picture that a row shows. Its file travels apart from the records, like a book, and can arrive later. */
-export const assetOf = (type: SyncType, data: SyncData[SyncType]) => (type === "sheetItem" ? (data as SheetItem).asset : undefined);
+export const assetOf = (type: SyncType, data: SyncData[SyncType]) => (isItem(type) ? (data as SheetItem).asset : undefined);
 
 /** How many revisions of a record each device has made. Shows whether one version was made knowing the other. */
 export type Clock = Record<string, number>;
@@ -35,7 +50,7 @@ export type Clock = Record<string, number>;
 export interface SyncRecord<T extends SyncType = SyncType> {
   v: typeof SYNC_VERSION;
   type: T;
-  /** The id of the row. For a position, the edition id. */
+  /** The id of the row. For a position, the edition id; for a notebook's place, the notebook id. */
   id: string;
   clock: Clock;
   /** Logical revision: one more than the highest revision its author had seen. Orders concurrent versions. */
@@ -46,7 +61,12 @@ export interface SyncRecord<T extends SyncType = SyncType> {
   by: string;
   /** Tombstone. */
   deleted?: true;
-  /** Null in a tombstone, except that a deleted book or sheet keeps its details until they are purged, so it can return. */
+  /**
+   * Only in a tombstone: it went because its book, notebook, sheet or page was deleted, and `count` is the revision of
+   * that delete by the same author. If that one stays after all, everything that went with it comes back.
+   */
+  within?: { type: SyncType; id: string; count: number };
+  /** Null in a tombstone, except that a deleted book, notebook, sheet or page keeps its details until they are purged, so it can return. */
   data: SyncData[T] | null;
 }
 
@@ -127,24 +147,37 @@ export const conflictId = (id: string, device: string, count: number) => `${id}~
 
 function conflictCopy<T extends SyncType>(lost: SyncRecord<T>): SyncRecord<T> {
   const id = conflictId(lost.id, lost.by, lost.clock[lost.by] ?? 0);
-  // The copy of a margin becomes a folded sheet, so no page ever has two margins. The copy of a text box lies below it.
+  return { ...lost, id, clock: { [lost.by]: 1 }, rev: 1, data: { ...(lost.data as SyncData[T]), id, ...copyMark(lost) } };
+}
+function copyMark(lost: SyncRecord) {
+  // Folded and no margin, so no page of a book ever has two margins.
+  if (lost.type === "sheet") return { kind: "sheet", folded: true };
+  // Same order, so it is the next page. Open, because pages that were put away are not in the row and not in the search.
+  if (lost.type === "notebookPage") return { folded: false };
   const item = lost.data as SheetItem;
-  const mark = lost.type === "sheet" ? { kind: "sheet", folded: true } : lost.type === "sheetItem" ? { y: item.y + item.h } : { conflictOf: lost.id };
-  return { ...lost, id, clock: { [lost.by]: 1 }, rev: 1, data: { ...(lost.data as SyncData[T]), id, ...mark } };
+  return isItem(lost.type) ? { y: item.y + item.h } : { conflictOf: lost.id };
 }
 /** What the reader wrote on a sheet or in a text box. The emoji of a sticker does not count. */
 function words(r: SyncRecord): string {
   if (r.type === "sheet") return ((r.data as MarginSheet | null)?.text ?? "").trim();
-  const item = r.type === "sheetItem" ? (r.data as SheetItem | null) : null;
+  const item = isItem(r.type) ? (r.data as SheetItem | null) : null;
   return item?.kind === "text" ? (item.text ?? "").trim() : "";
 }
-function needsCopy(winner: SyncRecord, loser: SyncRecord): boolean {
-  if (winner.type === "sheet" || winner.type === "sheetItem") return !!words(loser) && words(loser) !== words(winner);
+function needsCopy(winner: SyncRecord, loser: SyncRecord, base: Shared | undefined): boolean {
+  if (winner.type === "notebookPage") return TYPED.some((f) => typed(loser.data, f) && ![typed(winner.data, f), typed(base, f)].includes(typed(loser.data, f)));
+  if (winner.type === "sheet" || isItem(winner.type)) return !!words(loser) && words(loser) !== words(winner);
   return winner.type === "annotation" || winner.type === "bookmark";
 }
 
-/** Field by field: a side that left a field as it was gives way. Where both changed it, the later edit wins. */
-function mergeBook(winner: Book, loser: Book, base: Book): Book {
+/** Joined field by field, against the last version that both sides had. */
+export type Shared = Book | Notebook | NotebookPage;
+const byField = (type: SyncType) => type === "book" || type === "notebook" || type === "notebookPage";
+/** The reader's words on a notebook page. */
+const TYPED = ["title", "text"] as const;
+const typed = (data: unknown, field: (typeof TYPED)[number]) => String((data as NotebookPage | undefined)?.[field] ?? "").trim();
+
+/** A side that left a field as it was gives way. Where both changed it, the later edit wins. */
+function mergeFields(winner: Shared, loser: Shared, base: Shared): Shared {
   const w = winner as unknown as Record<string, unknown>;
   const l = loser as unknown as Record<string, unknown>;
   const b = base as unknown as Record<string, unknown>;
@@ -154,15 +187,27 @@ function mergeBook(winner: Book, loser: Book, base: Book): Book {
     if (value !== undefined) out[key] = value;
   }
   out.updatedAt = winner.updatedAt > loser.updatedAt ? winner.updatedAt : loser.updatedAt;
-  return out as unknown as Book;
+  return out as unknown as Shared;
+}
+function mergePage(winner: NotebookPage, loser: NotebookPage, base: NotebookPage | undefined): NotebookPage {
+  const out = base ? (mergeFields(winner, loser, base) as NotebookPage) : { ...winner };
+  // Without words on one side, those of the other stay, unless it only kept what this side took away.
+  for (const f of TYPED) if (!typed(out, f) && typed(loser, f) && typed(loser, f) !== typed(base, f)) out[f] = loser[f]!;
+  return out;
+}
+function mergeNotebook(winner: Notebook, loser: Notebook, base: Notebook | undefined): Notebook {
+  if (base) return mergeFields(winner, loser, base) as Notebook;
+  const { deletedAt, ...out } = winner;
+  // Nobody can tell which side is newer in this. A notebook too many is better than one that goes after 30 days.
+  return deletedAt && loser.deletedAt ? winner : out;
 }
 
 /**
  * Two clocks can be concurrent only because a third device merged one version again. When the author of `one` had read
  * the very edit that `other` holds, and then replaced or deleted it, that is no conflict. If in doubt: false. A book can
- * hold fields of both sides, so there it is always in doubt.
+ * hold fields of both sides, so there it is always in doubt; the same for a notebook and its pages.
  */
-const hadRead = (one: SyncRecord, other: SyncRecord) => one.type !== "book" && (one.clock[other.by] ?? 0) >= other.clock[other.by]!;
+const hadRead = (one: SyncRecord, other: SyncRecord) => !byField(one.type) && (one.clock[other.by] ?? 0) >= other.clock[other.by]!;
 
 /**
  * Joins two versions of one record. Pure, the same for (a, b) and (b, a), and safe to repeat.
@@ -172,9 +217,11 @@ const hadRead = (one: SyncRecord, other: SyncRecord) => one.type !== "book" && (
  * - Annotation or bookmark edited on both: the later one stays and the other becomes a conflict copy.
  * - Sheet or margin with other words on both: the same, and the copy is a folded sheet. An empty one gives way to words.
  * - Text box with other words on both: the same, and the copy lies below it.
- * - Position, moved stroke, picture or sticker: the later one stays. Book: see mergeBook; `base` is the last version both sides had.
+ * - Position, moved stroke, picture or sticker: the later one stays.
+ * - Book, notebook and notebook page: field by field; `base` is the last version both sides had. A page whose title or
+ *   text was changed on both keeps the later one, and the other becomes the next page. An empty one gives way to words.
  */
-export function mergeRecords<T extends SyncType>(a: SyncRecord<T>, b: SyncRecord<T>, base?: Book): Merged<T> {
+export function mergeRecords<T extends SyncType>(a: SyncRecord<T>, b: SyncRecord<T>, base?: Shared): Merged<T> {
   if (a.type !== b.type || a.id !== b.id) throw new SyncError("damaged", "different records");
   const order = compareClocks(a.clock, b.clock);
   if (order === "after") return { record: a, copies: [] };
@@ -187,13 +234,19 @@ export function mergeRecords<T extends SyncType>(a: SyncRecord<T>, b: SyncRecord
   else if (!winnerRead && !winner.deleted && !loser.deleted && !words(winner) && words(loser)) [winner, loser] = [loser, winner];
   const record: SyncRecord<T> = { ...winner, clock: joinClocks(a.clock, b.clock), rev: Math.max(a.rev, b.rev) };
   if (winnerRead || loserRead || winner.deleted || loser.deleted || content(a) === content(b)) return { record, copies: [] };
-  if (a.type === "book" && base) record.data = mergeBook(winner.data as Book, loser.data as Book, base) as SyncData[T];
-  return { record, copies: needsCopy(record, loser) ? [conflictCopy(loser)] : [] };
+  let data: Shared | undefined;
+  if (a.type === "book" && base) data = mergeFields(winner.data as Book, loser.data as Book, base);
+  if (a.type === "notebook") data = mergeNotebook(winner.data as Notebook, loser.data as Notebook, base as Notebook | undefined);
+  if (a.type === "notebookPage") data = mergePage(winner.data as NotebookPage, loser.data as NotebookPage, base as NotebookPage | undefined);
+  if (data) record.data = data as SyncData[T];
+  return { record, copies: needsCopy(record, loser, base) ? [conflictCopy(loser)] : [] };
 }
 
-/** The book that a row belongs to. */
+/** The book, by its edition, or the notebook that a row belongs to. */
 export function editionOf(type: SyncType, data: SyncData[SyncType]): string {
-  return type === "book" ? (data as Book).edition.id : (data as ReadingPosition).editionId;
+  if (type === "book") return (data as Book).edition.id;
+  if (type === "notebook") return (data as Notebook).id;
+  return type === "notebookPage" || type === "notebookPlace" ? (data as NotebookPage | NotebookPlace).notebookId : (data as ReadingPosition).editionId;
 }
 
 /**
@@ -235,6 +288,8 @@ export function parseSyncRecord(json: string): SyncRecord {
   if (typeof r.id !== "string" || !r.id || !clockFits || !count(r.rev)) throw new SyncError("damaged", "revision");
   if (typeof r.at !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(r.at)) throw new SyncError("damaged", "time");
   if (r.deleted !== undefined && r.deleted !== true) throw new SyncError("damaged", "deleted");
+  const w = r.within;
+  if (w !== undefined && !(r.deleted && isObject(w) && typeof w.type === "string" && typeof w.id === "string" && count(w.count))) throw new SyncError("damaged", "within");
   if (r.data === null ? !r.deleted : !dataFits(type, r.id, r.data) || (r.deleted && !holdsOthers(type)))
     throw new SyncError("damaged", "data");
   return r as unknown as SyncRecord;
@@ -243,13 +298,17 @@ export function parseSyncRecord(json: string): SyncRecord {
 function dataFits(type: SyncType, id: string, data: unknown): boolean {
   if (!isObject(data)) return false;
   if (type === "position") return data.editionId === id && isObject(data.locator);
+  if (type === "notebookPlace") return data.notebookId === id && typeof data.pageId === "string";
   if (data.id !== id) return false;
+  if (type === "notebook") return typeof data.title === "string" && typeof data.order === "number" && (data.deletedAt === undefined || typeof data.deletedAt === "string");
+  if (type === "notebookPage")
+    return typeof data.notebookId === "string" && typeof data.text === "string" && typeof data.order === "number" && (data.title === undefined || typeof data.title === "string");
   if (type === "book")
     return isObject(data.edition) && typeof data.edition.id === "string" && /^[0-9a-f]{64}$/.test(String(data.edition.sha256));
   if (typeof data.editionId !== "string") return false;
   if (type === "ink") return Array.isArray(data.points);
-  if (type === "sheetInk") return Array.isArray(data.points) && typeof data.sheetId === "string";
-  if (type === "sheetItem") return typeof data.sheetId === "string" && itemFits(data);
+  if (type === "sheetInk" || type === "notebookInk") return Array.isArray(data.points) && typeof data.sheetId === "string";
+  if (isItem(type)) return typeof data.sheetId === "string" && itemFits(data);
   if (type === "sheet") return isObject(data.anchor) && typeof data.kind === "string" && typeof data.text === "string";
   return isObject(data.locator);
 }

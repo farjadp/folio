@@ -70,7 +70,7 @@ final class PagePictures {
     private struct Job: @unchecked Sendable {
         let device: MTLDevice
         let page: PDFPage
-        let strokes: [InkStroke]
+        let strokes: [Line]
         let pixels: CGSize
     }
 
@@ -78,7 +78,7 @@ final class PagePictures {
         guard let page = document.page(at: index), size.width > 1, size.height > 1 else { return nil }
         // A huge window must not ask for more memory than a turn is worth.
         let fit = min(scale, 2400 / max(size.width, size.height))
-        return Job(device: device, page: page, strokes: ink.strokes.filter { $0.pageIndex == index }, pixels: CGSize(width: (size.width * fit).rounded(), height: (size.height * fit).rounded()))
+        return Job(device: device, page: page, strokes: ink.lines(on: .page(index)), pixels: CGSize(width: (size.width * fit).rounded(), height: (size.height * fit).rounded()))
     }
 
     func prepare(_ index: Int, size: CGSize, scale: CGFloat) {
