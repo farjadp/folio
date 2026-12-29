@@ -198,6 +198,7 @@ Built, see ADR56. `FolioCore` has the contract, the merge and the engine; `Folio
 - Everything secret is in the Keychain as `WhenUnlockedThisDeviceOnly`: the code, the library key, the device token and the device id. A restored iPad therefore connects again as a new device.
 - Uploads run while the app is open and for the short time that iOS gives an app that is left. There is no background `URLSession` and no background mode: a large book goes on when Folio is opened again, from the last complete part.
 - What comes from outside waits while a pen is on the paper or a form is open.
+- A reading place is saved when the reader moves, never because a book was opened or the screen was turned. It would be newer than the place that another device has reached, and replace it.
 
 ## 9. Evidence
 
