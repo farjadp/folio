@@ -85,7 +85,7 @@ PDF and EPUB reading in both directions, search, bookmarks, highlights, underlin
 
 **AI is optional and off.** In Settings, add your own key for Anthropic Claude, OpenAI or Google Gemini. Then you can explain, translate, summarize or ask about selected text, the open pages, a chapter or your notes. The text goes straight to that provider, after you agree. It has not been tested with a real key yet.
 
-**On the iPhone** one page is open at a time. Drag to turn, or tap the outer edge. Pinch or tap twice to enlarge: then the finger moves the page first, and turns it when the line has ended. Tap the middle to hide the bars. The margin opens over the page. The pen asks once before the finger may draw (ADR42).
+**On the iPhone** one page is open at a time. Drag to turn, or tap the outer edge. Pinch or tap twice to enlarge: then the finger moves the page first, and turns it when the line has ended. Tap the middle to hide the bars. The margin opens over the page while the phone is upright. The pen asks once before the finger may draw (ADR42).
 
 ### Not supported on the iPad and iPhone yet
 Handwriting and a margin on EPUB (ADR46), arrows between the page and the margin, margins in the Markdown and JSON export, music, sync, encrypted backups. A PDF with a password is refused. Nothing has been tested on a real iPad or iPhone, or with a real Apple Pencil.
