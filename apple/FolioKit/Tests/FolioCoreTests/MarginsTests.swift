@@ -79,4 +79,16 @@ final class MarginsTests: XCTestCase {
         XCTAssertFalse(isInside(1.5, 0.5, of: loop))
         XCTAssertFalse(isInside(0.5, 0.5, of: [[0, 0], [1, 1]]))
     }
+
+    /// An EPUB has no pages: its sheets follow the text of each chapter.
+    func testSheetsOfAnEpubLieInTheOrderOfTheText() {
+        func sheet(_ id: String, _ href: String, _ start: Int, _ ordinal: Int) -> MarginSheet {
+            let place = EpubLocator(editionId: "e", href: href, start: start, end: start + 4, quote: "word", prefix: "", suffix: "", progression: 0)
+            return MarginSheet(id: id, editionId: "e", anchor: .epub(place), kind: .sheet, ordinal: ordinal, createdAt: "2026-12-28T0\(ordinal):00:00.000Z", updatedAt: "")
+        }
+        let all = [sheet("d", "c2.xhtml", 3, 1), sheet("b", "c1.xhtml", 90, 2), sheet("a", "c1.xhtml", 5, 4), sheet("c", "c1.xhtml", 90, 3)]
+        XCTAssertEqual(all.sorted(by: MarginSheet.byPlace).map(\.id), ["a", "b", "c", "d"])
+        XCTAssertTrue(all[1].isBeside(all[3]), "two sheets at one place")
+        XCTAssertFalse(all[1].isBeside(all[2]), "not every sheet of the book")
+    }
 }
