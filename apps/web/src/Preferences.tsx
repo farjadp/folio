@@ -2,7 +2,9 @@ import { type AnnotationColor, BackupError } from "@folio/core";
 import { useEffect, useRef, useState } from "react";
 import { createBackup, restoreBackup } from "./books";
 import { HANDS, type NoteFont } from "./hand";
+import { SERVER_WORDS } from "./serverWords";
 import { type Settings, updateSettings, useSettings } from "./settings";
+import { fetchFile, isConnected, SERVER, useSync, outstanding } from "./sync";
 import { download, fa, Icon, toast } from "./ui";
 
 const THEMES: [Settings["theme"], string][] = [["white", "سفید"], ["light", "عاجی"], ["sepia", "سپیا"], ["dark", "شب"]];
@@ -36,6 +38,9 @@ const PROBLEMS = {
   damaged: "این پشتیبان آسیب دیده است. چیزی تغییر نکرد.",
 };
 
+/** A book that sync brought here without its file, and the file cannot be fetched now. */
+class MissingFile extends Error {}
+
 export function Preferences() {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -50,12 +55,15 @@ export function Preferences() {
     try {
       await work();
     } catch (e) {
-      toast(e instanceof BackupError ? PROBLEMS[e.problem] : "انجام نشد. فضای دستگاه را بررسی کن و دوباره تلاش کن.", { error: true });
+      toast(e instanceof BackupError ? PROBLEMS[e.problem] : e instanceof MissingFile ? `پشتیبان ساخته نشد: فایل «${e.message}» در این مرورگر نیست و الان دانلود نمی‌شود.` : "انجام نشد. فضای دستگاه را بررسی کن و دوباره تلاش کن.", { error: true });
     }
     setBusy(false);
     measure();
   };
   const s = useSettings();
+  const server = useSync();
+  const [hidden, setHidden] = useState(0);
+  useEffect(() => void outstanding().then((o) => setHidden(o.hidden), () => undefined), [server]);
   return (
     <section className="prefs">
       <h1>تنظیمات</h1>
@@ -106,10 +114,17 @@ export function Preferences() {
       </div>
       <p className="foot">کتاب EPUB اگر جا باشد دو صفحه‌ای باز می‌شود. PDF این‌جا همیشه تک‌صفحه‌ای است.</p>
 
+      <h2>{SERVER_WORDS.fa.title}</h2>
+      <div className="group">
+        <a className="line" href="#/settings/server"><span>همگام‌سازی با دستگاه‌های دیگرت</span>
+          <span className="muted">{!SERVER ? "در این نسخه نیست" : !isConnected(server) ? "وصل نیست" : server.phase === "off" ? "متوقف" : "وصل است"}</span><Icon name="left" /></a>
+      </div>
+      <p className="foot">اختیاری است. بدون آن همه چیز روی همین دستگاه کار می‌کند.</p>
+
       <h2>پشتیبان</h2>
       <div className="group">
         <button type="button" className="act" disabled={busy} onClick={() => run(async () => {
-          download(await createBackup(), `folio-${new Date().toISOString().slice(0, 10)}.folio`);
+          download(await createBackup((b) => fetchFile(b.edition).catch(() => { throw new MissingFile(b.title); })), `folio-${new Date().toISOString().slice(0, 10)}.folio`);
           toast("پشتیبان ساخته شد. آن را جایی بیرون از این دستگاه هم نگه دار.");
         })}>ساخت پشتیبان</button>
         <button type="button" className="act" disabled={busy} onClick={() => input.current!.click()}>بازگرداندن از پشتیبان</button>
@@ -123,12 +138,12 @@ export function Preferences() {
         }} />
         {space && <p className="line"><span>حجم کتابخانه روی این دستگاه</span><span className="muted">{fa(Math.round(space.used / 1048576))} مگابایت</span></p>}
       </div>
-      <p className="foot">یک فایل با کتاب‌ها، یادداشت‌ها، نشانه‌ها و دست‌نوشته‌ها. در اپ آیپد هم باز می‌شود. رمزگذاری نشده است. همگام‌سازی هنوز نیست؛ این فایل تنها راه انتقال و نجات داده‌هاست.{space && (space.kept
+      <p className="foot">یک فایل با کتاب‌ها، یادداشت‌ها، نشانه‌ها و دست‌نوشته‌ها. در اپ آیپد هم باز می‌شود. رمزگذاری نشده است. همگام‌سازی جای پشتیبان را نمی‌گیرد.{hidden > 0 && ` ${fa(hidden)} برگ حاشیه یا دفتر از آیپد در این فایل نیست؛ برای آن‌ها از خود آیپد پشتیبان بگیر.`}{space && (space.kept
         ? " مرورگر قول داده داده‌ها را خودکار پاک نکند."
         : " مرورگر هنوز ماندگاری داده را تضمین نکرده؛ مرتب پشتیبان بگیر.")}</p>
 
       <h2>حریم خصوصی</h2>
-      <p className="foot">فولیو حساب کاربری، ردیاب و تبلیغ ندارد و کتاب یا یادداشتت را به جایی نمی‌فرستد.</p>
+      <p className="foot">فولیو حساب کاربری، ردیاب و تبلیغ ندارد و کتاب یا یادداشتت را به جایی نمی‌فرستد، مگر به سرور خودت، اگر وصلش کنی.</p>
     </section>
   );
 }

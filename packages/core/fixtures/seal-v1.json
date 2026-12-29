@@ -1,0 +1,59 @@
+{
+  "note": "Test vectors for packages/core/src/seal.ts. The keys here are public and only for tests. Real sealing uses a new random iv every time.",
+  "keyId": "a1b2c3d4e5f60718",
+  "libraryKeyHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "recoveryCode": "7KQ2M-9XTRA-0V4HB-WN8CE-ZD5G1",
+  "typedCodes": [
+    {
+      "typed": "7kq2m 9xtra ov4hb wn8ce zd5gi",
+      "expect": "7KQ2M9XTRA0V4HBWN8CEZD5G1"
+    },
+    {
+      "typed": "7KQ2M-9XTRA",
+      "expect": null
+    },
+    {
+      "typed": "7KQ2M-9XTRA-0V4HB-WN8CE-ZD5GU",
+      "expect": null
+    }
+  ],
+  "wrapped": {
+    "ivHex": "010101010101010101010101",
+    "base64": "AQEBAQEBAQEBAQEB+5JljqNGFqf87a8xj1/cfBYAapkKF+KCsUro4Fltr7+5Vmm7CX4TrzZV2al9Ykpr"
+  },
+  "record": {
+    "type": "annotation",
+    "id": "n1",
+    "key": "f82ab6addcd1c5486784aa77e609819e005a2bf4621a674df4657591ca5aaaca",
+    "ivHex": "020202020202020202020202",
+    "json": "{\"note\":\"صفحهٔ آرام\"}",
+    "body": "1.a1b2c3d4e5f60718.AgICAgICAgICAgICzy4dROmSTvjw3D3SD9Z0mefb3Nyntrfg0NyWOyF9A2w//w/IgB76rSYEGAKuoA=="
+  },
+  "file": {
+    "sha256": "6d6cc0ddf6d41ac3949904bd53490c14ce7df26ff3b9591552196e57ea06c112",
+    "key": "fc14a4aacf273d76169df961b81b6021b68c54e5b083aedf53b54292bd3ca894",
+    "index": 1,
+    "parts": 3,
+    "ivHex": "030303030303030303030303",
+    "plainHex": "255044462d312e372070617274",
+    "sealedBase64": "AwMDAwMDAwMDAwMD3w2ylhEpZLHid1Z2oHoHuiDhAPTcToc0EvF/B/Y="
+  },
+  "partCounts": [
+    {
+      "sizeBytes": 0,
+      "parts": 1
+    },
+    {
+      "sizeBytes": 1,
+      "parts": 1
+    },
+    {
+      "sizeBytes": 4194304,
+      "parts": 1
+    },
+    {
+      "sizeBytes": 4194305,
+      "parts": 2
+    }
+  ]
+}

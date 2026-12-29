@@ -58,17 +58,9 @@ Built on the iPad (ADR50). The types are in `packages/core/src/types.ts`, the ru
 - `NotebookPlace` is the last page and the last use. It is apart from the notebook, so opening one never looks newer than a new name.
 - Database version 5 adds the tables `notebooks`, `notebookPages`, `notebookPlaces`, `notebookInk` and `notebookItems` and changes no old table. A backup carries them as optional keys of the same names, and its version stays 1. Older code opens such a backup and leaves the notebooks out. A backup that this older code writes again has no notebooks.
 
-### What folio-sync has to carry for notebooks
+### Notebooks and sync
 
-Not built. For the sync work (`myca/folio-account-sync-0630b5`):
-
-- The five tables above, each record by its `id`; `NotebookPlace` by its `notebookId`.
-- The newest `updatedAt` wins, record by record. A stroke has no `updatedAt` until it is moved; without one, `createdAt` counts.
-- A deleted notebook is a normal change of `deletedAt` and needs no tombstone. These do need one: a notebook or a page erased for good or after 30 days, a stroke, an item.
-- A tombstone of a notebook covers its pages, and one of a page its ink and items. A page that arrives before its notebook, or ink before its page, has to wait: the tables refuse a record without its parent.
-- Two devices that renumber a row at the same time may end with equal `order`. That is allowed: `createdAt` and then `id` decide, so every device shows the same row.
-- Pictures travel by checksum, together with those of the sheets. One file may be used by a sheet and by a notebook.
-- `NotebookPlace` changes at every page turn. It can be sent less often than the rest.
+The contract and the client in `packages/` carry all five tables, one record per row. No app is connected yet. Rules, and what the iPad has to do: [13](13-ACCOUNT-SYNC.md), sections 4 and 8. They go further than "the newest `updatedAt` wins": fields are joined, and two texts of one page both stay.
 
 ## Locator examples
 

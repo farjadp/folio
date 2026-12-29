@@ -29,7 +29,8 @@ for (let i = 0; ; i++) {
   assert.ok(i < 200 && server.exitCode === null, "preview server did not start");
   await new Promise((r) => setTimeout(r, 100));
 }
-const browser = await chromium.launch();
+// FOLIO_CHROMIUM: a Chromium that is already here, instead of the build Playwright would download.
+const browser = await chromium.launch({ executablePath: process.env.FOLIO_CHROMIUM });
 console.log("Chromium", browser.version());
 const pdf = await fx.pdfs(browser);
 const F = {

@@ -26,8 +26,12 @@ export interface Settings {
   marginOpen: boolean;
   shelf: "grid" | "list";
   sort: "recent" | "title" | "author" | "added";
+  /** Language of the page about the reader's own server. The rest of the web reader is in Persian. */
+  serverLang: "fa" | "en";
+  /** The connection code was made here and the reader has not shown yet that it is kept. The code itself is not in here. */
+  codeUnsaved: boolean;
 }
-const DEFAULTS: Settings = { theme: "light", fontSize: 20, lineHeight: 0, font: "book", margin: "normal", pages: "auto", hideNotes: false, uiFont: "vazirmatn", uiSize: "normal", noteFont: "hilda", tintPages: false, markColor: "sun", marginOpen: true, shelf: "grid", sort: "recent" };
+const DEFAULTS: Settings = { theme: "light", fontSize: 20, lineHeight: 0, font: "book", margin: "normal", pages: "auto", hideNotes: false, uiFont: "vazirmatn", uiSize: "normal", noteFont: "hilda", tintPages: false, markColor: "sun", marginOpen: true, shelf: "grid", sort: "recent", serverLang: "fa", codeUnsaved: false };
 const KEY = "folio-settings";
 
 let current: Settings = (() => {

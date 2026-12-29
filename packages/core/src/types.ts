@@ -56,6 +56,8 @@ export interface Book {
   cover?: string;
   /** Set when `cover` was drawn by Folio on the iPad: "ivory", "night", "color" or "horizon". Optional; old code can ignore it. */
   coverStyle?: string;
+  /** Web address the file came from, when the browser extension sent it. See cleanSource(). Old code can ignore it. */
+  source?: string;
   edition: Edition;
   createdAt: string;
   updatedAt: string;
@@ -76,6 +78,8 @@ export interface Bookmark {
   locator: Locator;
   label: string;
   createdAt: string;
+  /** See Annotation.conflictOf. */
+  conflictOf?: string;
 }
 
 /**
@@ -265,6 +269,8 @@ export interface Annotation {
   revision: number;
   createdAt: string;
   updatedAt: string;
+  /** Set by sync on a copy kept from two edits made at the same time: the id of the note it differs from. Older code ignores it. */
+  conflictOf?: string;
 }
 
 export interface InkStroke {

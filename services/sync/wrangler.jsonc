@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "folio-sync",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-17",
+  // Folio's own code writes no logs, and this keeps Cloudflare's request log off too.
+  "observability": { "enabled": false },
+  // No usage statistics from Wrangler.
+  "send_metrics": false,
+  "workers_dev": true,
+  "preview_urls": false,
+  // Names only: Cloudflare makes both on the first deploy.
+  "d1_databases": [{ "binding": "DB", "database_name": "folio-sync" }],
+  // Remove this line to run without R2. Notes still sync; book files then stay where they are.
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "folio-sync-files" }],
+  "ratelimits": [
+    { "name": "GUESSES", "namespace_id": "7301", "simple": { "limit": 10, "period": 60 } },
+    { "name": "REQUESTS", "namespace_id": "7302", "simple": { "limit": 1200, "period": 60 } }
+  ],
+  // R2 charges above 10 GB a month. The server refuses more files before that.
+  "vars": { "MAX_FILE_GB": "9" }
+}
