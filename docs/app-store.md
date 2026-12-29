@@ -73,6 +73,6 @@ The screenshots are from the code of build 2, on iPhone 18 Pro Max and iPad Pro 
 3. Content Rights: a legal statement by the owner.
 4. Contact name, phone and email for App Review.
 5. The final build. Its version must be 1.0 (`MARKETING_VERSION` is 0.1.0 now) and it must be tested on a real iPhone.
-6. After the merge: read the texts again and take new screenshots if the screens changed.
+6. The app is merged (build 0.1.0 (3)), so the page is out of date: the button is now "Add book", not "Add PDF" (review notes); the texts and keywords do not mention EPUB, margins, inserted sheets and advanced tools, and say that Folio opens PDF files; the screenshots are from build 2. Not changed in App Store Connect yet.
 7. A commercial licence for any purchased font in the released app.
 8. Add for Review, then Submit: the owner only.

@@ -71,6 +71,16 @@ Xcode 27.3, simulators only. The suite has 21 UI tests; those written for the ot
 
 **Known limits on a phone:** on its side, the bars for selection and pen lie over the lower part of the page, which can be scrolled. There, a page link in an AI answer closes the panel, and the answer is gone. Apple's audit runs without the contrast and text size checks.
 
+### Build 0.1.0 (3) for TestFlight, 2026-12-28
+
+The merged app (39a98e9); app code differs only in the build number. The owner's purchased handwriting font is in this build and not in git.
+
+- `swift test --package-path apple/FolioKit`: 91 passed (53, 29 and 9 in its three test bundles). UI tests with the font, a chosen part of the suite: iPhone 17, iOS 27.2, 7 of 7 passed; iPad Pro 13-inch (M5), iPadOS 27.2, 9 of 10 passed. The full suite was not run again.
+- The failure is `testPersianBox`, 3 of 4 runs. In the two failed runs looked at, the test taps the margin button half a second after it turns the iPad, while the screen is still turning, and that tap has no effect. With a pause of two seconds, 9 of 9 taps opened the margin. Taken as a fault in the timing of the test; the test is not changed yet.
+- Looked at by eye: library, margin, advanced tools, EPUB, on both devices; Hilda in Persian (پ چ ژ گ, half-space, digits) and English.
+- Archive: build 3, device families 1 and 2, the font inside, no test hooks, no background modes, no encryption of its own.
+- Not tested: a real iPhone or iPad, audible sound, an update over build 2 with a real library.
+
 ### Known failure in the web tests on a Mac, 2026-12-28
 
 19 of 20 pass with Chrome 159 on macOS. "Search inside EPUB and PDF" fails at the quote of a Persian PDF: the test PDF is printed on the same Mac, and pdf.js reads some of its letter pairs in the wrong order. It is not fixed. Whether published books have the same fault is part of S01.
