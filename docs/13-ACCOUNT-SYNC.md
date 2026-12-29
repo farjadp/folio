@@ -52,7 +52,9 @@ Changing the code does not change the library key. Someone with a stolen device 
 
 Titles, authors, notes, ink, margins, reading places, book files and device names (HKDF-SHA256, AES-256-GCM). Record ids and file hashes become HMAC names, because a plain hash would show which book it is.
 
-Records are packed before they are sealed (raw DEFLATE), because sealed text cannot be packed any more. The seal is `<version>.<key id>.<base64>`: version 2 is packed, version 1 is not and stays for records that packing would not make smaller. A device opens both. A record opens to 4 MB at most, so a stolen add code cannot send one that grows without end. Book files are not packed: PDF and EPUB already are.
+Records are packed before they are sealed (raw DEFLATE), because sealed text cannot be packed any more. The seal is `<version>.<key id>.<base64>`: version 2 is packed, version 1 is not and stays for records that packing would not make smaller. A device opens both. The version is part of what is authenticated. A record opens to 4 MB at most, so whoever writes to the server cannot send one that grows without end; one that is larger before packing is not sent.
+
+The next version of the seal must not lose anything in an older app, so: a record with a seal the app does not know is set aside, never overwritten, and read again after an update, because the highest seal version is part of `reader` in the sync state. An arrival with such a seal stays on the server and counts as waiting; only a damaged one is removed. Names of devices and arrivals are always sealed as version 1. They are tiny, and an app from before version 2 would remove an arrival that it cannot open. Book files are not packed: PDF and EPUB already are.
 
 **The server still sees** how many records, files and devices there are, their sizes, when they change, which device is an extension, and, while it answers, the network address. Folio's code logs nothing and Cloudflare's request log is off in the configuration. Cloudflare itself sees the traffic, as any host does.
 

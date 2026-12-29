@@ -251,6 +251,7 @@ Xcode 27.3, iPad Pro 11-inch (M5) simulators with iPadOS 27.2. No real iPad.
 - **Extension.** A sent file goes through the same import as any other. A refused one is reported with its reason and removed from the server.
 - **Leaving.** "Disconnect" and "Delete everything on my server" both leave the library here. The second asks twice.
 - **Another library on the server** is replaced only after two questions.
+- **Packed before sealed** (owner, 2026-12-28), before the first real library is connected: seal version 2, `docs/13`, section 3. It halves the database. Apple's own Compression framework, no package.
 
 **What changes for the App Store.** App Store Connect was not touched. The owner decides both before a build with sync goes out.
 
@@ -276,13 +277,16 @@ All on one Mac on 2026-12-28, with Xcode 27.3 and simulators with iOS 27.2: iPad
 |---|---|---|
 | Swift: the three shared fixtures, engine, migration, interrupted steps, client | `node packages/sync/test/with-host.mjs swift test --package-path apple/FolioKit` | 150 passed. 25 of them use the server, with the TypeScript client as the other device, both ways |
 | Contract in TypeScript | `npm test -w @folio/core` | 200 passed |
-| Client and server in TypeScript | `npm test -w @folio/sync -- --testTimeout=60000` | 97 passed. With the usual limit of 5 s, 4 failed once on the busy Mac: one took too long and spoiled the three after it |
-| Two apps at once on one server: edits offline on both, one note changed on both, delete against edit, margin, picture, ink | `packages/sync/test/pair.sh` | Passed on iPad and iPhone; run again on the final code |
-| All other UI tests on iPhone, 13 of them for the server | `with-host.mjs xcodebuild test` | 50 passed, 23 skipped, all for the other layout |
-| The same on iPad | same | 60 passed, 12 skipped, 1 failed |
+| Client and server in TypeScript | `npm test -w @folio/sync -- --testTimeout=60000` | 99 passed. With the usual limit of 5 s, 4 failed once on the busy Mac: one took too long and spoiled the three after it |
+| Two apps at once on one server: edits offline on both, one note changed on both, delete against edit, margin, picture, ink | `packages/sync/test/pair.sh` | Passed on iPad and iPhone, on the final code (10d0acb) |
+| All other UI tests on iPhone, 13 of them for the server | `with-host.mjs xcodebuild test` | 49 passed, 23 skipped, all for the other layout, 1 failed; run three more times, it passed each time |
+| The same on iPad | same | 61 passed, 12 skipped |
+| The web app of ADR54 (04e8c7e) with these packages, in Chromium | `npm run e2e:sync -w @folio/web`, `npm test -w @folio/web` | 17 and 26 passed |
+| The browser extension (7ab3d1a) with these packages | `npm run e2e -w @folio/extension`, `npm test -w @folio/extension` | 20 and 23 passed |
 
-- The failure on the iPad is `EpubReadingTests.testNotesBookmarksAndSearch`: at its end the button "Statistics" does not open the page. It failed 5 of 5 times here, and 2 of 2 on `claude/ipad-app` without this work. Not caused by sync, and not examined further.
+- The failure on the iPhone was `ImportTests.testOneTapIsEnoughUnlessSeveralAreWanted`: the system's file picker did not show "Cancel" within 15 s. Another session was running four simulators at the time and the Mac was overloaded (load over 700); some tests took ten times as long.
+- `EpubReadingTests.testNotesBookmarksAndSearch` on the iPad passed in this last run, but failed 5 of 5 times here before, and 2 of 2 on `claude/ipad-app` without this work: after "Next page" the button "Statistics" does not open its page. Nothing was changed for it, so treat it as open. Not caused by sync.
 - Found by these tests and fixed: with two pages open, opening a PDF at the second page of a pair saved a place one page earlier, which sync would have sent over newer progress. The count of what waits was wrong while the server could not be reached. Sheets on the server page closed each other on the iPad. Answers appeared where the reader did not look.
-- Found by folio-sync and present here too, fixed: a device that returned to a server used before kept its old name and counted from 1 again, so a new edit looked old and was lost without a word. It now gets a new name for each other server. What the reader deleted just before changing servers no longer goes along. The UI tests above ran before this fix, which touches only FolioKit.
+- Found by folio-sync and present here too, fixed: a device that returned to a server used before kept its old name and counted from 1 again, so a new edit looked old and was lost without a word. It now gets a new name for each other server. What the reader deleted just before changing servers no longer goes along. The UI tests above ran after this fix and after packing.
 
 **Not tested:** a real iPad or iPhone, a real camera, the app against Cloudflare or its R2, a large library or a large book, a slow mobile network, VoiceOver on the new pages, iOS 17 to 26, the new CI steps on GitHub, and the Notion board routine of `AGENTS.md`.
