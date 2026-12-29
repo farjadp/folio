@@ -4453,13 +4453,13 @@
         }
       }
     },
-    "Only the title, the author and your words above go to %@, never the text of the book. Each drawing costs money on your account. Changing the look does not, except between an object and a landscape.": {
+    "Only the title, the author, your words above and a sample drawing by Folio go to %@, never the text of the book. Each drawing costs money on your account. Changing the look does not, except between an object and a landscape.": {
       "extractionState": "manual",
       "localizations": {
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "فقط عنوان، نویسنده و نوشتهٔ بالای خودت به %@ می‌رود، نه متن کتاب. هر طرح از حساب خودت هزینه برمی‌دارد. عوض کردن قالب هزینه ندارد، مگر بین افق و قالب‌های دیگر."
+            "value": "فقط عنوان، نویسنده، نوشتهٔ بالای خودت و یک طرح نمونهٔ خود Folio به %@ می‌رود، نه متن کتاب. هر طرح از حساب خودت هزینه برمی‌دارد. عوض کردن قالب هزینه ندارد، مگر بین افق و قالب‌های دیگر."
           }
         }
       }
@@ -4519,13 +4519,13 @@
         }
       }
     },
-    "The title, the author and your words leave this device and go to %@ with your own key. Their terms and prices apply. Folio sends nothing by itself.": {
+    "The title, the author, your words and a sample drawing by Folio leave this device and go to %@ with your own key. The text of the book, your notes and the file stay here. %@ charges your account for each drawing. Folio sends nothing by itself.": {
       "extractionState": "manual",
       "localizations": {
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "عنوان، نویسنده و نوشتهٔ تو از این دستگاه بیرون می‌رود و با کلید خودت به %@ فرستاده می‌شود. شرایط و قیمت آن‌ها برقرار است. Folio خودش چیزی نمی‌فرستد."
+            "value": "عنوان، نویسنده، نوشتهٔ تو و یک طرح نمونهٔ خود Folio از این دستگاه بیرون می‌رود و با کلید خودت به %1$@ فرستاده می‌شود. متن کتاب، یادداشت‌ها و فایل همین‌جا می‌ماند. %2$@ برای هر طرح از حساب تو پول برمی‌دارد. Folio خودش چیزی نمی‌فرستد."
           }
         }
       }

@@ -56,11 +56,11 @@ public actor Library {
         if let book = try books(sha256: hash).first { return .duplicate(book) }
         // Looks at the bytes, not at the name.
         let format: BookFormat = try Self.isArchive(temporary) ? .epub : .pdf
-        let meta = try format == .epub ? readEpub(at: temporary) : readPdf(at: temporary)
+        let name = source.lastPathComponent
+        let meta = try format == .epub ? readEpub(at: temporary) : readPdf(at: temporary, fileName: name)
         try Task.checkCancellation()
 
         let at = stamp()
-        let name = source.lastPathComponent
         let edition = Edition(id: UUID().uuidString.lowercased(), format: format, fileName: name, sha256: hash, sizeBytes: size, importedAt: at)
         let book = Book(
             id: UUID().uuidString.lowercased(), title: bookTitle(meta.title, fileName: name),
@@ -181,7 +181,7 @@ public actor Library {
     /// The cover in the book's own file, as it was when the book was added.
     public func originalCover(of book: Book) throws -> String? {
         let file = file(of: book.edition)
-        return try book.edition.format == .epub ? readEpub(at: file).cover : readPdf(at: file).cover
+        return try book.edition.format == .epub ? readEpub(at: file).cover : readPdf(at: file, fileName: book.edition.fileName).cover
     }
 
     /// Removes the book, everything written in it and, when no other copy uses it, its file.

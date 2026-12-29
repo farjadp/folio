@@ -1,5 +1,5 @@
 import {
-  BACKUP_FORMAT, BACKUP_VERSION, BackupError, bookTitle, guessDirection, parseLibraryData, parseManifest,
+  BACKUP_FORMAT, BACKUP_VERSION, BackupError, bookTitle, guessDirection, guessPdfDirection, parseLibraryData, parseManifest,
   type Book, type LibraryData, type Manifest,
 } from "@folio/core";
 import { unzipSync, Zip, ZipPassThrough } from "fflate";
@@ -28,7 +28,7 @@ export async function importBook(file: File, keepSecondCopy = false): Promise<Im
   const isPdf = new TextDecoder("latin1").decode(data.subarray(0, 1024)).includes("%PDF-");
   const isZip = data[0] === 0x50 && data[1] === 0x4b;
   if (!isPdf && !isZip) throw new BookError("unsupported");
-  const meta = isPdf ? await readPdfMeta(data.slice()) : await readEpubMeta(data);
+  const meta = isPdf ? await readPdfMeta(data.slice(), file.name) : await readEpubMeta(data);
   const at = now();
   const title = bookTitle(meta.title, file.name);
   const book: Book = {
@@ -41,7 +41,7 @@ export async function importBook(file: File, keepSecondCopy = false): Promise<Im
   return { kind: "added", book };
 }
 
-async function readPdfMeta(data: Uint8Array) {
+async function readPdfMeta(data: Uint8Array, fileName: string) {
   const { openPdf, pageText, renderCover } = await import("./pdf");
   const doc = await openPdf(data);
   try {
@@ -50,7 +50,7 @@ async function readPdfMeta(data: Uint8Array) {
     for (let i = 1; i <= Math.min(5, doc.numPages) && sample.length < 2000; i++) sample += (await pageText(await doc.getPage(i))).text;
     const title = info?.Title?.trim() ?? "";
     const cover = await renderCover(await doc.getPage(1)).catch(() => undefined);
-    return { title, author: info?.Author?.trim() ?? "", language: info?.Language, direction: guessDirection(sample || title), cover };
+    return { title, author: info?.Author?.trim() ?? "", language: info?.Language, direction: guessPdfDirection(sample, title, fileName), cover };
   } finally {
     await doc.loadingTask.destroy();
   }

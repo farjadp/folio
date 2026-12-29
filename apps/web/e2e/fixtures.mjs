@@ -33,6 +33,33 @@ export const persianEpub = () =>
 export const englishEpub = () =>
   epub({ title: "The Quiet Page", author: "Sample Author", lang: "en", dir: "ltr", chapters: [{ title: "One", body: paras(EN, 14) }, { title: "Two", body: paras(EN, 8) }] });
 
+/**
+ * One line, "سلام کلاس", stored the way it looks, with lam-alef as one glyph that stands for two letters.
+ * Written by hand, so the result does not depend on the fonts of this machine.
+ */
+export function ligaturePdf() {
+  const glyphs = { a: "0645", b: "06440627", c: "0633", d: "0020", e: "06A9" };
+  const map = `/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /L def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange ${Object.keys(glyphs).length} beginbfchar ${Object.entries(glyphs).map(([c, u]) => `<${c.charCodeAt(0).toString(16)}> <${u}>`).join(" ")} endbfchar endcmap end end`;
+  const stream = (s) => `<< /Length ${s.length} >>\nstream\n${s}\nendstream`;
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources << /Font << /F 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Courier /ToUnicode 6 0 R >>",
+    stream("BT /F 24 Tf 40 100 Td (cbedabc) Tj ET"),
+    stream(map),
+  ];
+  let out = "%PDF-1.7\n";
+  const at = objects.map((o, i) => {
+    const start = out.length;
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+    return start;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${at.length + 1}\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${at.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, "latin1");
+}
+
 /** Every way a book could try to run code or call home. */
 export const hostileEpub = () =>
   epub({

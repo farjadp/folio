@@ -171,7 +171,7 @@ struct CoverStudio: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("The title, the author and your words leave this device and go to \(painter?.name ?? "") with your own key. Their terms and prices apply. Folio sends nothing by itself.")
+                Text("The title, the author, your words and a sample drawing by Folio leave this device and go to \(painter?.name ?? "") with your own key. The text of the book, your notes and the file stay here. \(painter?.name ?? "") charges your account for each drawing. Folio sends nothing by itself.")
             }
         }
         .tint(Palette.ink)
@@ -222,7 +222,7 @@ struct CoverStudio: View {
                 if let error { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(Palette.danger).accessibilityIdentifier("cover-error") }
             } footer: {
                 if let painter {
-                    Text("Only the title, the author and your words above go to \(painter.name), never the text of the book. Each drawing costs money on your account. Changing the look does not, except between an object and a landscape.").font(.folio(13))
+                    Text("Only the title, the author, your words above and a sample drawing by Folio go to \(painter.name), never the text of the book. Each drawing costs money on your account. Changing the look does not, except between an object and a landscape.").font(.folio(13))
                 }
             }
         }
