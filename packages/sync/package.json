@@ -1,0 +1,25 @@
+{
+  "name": "@folio/sync",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run src test/client.test.ts test/server.test.ts",
+    "test:browser": "vitest run test/browser.test.ts"
+  },
+  "dependencies": {
+    "@folio/core": "*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261217.1",
+    "playwright": "1.63.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
