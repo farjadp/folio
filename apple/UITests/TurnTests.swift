@@ -62,6 +62,19 @@ final class TurnTests: FolioTestCase {
         XCTAssertEqual(sounds(app), "5")
     }
 
+    /// The app is busy while the finger moves and rests, and hears of both at once.
+    func testABusyAppStillKnowsThatTheFingerRested() throws {
+        try only(phone: false)
+        let app = try openEnglish(extra: ["FOLIO_TEST_STALL": "1"])
+        let page = app.staticTexts["page"]
+        rest()
+        drag(app, from: 0.68, to: 0.58, hold: 0.4)
+        rest()
+        XCTAssertEqual(page.label, "Page 1 of 4", "let go early")
+        drag(app, from: 0.65, to: 0.5, speed: 2500)
+        expect(page, "Pages 2–3 of 4")
+    }
+
     func testAPenWritesAndDoesNotTurn() throws {
         let app = try openEnglish()
         takePen(app)

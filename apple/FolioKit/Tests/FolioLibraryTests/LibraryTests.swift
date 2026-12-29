@@ -84,12 +84,79 @@ final class LibraryTests: XCTestCase {
         try await assertImportFails(.unsupported, write(Data("hello".utf8), "a.pdf"))
         try await assertImportFails(.corrupt, write(Data(), "empty.pdf"))
         try await assertImportFails(.corrupt, write(Data("%PDF-1.7\nnothing else".utf8), "broken.pdf"))
-        try await assertImportFails(.epubNotYet, write(Data([0x50, 0x4B, 3, 4]), "book.epub"))
+        try await assertImportFails(.corrupt, write(Data([0x50, 0x4B, 3, 4]), "book.epub"))
         try await assertImportFails(.unreadable, root.appendingPathComponent("missing.pdf"))
         let locked = root.appendingPathComponent("locked.pdf")
         let document = try XCTUnwrap(PDFDocument(url: fixture("english")))
         XCTAssertTrue(document.write(to: locked, withOptions: [.userPasswordOption: "secret", .ownerPasswordOption: "secret"]))
         try await assertImportFails(.password, locked)
+    }
+
+    func testTheBytesDecideNotTheName() async throws {
+        let library = try library()
+        let data = try Data(contentsOf: fixture("english"))
+        for (i, name) in ["no extension", "book.bin", "UPPER.PDF", "کتاب حاشیه‌نویسی.pdf"].enumerated() {
+            let book = try await add(library, write(data + Data("\n%\(i)\n".utf8), name))
+            XCTAssertEqual(book.edition.fileName, name)
+        }
+        // Locked against changes only. Anyone may read it.
+        let document = try XCTUnwrap(PDFDocument(data: data))
+        let locked = root.appendingPathComponent("owner.pdf")
+        XCTAssertTrue(document.write(to: locked, withOptions: [.ownerPasswordOption: "secret"]))
+        _ = try await add(library, locked)
+    }
+
+    func testAWaitingImportCanBeCancelledAndBlocksNothing() async throws {
+        let library = try library()
+        let book = try await add(library, try fixture("english"))
+        let source = try write(Data(contentsOf: fixture("persian")), "slow.pdf")
+        // Someone else is still writing the file, as while it is being downloaded.
+        let held = DispatchSemaphore(value: 0), free = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            NSFileCoordinator().coordinate(writingItemAt: source, options: .forReplacing, error: nil) { _ in
+                held.signal()
+                free.wait()
+            }
+        }
+        await withCheckedContinuation { go in DispatchQueue.global().async { held.wait(); go.resume() } }
+        defer { free.signal() }
+        let waiting = Task { try await library.importFile(at: source) }
+        try await Task.sleep(for: .milliseconds(300))
+
+        // The library still answers and saves.
+        let position = ReadingPosition(editionId: book.edition.id, locator: .pdf(PdfLocator(editionId: book.edition.id, pageIndex: 2)), progress: 0.5, label: "", updatedAt: isoStamp(Date()))
+        try await library.savePosition(position)
+        let saved = try await library.positions()
+        XCTAssertEqual(saved[book.edition.id], position)
+
+        waiting.cancel()
+        do {
+            _ = try await waiting.value
+            XCTFail("not cancelled")
+        } catch { XCTAssertTrue(error is CancellationError, "\(error)") }
+        let count = try await library.books().count
+        XCTAssertEqual(count, 1)
+    }
+
+    func testOnlyCopiesMadeForFolioAreDeleted() throws {
+        let box = root.appendingPathComponent("Documents/Inbox", isDirectory: true), dropped = root.appendingPathComponent("tmp/dropped", isDirectory: true)
+        let own = dropped.appendingPathComponent("1", isDirectory: true), other = root.appendingPathComponent("Documents/Inbox 2", isDirectory: true)
+        for folder in [box, own, other] { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        let inbox = Inbox(folders: [box, dropped])
+        let sent = try write(Data("a".utf8), "Documents/Inbox/کتاب.pdf"), drop = try write(Data("a".utf8), "tmp/dropped/1/b.pdf")
+        let original = try write(Data("a".utf8), "original.pdf"), near = try write(Data("a".utf8), "Documents/Inbox 2/c.pdf")
+        for file in [sent, drop, original, near, box.appendingPathComponent("../../original.pdf"), box, dropped] { inbox.remove(file) }
+        func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
+        XCTAssertFalse(exists(sent))
+        XCTAssertFalse(exists(own), "the folder of a dropped file goes too")
+        XCTAssertTrue(exists(original) && exists(near) && exists(box) && exists(dropped))
+
+        // The app was stopped before this one was saved.
+        let left = try write(Data("a".utf8), "Documents/Inbox/left.pdf")
+        XCTAssertEqual(inbox.removeLeftovers(), 0, "it may have just arrived")
+        XCTAssertTrue(exists(left))
+        XCTAssertEqual(inbox.removeLeftovers(now: Date() + 120), 1)
+        XCTAssertFalse(exists(left))
     }
 
     func testCancelledAndInterruptedImportsLeaveNoBook() async throws {
@@ -158,7 +225,7 @@ final class LibraryTests: XCTestCase {
         let book = try await add(try library(), try fixture("english"))
         do {
             let old = try Database(url: folder.appendingPathComponent("folio.sqlite"))
-            for table in Database.perBook { try old.execute("DROP TABLE \(table)") }
+            for table in ["sheetItems", "sheetInk", "sheets"] + Database.perBook { try old.execute("DROP TABLE \(table)") }
             try old.execute("PRAGMA user_version = 1")
         }
         let library = try library()

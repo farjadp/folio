@@ -130,9 +130,13 @@ public enum PaperSound {
             right[i] = Float(sample * sin((side + 1) * .pi / 4))
             peak = max(peak, abs(sample))
         }
-        let gain = Float(peak > 0 ? 0.8 / peak : 0)
-        return (left.map { $0 * gain }, right.map { $0 * gain })
+        // A few crackles stand far above the rest. Rounding them off lets the whole page be heard at the same peak.
+        let drive = Float(peak > 0 ? 2.4 / peak : 0), top = Float(0.6)
+        return (left.map { tanh($0 * drive) * top }, right.map { tanh($0 * drive) * top })
     }
+
+    /// How loud a page is for a place of the volume slider (0 to 1). Two quick pages together stay below full scale. Hearing is not linear: without the root, the lower half is almost silent.
+    public static func level(volume: Double) -> Double { 0.8 * min(max(volume, 0), 1).squareRoot() }
 
     private struct Random {
         var state: UInt64

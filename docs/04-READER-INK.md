@@ -20,8 +20,14 @@ Pencil input writes immediately while touch navigates; offer finger ink explicit
 ## EPUB reflow
 Prototype two modes: stable annotated-layout snapshot with original viewport, and semantic note anchoring for selected text. For freehand ink that cannot map reliably to new line geometry, retain original appearance in a recoverable snapshot or margin note and signal needsReview. Never promise perfect freehand reflow. Gate full EPUB ink release on actual device evidence and owner approval of fallback.
 
+S03 measured both modes in the simulator: ink around one word survives a change of settings, ink around a sentence does not. The owner chose on 2026-12-28: no pen on the text, and a blank sheet beside it that belongs to a place in the text (not built yet). Numbers and decision: [S03 result](11-DECISIONS.md#s03-result-epub-on-the-ipad-2026-12-28).
+
 ## Margins
 Margin sheet is its own coordinate space and stable source anchor. Expand/collapse only changes layout; does not delete. Width constraints keep book readable; if insufficient width switch to single page or separate sheet view. Insert white sheet (P0); lined/dotted/grid later. Linked arrows retain endpoint anchors; unresolved endpoint is visibly marked. Export includes explicit choice to include sheets.
+
+Built on the iPad: the margin, its width, both sides, closing, ruled, dotted and blank sheets, folding and removing. The Pencil writes in the margin without choosing a tool first; a finger draws only after a tool is chosen. A turn does not start while a stroke is being written, and a stroke in the margin never reaches the page. Not built: arrows between page and margin, tags, a grid, and margins in the Markdown and JSON export.
+
+Advanced mode (ADR44) adds text boxes, pictures and stickers under the ink. The tools stand above the paper, where the keyboard does not cover them. With a pen in the hand the items cannot be touched, so writing over a picture never moves it.
 
 ## Spikes
 - S01: PDF/EPUB import and navigation, Persian shaping, mixed bidi, selection and search; test representative files.

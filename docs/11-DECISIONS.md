@@ -47,6 +47,11 @@ For every final ADR record context, alternatives, chosen option, consequences, e
 | ADR35 | Built | The sound of a page is calculated for each turn from its length and direction, so it lands with the paper and never repeats. No recording, nothing to license | `testTheSoundFollowsTheTurn`. Judged by spectrum, not yet by ear |
 | ADR36 | In progress | The iPad app reaches testers through TestFlight, internal testing only. The bundle carries a privacy manifest (UserDefaults, no tracking, nothing collected by us) and says it has no encryption of its own (SHA-256 and HTTPS only). The team is given on the command line, not in the project | Release archive for a real iPad signed; no test hooks or keys in it. Release build opened a book and turned a page on the simulator. The bundle identifier is `com.ashavid.folio`, because Apple says `app.folio.reader` is not available; it cannot change after the first upload. Store package signed for distribution and all tests passed with it. Version 0.1.0 (1) uploaded on 2026-12-28; the store name is "Folio: PDF Book Reader", because "Folio" and "Folio Reader" are taken. Not yet run on a real iPad. Before a public release, review the privacy answers for the optional AI requests |
 | ADR42 | Built | One app for iPad and iPhone. The layout follows the size classes, never the device: `wide` is the iPad as it was, `tall` a narrow window, `low` one with little height. On a small screen one page is open. **Zoom and page turn share one finger:** at rest it turns the page; on an enlarged page it moves the page, and turns it when no more words lie in that direction. The enlargement goes along to the next page. Two taps make the lines fill the width, a tap on the outer fifth turns, a tap in the middle hides the bars. On its side a phone shows the page as wide as the screen. **Drawing with a finger is a choice:** on a device without Pencil the pen asks once; then one finger draws, two move and enlarge, the arrows turn. No stored shape changed | What was wrong before: [iphone-audit](iphone-audit.md). `PhoneTests`, and the iPad suites that apply; results below |
+| ADR43 | Built | **Margin and inserted sheets.** One margin belongs to each printed opening (pages 2 and 3 share one), several sheets to one page. Their ink is a record of its own, `SheetStroke`, not an `InkStroke` with one more field: old code would have drawn that on the book page. The margin lies at the end side of the book, right for an English book and left for a Persian one, whatever the language of the app: there the next page lies, and a reader's note follows the line it answers. One button moves it to the other side, for a left hand. Width, side and open or closed are settings of the device, not data. Without 260 points for the margin and 600 for the book, for example in portrait, it opens over the book as a panel | `margins.test.ts`, `MarginsTests`, `MarginLibraryTests`, `MarginTests` (UI). A library and a backup made by version 0.1.0 open with nothing lost, and 0.1.0 opens a new backup without the margins. Open: real iPad and Pencil. The web reader and 0.1.0 do not keep margins when they write a backup again |
+| ADR44 | Built | **Two ways to write.** The calm paper is the default. One switch, "Advanced tools", adds text boxes, pictures and stickers to the margin and to inserted sheets, and is remembered. Switching hides nothing: in simple mode the items are there and lie still. An item is a record of its own, `SheetItem`, under the ink of its sheet. It is moved, sized and turned with handles, by finger or Pencil; ink and items share one Undo. A picture is kept as a copy of at most 2048 points a side, without place, camera or date, named after its checksum. The app asks for no access to the photo library. In a backup the pictures are `pictures/<sha256>` and are not in the manifest, so older code does not look for them. **Handwriting.** The reader's own typed words use Hilda, a purchased font the owner chose; one switch in the reader's appearance menu turns it off. Quotes keep their font. The licence does not allow passing the file on, so it is git-ignored in `apple/App/Hand/`, and the app also builds and works without it. Records say "hand", "book" or "plain", never the name of a font. The flag of Iran is always the lion and sun | `items-v1.json`, `margins.test.ts`, `MarginsTests`, `ItemLibraryTests` (database 3 to 4, metadata, 96-megapixel picture, a disk that is really full, damaged picture), `ItemTests` (UI, with and without the font). 0.1.0 and the first margin version open a new backup without the items. Open: real iPad and Pencil; **before a public release the font licence must cover an app** |
+| ADR45 | Built, two owner choices open | Page sound comes back after the system stops the audio engine, and is louder. The file picker accepts every file and Folio explains what it refuses. A file sent from another app is always a copy (`LSSupportsOpeningDocumentsInPlace` is false), opens after it is saved, and the copy is deleted | See "ADR45" below |
+| ADR46 | Built from spike S03 | EPUB on the iPad is set by `WKWebView` with CSS columns, with book scripts off, no network and our own allowlist. TextKit and Readium were compared and not chosen. The paper page turn of ADR34 is kept, on pictures of the page. Freehand ink on EPUB is not built | [S03 result](#s03-result-epub-on-the-ipad-2026-12-28), `apple/Spikes/epub` |
+| ADR47 | Built | The EPUB reader on the iPad keeps a place as an offset in the text of a chapter, never as a page number. Page numbers count inside the chapter, the bar shows the percent of the whole book. The visible page is live text; a second, hidden page draws pictures of the current, next and previous opening for the turning paper. A note whose words are not found is never moved by itself: it stays in the list with a mark until the reader selects its new place. A web address in a book opens only after a question that shows it in full. The type settings are kept on the iPad, not in the backup | `apple/App/EpubReader.swift`, `EpubPages.swift`, `EpubReaderView.swift` |
 | ADR49 | Built | iPhone testers get the same app as iPad testers: one App Store Connect record, one universal build, internal testing only. The first build with iPhone is 0.1.0 (2). It does not contain margins, the new sound and import, EPUB or notebooks | Checked on 2026-12-28 with Xcode 27.3, on simulators with 27.2 only: `swift test` 9 passed; UI tests on iPhone 17 18 passed, 3 skipped, and on iPad Pro 13-inch (M5) 14 passed, 7 skipped, none failed; iPhone screenshots of library, reader, settings and pen looked at in Persian and English. The signed Release archive lists device families 1 and 2, version 0.1.0, build 2, no encryption of its own, no background modes and no test hooks. Uploaded on 2026-12-28 after the owner's approval. App Store Connect processed it, lists the device family as iPhone and iPad, asked no export question, and gives it to the existing internal group with its one tester; a Persian "What to Test" is saved. Not yet installed on a real iPhone |
 
 ### Result on iPhone, 2026-12-28
@@ -87,10 +92,62 @@ Xcode 27.3, iPad Pro 13-inch (M5) simulator with iPadOS 27.2, and macOS 27.2. No
 
 **Not tested, so S01 stays open:** EPUB on the iPad, real published Persian PDFs, PDFs that store lines last letter first (ADR20), dragging a selection by finger, and a real iPad.
 
+### S03 result, EPUB on the iPad, 2026-12-28
+
+Measured in the iPad Pro 11-inch simulator, iPadOS 27.2, on a Mac that was busy with other builds (load average over 400). Times are therefore upper values and no replacement for a real iPad. Repeat with `apple/Spikes/epub/make_books.py BOOKS` and `apple/Spikes/epub/run.sh SIMULATOR BOOKS OUT`. All test books are generated; none is copyrighted.
+
+| | `WKWebView` + CSS columns | TextKit, one container a page | Readium 3.11.1, on paper |
+|---|---|---|---|
+| Chapter on screen: usual, 32,000 units English / Persian | 9 ms / 30 ms | 20 ms / 49 ms | same engine as the first column |
+| One chapter of 1.2 million units English, 1.0 million Persian | 0.16 s, 462 pages / 0.8 s, 453 pages | 11.1 s, 383 pages | not measured |
+| First page with a cold web process | 0.4 to 4.9 s, almost all of it starting the process | no process to start | not measured |
+| Move to another page | median 1 to 4 ms, worst 11 ms | not needed | not measured |
+| Picture of a page for the paper turn | median 30 to 35 ms, worst 56 ms; works with the view off the screen | median 5 to 8 ms | not measured |
+| Memory | app 19 to 25 MB, page process 69 to 127 MB | app +1 to 2 MB, +145 MB for the long chapter | not measured |
+| Same settings, same pages | yes, all books | yes, all books | not measured |
+| Saved place after size, font, line, margin, night and rotation | found on its page every time, see below | found every time after size | not measured |
+| Search | 950,000 units in 19 ms, Persian 584,000 in 240 ms, plus 50 ms to read the text | same text needed | own service |
+| Selection given back as the same offsets | yes, Persian too | not built | yes |
+| Tables, MathML, notes, the book's own CSS | shown | not shown; each would be our own layout code | shown |
+| Offsets of the shared contract | the same sanitizer steps as the web, so the same numbers | line breaks of the source must be folded, so every offset needs a map | own locator format |
+| License and cost | system framework | system framework | BSD-3-Clause. Four more packages (Zip, Fuzi, ZIPFoundation, SwiftSoup), against ADR22 |
+
+Chosen: `WKWebView`. It is the only one of the two prototypes that shows tables, MathML and the book's CSS, it is about 70 times faster on the very long English chapter, and it keeps the offsets of the web reader. Readium also puts pages in a web view, so it would cost five packages and a second locator format without a new ability that this product needs now.
+
+What failed or needs care:
+- Places first got lost on zero-width joiners, which report a false box at a line end (1 of 27 in the Persian long chapter). They are skipped now; 27 of 27.
+- In a table that crosses a page, 2 of 34 offsets were on the right page but before that page's "first letter", because cells stand side by side. Notes there open on the right page.
+- Starting the web process costs more than setting the text. The reader shows blank paper and a spinner until then. Starting it earlier is not built.
+- The pages are pictures only while turning. A turn needs the next page's picture ready, so a second web view prepares it.
+- A very long Persian chapter takes 0.8 s to open and up to 2.7 s after a change of font.
+- Not tested: a real iPad, iPadOS 17 to 26, memory pressure on an older iPad.
+
+**Ink on EPUB.** Both modes of [04](04-READER-INK.md) were checked by asking how often words keep the shape a stroke was drawn around, after size 20 to 24 and after margin 48 to 96:
+
+| Stroke around | English, size / margin | Persian, size / margin |
+|---|---|---|
+| 1 word | 29/30, 30/30 | 30/30, 30/30 |
+| 4 words | 17/30, 19/30 | 21/30, 23/30 |
+| 12 words | 4/30, 1/30 | 5/30, 7/30 |
+| 60 words, a paragraph | 0/30, 0/30 | 0/30, 0/30 |
+
+- Ink tied to words can only move safely with a mark on one word. A circle around a sentence, an arrow or a margin note breaks with nearly every change.
+- A saved picture of the page as it was costs 70 to 440 KB a page and is always right, but then it is a picture and no longer the page being read.
+- So free ink that follows the text cannot be promised. The iPad shows no pen on EPUB. The owner chooses between: (a) no ink, highlights and typed notes only; (b) ink on a page that is frozen at its size and font, kept as a picture when settings change; (c) ink only on blank sheets beside the text.
+- **Decided by the owner, 2026-12-28:** (a) and (c) together, not as a setting. The page stays without a pen. A button in the bar opens a blank sheet beside the text; the pen tools show only while a sheet is open. A sheet belongs to a place in the text (`EpubLocator`), not to a page number, so it stays with its sentence when the type changes, and a small mark on the page opens it again. On a narrow screen it takes the lower half. Sheets show in the notebook and travel in the backup. Not built: it reuses the sheet of ADR43 after that work is merged.
+
+**The reader, tested 2026-12-28** (iPad Pro 11-inch simulator, iPadOS 27.2, same busy Mac; generated books only):
+
+- 18 of 18 UI tests pass: the 10 that existed for PDF and settings, and 8 new ones in `EpubReadingTests`. 64 of 64 Swift tests and 34 of 34 core tests pass. A Release build for a device compiles without signing.
+- The paper turn on page pictures: median 16.7 ms a frame in both runs, longest 16.9 ms in one and 32.8 ms (one late frame) in the other. A turn makes one sound; a page that falls back makes none.
+- A highlight from the web reader stands on the same words. A note with lost words stays, is marked and can be placed again.
+- Not tested: a real iPad, iPadOS 17 to 26, published books, VoiceOver inside the pages, and the picker with a real EPUB (tests use the import hook).
+- Known limits: a table much wider than the page is made smaller and then cut at the paper's edge. The first page waits for the web process, up to several seconds on the busy Mac. Text of EPUB books cannot be sent to the optional AI.
+
 ### Conflicts between sources, owner decision needed
 
 1. Palette: **decided 2026-12-28.** The owner pointed to the Stitch design, whose values match the Notion page and `05-UI-UX.md` (`#192D42`, `#B39B68`, `#F8F4EB`, `#A65E48`, `#35332F`). The app uses these. The logo keeps the Brand Kit colors (`#081D49`, `#EFAC32`), so two navies sit side by side. The PRD color table is out of date.
-2. EPUB ink is P0 in Notion, but the PRD says it is not a V1 promise. It waits for S03.
+2. EPUB ink is P0 in Notion, but the PRD says it is not a V1 promise. **Decided 2026-12-28:** no ink on the text, a blank sheet beside it; see the S03 result.
 3. Release scope: the PRD's V1 is much smaller than all Notion P0 items.
 4. PRD goal 5 saves for review in V1, while review itself comes later. The app only stores a flag.
 5. Duplicate detection, VoiceOver and export are P1 in Notion but V1 acceptance in the PRD.
@@ -109,3 +166,67 @@ How the web app follows it, and where it differs on purpose:
 - The margin shows typed notes. Handwriting in the margin waits for spike S03.
 - Persian book text uses Vazirmatn by default; Amiri is a choice. Titles without a cover image use Crimson Pro and Amiri.
 - The logo stays the Brand Kit logo, not the "F" of the export.
+
+### ADR42 to ADR47 together, 2026-12-28
+Built on four branches and merged. Where two of them wanted different things:
+
+- **The margin on a small screen** opens over the book, never beside it, with a pen of its own in its head. A phone on its side is too low for it: the button is away there, and a jump from the notebook says to turn the phone upright. The open margin waits and comes back with everything in it.
+- **EPUB on a small screen** has the bars, sheets and taps of ADR42.
+- **A short tap with the pen is a dot**, on the page and on the margin, also while a finger waits 120 ms for a second one.
+- **Drawing with a finger** asks once on a phone, whether the pen was taken in the reader or in the margin.
+- Texts say "device" and "book" where they said "iPad" and "PDF".
+
+Found by testing the parts together, and fixed:
+
+- A page that was let go early sometimes turned anyway, in both readers. After a busy moment UIKit brings all missed touches in one event with a late time, so a rested finger looked like a flick. The single samples are read now, and a test stalls the app in the middle of a drag.
+- Closing focus on a phone put an EPUB on another page: pages were counted while the page still lay in its old size.
+
+Evidence, Xcode 27.3, simulators with iOS and iPadOS 27.2:
+
+- UI tests: iPad Pro 11-inch (M5) 48 passed, iPhone 17 37 passed, none failed. 12 and 23 were skipped because they belong to the other device. `SoundTests` ran muted: the probe measures before a last mixer that lets nothing through.
+- FolioKit 91 passed, `packages/core` 49 passed. Release build for a device, unsigned: succeeds without the handwriting font.
+- Update: the app of 69bc1bd with two books, a bookmark, a highlight, ink, a position and a session was replaced by the merged app. The database went from 2 to 4 with all of it and the book files unchanged. Done before the two fixes above, which do not touch storage. A test also takes a 0.1.0 library with an EPUB, a margin and a picture through a backup.
+- Web end-to-end: 19 of 20. "Search inside EPUB and PDF, honest message for a scan" also fails on 69bc1bd.
+- Not tested: a real iPad or iPhone, a real Apple Pencil, the Hilda font in this build.
+- Known: scanned Persian PDFs without a text layer are taken as left to right (seen with real books on 9cf3b6a).
+
+### ADR45, sound and adding books, 2026-12-28
+
+Xcode 27.3, iPad Pro 11-inch (M5) simulators with iPadOS 27.2. No real iPad.
+
+**Sound: what was wrong.** Tests now read the level at the output of the mixer, not the number of requests.
+
+| Moment | Before | Now |
+|---|---|---|
+| First and later turns (loudest 0.1 s) | -28 to -30 dBFS | -21 to -26 dBFS |
+| Turn after an interruption, a route change or a restart of the audio service | silent until the app was started again | same as the first turn |
+| Rain after the same three | silent until the next turn | comes back by itself |
+| Samples over full scale | 0 | 0, also for two quick pages at full volume |
+
+- The players of an `AVAudioEngine` that was cut off stayed silent when it ran again. Folio now makes a new engine. The three events are imitated in the tests: the engine is stopped and the system's notification is posted.
+- The page has the same peak as before, but its few loud crackles are rounded off, and the volume slider follows hearing. The ambience did not change.
+- Silent Mode mutes Folio, because the audio category is `ambient`. An app cannot read Silent Mode, so the settings have "Play a page" and say where to look. Whether the owner's iPad was silent for this reason is not known.
+
+**Adding: what was wrong.** Seen in a Release build with the system's own picker.
+
+- A PDF without the `.pdf` ending and every EPUB were gray in the picker, with no reason given. Now they can be chosen, and the bytes decide.
+- The picker allowed several files, so a tap only marked a file and "Open" had to follow. A screenshot from the owner's iPad shows this: nothing marked, "Open" gray, EPUB gray. That the owner missed "Open" or chose an EPUB is likely, not confirmed. Now "Add book" takes one file and one tap adds it, because one book at a time is the usual case. Several files at once are behind a long press on the same button. Dropping also takes several.
+- An EPUB can be chosen. At first the reader was told that Folio could not open it; since ADR46 it opens. `BookFiles.swift` holds the accepted types and every reason in one place, so a new format changes that file, `CFBundleDocumentTypes` and the library.
+- Of three refused files only one was reported. Now one message names every file and its reason. An error of the picker, a dropped file that never came, and a library that could not be opened also have a message.
+- A file that waits for a download no longer holds up saving notes, and Cancel works while it waits.
+- Ordinary, scanned, Persian-named and 240 MB files, `.PDF`, several at once, and a PDF locked only against changes were accepted. A PDF with a password was refused with its reason.
+
+**From Telegram.** Checked with a small sender app that opens the same system share sheet; Telegram itself was not used.
+
+- With opening in place, Folio got the other app's own file. Now iPadOS makes a copy in `tmp/com.ashavid.folio-Inbox` (older documentation says `Documents/Inbox`; both are cleaned). Folio is in the share sheet either way.
+- The book opens with "Saved in your library". If another book or a form is open, a message offers "Read it" instead. The same file twice says so. The copy is deleted after every result.
+- Limit: when several files are shared at once, iPadOS gave Folio only one. A file without the `.pdf` ending does not offer Folio in the share sheet; use Files and "Add book".
+- Before this change every shared book opened one more window. Now the open window is used.
+- Paste is offered when a PDF was copied. Drag and drop goes through the same code as paste.
+
+**Not tested:** a real iPad and its speaker, Silent Mode, a real phone call or headphones, Telegram, iCloud Drive or another cloud provider with a file that is not downloaded, and a drag from another app.
+
+**Owner choices**
+
+1. Page sound in Silent Mode. Recommended: keep it muted, as for other quiet effects. The other way is the `playback` category.
+2. A share extension. It would take several files at once and files without an ending, and save them without leaving Telegram. It needs a new app identifier and an app group in the owner's Apple account, and one more target to maintain. Recommended: wait until one book at a time is a real nuisance.

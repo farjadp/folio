@@ -4,7 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// One note: the author's words, then the reader's own.
-private struct NoteText: View {
+struct NoteText: View {
     let note: Annotation
 
     var body: some View {
@@ -19,7 +19,7 @@ private struct NoteText: View {
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 .environment(\.layoutDirection, rtl ? .rightToLeft : .leftToRight)
             if !note.personalText.isEmpty {
-                Text(verbatim: note.personalText).font(.folio(15)).foregroundStyle(Palette.kicker)
+                OwnText(text: note.personalText).foregroundStyle(Palette.kicker)
                     .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                     .environment(\.layoutDirection, guessDirection(note.personalText) == .rtl ? .rightToLeft : .leftToRight)
             }
@@ -37,6 +37,8 @@ struct NotesView: View {
     @State private var editing: Annotation?
     @State private var export: ExportFile?
     @State private var asking: AskSource?
+    /// Margins and sheets with handwriting.
+    @State private var inked: Set<String> = []
 
     private enum Kind: CaseIterable {
         case all, mine, review
@@ -49,36 +51,43 @@ struct NotesView: View {
         }
     }
 
-    private var groups: [(book: Book, notes: [Annotation])] {
+    /// A sheet was put in on purpose, so it is listed even when it is blank. An empty margin is not.
+    private var sheets: [MarginSheet] { model.sheets.filter { $0.kind == .sheet || !$0.text.isEmpty || inked.contains($0.id) } }
+
+    private var groups: [(book: Book, notes: [Annotation], sheets: [MarginSheet])] {
         let isSearching = !NormalizedText(query).units.isEmpty
+        let sheets = kind == .review ? [] : sheets
         return model.books.map { book in
-            (book, model.notes(of: book).filter { n in
+            let all = model.sheets(of: book)
+            return (book, model.notes(of: book).filter { n in
                 (kind == .all || (kind == .mine ? !n.personalText.isEmpty : n.forReview))
                     && (!isSearching || !searchText("\(n.quote) \(n.personalText) \(n.place)", query, limit: 1).isEmpty)
+            }, all.filter { s in
+                sheets.contains { $0.id == s.id } && (!isSearching || !searchText("\(s.text) \(model.items(on: s).compactMap(\.text).joined(separator: " ")) \(SheetNote.name(s, among: all))", query, limit: 1).isEmpty)
             })
-        }.filter { !$0.notes.isEmpty }
+        }.filter { !$0.notes.isEmpty || !$0.sheets.isEmpty }
     }
 
     var body: some View {
-        let groups = groups
+        let groups = groups, isEmpty = model.annotations.isEmpty && sheets.isEmpty
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 20) {
                 if room == .tall {
                     VStack(alignment: .leading, spacing: 12) {
-                        ScreenHeader("Notes") { if !model.annotations.isEmpty { exportAll(groups) } }
-                        if !model.annotations.isEmpty { TextField("Search notes", text: $query).fieldFrame() }
+                        ScreenHeader("Notes") { if !isEmpty { exportAll(groups) } }
+                        if !isEmpty { TextField("Search notes", text: $query).fieldFrame() }
                     }
                 } else {
                     HStack(spacing: 16) {
                         Text("Notes").screenTitle()
                         Spacer(minLength: 12)
-                        if !model.annotations.isEmpty {
+                        if !isEmpty {
                             TextField("Search notes", text: $query).fieldFrame().frame(maxWidth: 280)
                             exportAll(groups)
                         }
                     }
                 }
-                if model.annotations.isEmpty {
+                if isEmpty {
                     VStack(spacing: 14) {
                         Text("No notes yet").font(.folio(24, .semibold)).foregroundStyle(Palette.ink)
                         Text("While reading, hold a word and drag to select a sentence. Then highlight it or write beside it. Everything gathers here.")
@@ -91,13 +100,14 @@ struct NotesView: View {
                     if groups.isEmpty { Text("No note matches.").font(.folio(16)).foregroundStyle(Palette.muted) }
                 }
                 ForEach(groups, id: \.book.id) { group in
-                    section(group.book, group.notes)
+                    section(group.book, group.notes, group.sheets)
                 }
             }
             .padding(room.margin)
             .frame(maxWidth: 900, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        .task { inked = await model.inkedSheets() }
         .sheet(item: $editing) { NoteEditor(note: $0) }
         .sheet(item: $asking) { source in
             NavigationStack {
@@ -111,24 +121,27 @@ struct NotesView: View {
         .fileExporter(isPresented: Binding { export != nil } set: { if !$0 { export = nil } }, item: export, contentTypes: [export?.type ?? .json], defaultFilename: export?.name) { _ in }
     }
 
-    private func exportAll(_ groups: [(book: Book, notes: [Annotation])]) -> some View {
+    private func exportAll(_ groups: [(book: Book, notes: [Annotation], sheets: [MarginSheet])]) -> some View {
         Button("Export all", systemImage: "square.and.arrow.up") {
             let notes = groups.flatMap(\.notes)
             guard let data = try? notesToJSON(groups.map(\.book), notes, exportedAt: isoStamp(.now)) else { return }
             export = ExportFile(name: "folio-notes.json", type: .json, data: data)
         }
-        .buttonStyle(QuietButton()).disabled(groups.isEmpty)
+        .buttonStyle(QuietButton()).disabled(groups.allSatisfy(\.notes.isEmpty))
     }
 
-    private func section(_ book: Book, _ notes: [Annotation]) -> some View {
+    private func section(_ book: Book, _ notes: [Annotation], _ sheets: [MarginSheet]) -> some View {
         let row = room == .tall ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
         return VStack(alignment: .leading, spacing: 0) {
             row {
                 Text(verbatim: book.title).font(.title(22, for: book.title)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
                 if room != .tall { Spacer() }
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) { actions(book, notes) }.lineLimit(1)
-                    VStack(alignment: .leading, spacing: 10) { actions(book, notes) }
+                // Sheets are not in the exports and not in what the assistant gets.
+                if !notes.isEmpty {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) { actions(book, notes) }.lineLimit(1)
+                        VStack(alignment: .leading, spacing: 10) { actions(book, notes) }
+                    }
                 }
             }
             .padding(.top, 12).padding(.bottom, 10)
@@ -136,16 +149,17 @@ struct NotesView: View {
                 Divider().overlay(Palette.line)
                 HStack(alignment: .top, spacing: 12) {
                     Button { editing = note } label: { NoteText(note: note) }.buttonStyle(.plain).accessibilityIdentifier("note")
-                    Button("Go to page", systemImage: "arrow.up.forward") { model.open(book, at: note.locator.pageIndex) }
+                    Button("Go to page", systemImage: "arrow.up.forward") { model.open(book, at: note.locator.pageIndex, passage: note.locator.passage) }
                         .labelStyle(.iconOnly).font(.system(size: 17)).frame(width: 44, height: 44).contentShape(.rect)
                 }
                 .padding(.vertical, 14)
             }
+            SheetNotes(book: book, sheets: sheets)
         }
     }
 
     @ViewBuilder private func actions(_ book: Book, _ notes: [Annotation]) -> some View {
-        if Assistant.shared.isReady {
+        if Assistant.shared.isReady, book.edition.format == .pdf {
             Button("Ask about these", systemImage: "sparkles") {
                 let pages = Dictionary(grouping: notes) { $0.locator.pageIndex ?? 0 }.sorted { $0.key < $1.key }
                     .map { page, notes in AIPage(number: page + 1, text: notes.map { $0.personalText.isEmpty ? $0.quote : "\($0.quote)\nReader's note: \($0.personalText)" }.joined(separator: "\n\n")) }
@@ -180,17 +194,28 @@ struct NotesPanel: View {
     let edit: (Annotation) -> Void
 
     var body: some View {
-        let notes = model.notes(of: book)
+        let notes = model.notes(of: book), all = model.sheets(of: book)
+        let sheets = all.filter { $0.kind == .sheet || !$0.text.isEmpty || !reader.ink.lines(on: .sheet($0.id)).isEmpty || !reader.ink.items(on: $0.id).isEmpty }
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 Text("Notes").font(.folio(20, .semibold)).foregroundStyle(Palette.ink).padding(.bottom, 12)
-                if notes.isEmpty { Text("Hold a word on the page and drag to select. Then highlight it or write a note.").font(.folio(15)).foregroundStyle(Palette.muted) }
+                if notes.isEmpty, sheets.isEmpty { Text("Hold a word on the page and drag to select. Then highlight it or write a note.").font(.folio(15)).foregroundStyle(Palette.muted) }
                 ForEach(notes) { note in
                     HStack(alignment: .top) {
                         Button { reader.go(to: note.locator.pageIndex ?? 0); chosen() } label: { NoteText(note: note) }.buttonStyle(.plain)
                         Button("Edit", systemImage: "square.and.pencil") { edit(note) }.labelStyle(.iconOnly).frame(width: 44, height: 44).contentShape(.rect)
                     }
                     .padding(.vertical, 12)
+                    Divider().overlay(Palette.line)
+                }
+                ForEach(sheets) { sheet in
+                    Button {
+                        reader.go(to: sheet.page)
+                        if sheet.kind == .sheet { model.unfold(sheet.id, of: book) }
+                        chosen()
+                        model.showMargin(of: reader)
+                    } label: { SheetNote(sheet: sheet, all: all, lines: reader.ink.lines(on: .sheet(sheet.id)), items: reader.ink.items(on: sheet.id)) }
+                        .buttonStyle(.plain).padding(.vertical, 12)
                     Divider().overlay(Palette.line)
                 }
             }
@@ -205,7 +230,6 @@ struct NoteEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State var note: Annotation
     @State private var isDeleting = false
-    @FocusState private var writing: Bool
 
     var body: some View {
         NavigationStack {
@@ -216,10 +240,13 @@ struct NoteEditor: View {
                         .background(Palette.mark(note.color).opacity(0.6), in: .rect(cornerRadius: 8))
                         .environment(\.layoutDirection, guessDirection(note.quote) == .rtl ? .rightToLeft : .leftToRight)
                     ColorDots(color: $note.color)
-                    TextField("Your own words", text: $note.personalText, axis: .vertical).lineLimit(5 ... 16).focused($writing)
-                        .font(.folio(16)).foregroundStyle(Palette.text).padding(12)
+                    WordsField(text: $note.personalText, focus: note.type == .note && note.personalText.isEmpty)
+                        .frame(maxWidth: .infinity, minHeight: 130, alignment: .topLeading)
+                        .overlay(alignment: .topLeading) {
+                            if note.personalText.isEmpty { Text("Your own words").font(.folio(16)).foregroundStyle(Palette.muted).allowsHitTesting(false).accessibilityHidden(true) }
+                        }
+                        .padding(12)
                         .background(Palette.sheet, in: .rect(cornerRadius: 8)).overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.line))
-                        .accessibilityIdentifier("personal")
                     Toggle("Keep for review", isOn: $note.forReview).font(.folio(16)).foregroundStyle(Palette.text)
                     Button("Delete this note", systemImage: "trash", role: .destructive) { isDeleting = true }.font(.folio(15)).foregroundStyle(Palette.danger).frame(minHeight: 44)
                 }
@@ -247,6 +274,5 @@ struct NoteEditor: View {
         .tint(Palette.ink)
         // A swipe must not throw away what was written.
         .interactiveDismissDisabled(model.annotations.first { $0.id == note.id }.map { $0 != note } ?? true)
-        .onAppear { writing = note.type == .note && note.personalText.isEmpty }
     }
 }

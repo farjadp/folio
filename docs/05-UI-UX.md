@@ -22,8 +22,8 @@ Normal expanded landscape composition approximately 6% navy navigation, 62% open
 | UI03 | Immersive spread | turn/zoom/tap controls |
 | UI04 | Portrait | single page, rotate |
 | UI05 | Pencil studio | draw, erase, lasso, undo |
-| UI06 | Expanded margin | resize/collapse/link notes |
-| UI07 | Inserted sheet | add/edit/remove with confirmation |
+| UI06 | Expanded margin | resize/collapse/link notes. iPad: built without links |
+| UI07 | Inserted sheet | add/edit/remove with confirmation. iPad: built |
 | UI08 | Selection | highlight/note/define/capture |
 | UI09 | Dictionary | definition/context/send to LingOS |
 | UI10 | Notebook | filter, edit, open source |

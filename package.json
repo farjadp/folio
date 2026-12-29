@@ -1,6 +1,7 @@
 {
   "name": "folio",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "workspaces": ["packages/*", "apps/*"],
   "scripts": {

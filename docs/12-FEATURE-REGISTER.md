@@ -40,5 +40,10 @@ Parts of these modules exist; none is complete. R01, R02 (interactive curl, spin
 
 R25, first part: the same modules on iPhone, with R28 in part (names, touch sizes, large text, Reduce Motion). Evidence: ADR42 in 11.
 
+R05 in part: a margin for each printed opening and inserted sheets, for PDF, on iPad and on an upright iPhone, with advanced items. Evidence: ADR43 and ADR44 in 11.
+
+## EPUB on iPad and iPhone, simulator only, 2026-12-28
+Built for EPUB too: R01 (EPUB 2 and 3, one page or two, both directions, resume, contents, footnotes, tables, MathML, links), R02 as for PDF, R03 (contents, slider, search, bookmarks), R06 in part (highlight, underline, typed notes, notebook with jumps back), R08 (font, size, line spacing, margins, the book's own style kept), reading statistics and backup. Not built for EPUB: R04 (ink, see ADR46) and AI. Tests: `EpubTests`, `EpubReadingTests`, and `epub-text.test.ts` in `packages/core` with the shared fixture `epub-text-v1.json`.
+
 ## Traceability
 R01–R06: 04 and 05; R07–R11: 05 and 06; R12–R14: 03–05; R15–R24: 03 and 07; R25–R29: 02, 08, 09; R30: deferred. Backlog in 10 covers initial gates and selected later work; remaining features require individual acceptance criteria before scheduling. This register is not a commitment to implement all P1–P3 features.

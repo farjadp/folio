@@ -31,13 +31,15 @@ struct ReaderView: View {
     var body: some View {
         Group {
             if let reader {
-                VStack(spacing: 0) {
+                MarginHost(book: book, reader: reader, takePen: { takePen(reader) }) { VStack(spacing: 0) {
                     if !app.isFocused { topBar(reader) }
                     ZStack {
                         PdfPages(
-                            reader: reader, theme: prefs.theme, tinted: prefs.tintsPages, singlePage: prefs.singlePage || room != .wide, room: room, tool: reader.ink.tool, fingerDraws: prefs.fingerDraws
+                            reader: reader, theme: prefs.theme, tinted: prefs.tintsPages, singlePage: prefs.singlePage || room != .wide, room: room, tool: reader.ink.tool,
+                            fingerDraws: prefs.fingerDraws && !reader.ink.isPencilOnly
                         )
-                        .ignoresSafeArea(edges: .bottom)
+                        // Above a bar there is nothing to ignore. The keyboard for the margin must not make the book taller.
+                        .ignoresSafeArea(.container, edges: app.isFocused || room == .low || (room == .wide && reader.count == 1) ? .bottom : [])
                         // On a small screen they would lie on the words. There the arrows are in the bars and the edges of the page turn it.
                         if room == .wide || (app.isFocused && speaks) { turnButtons(reader) } else if app.isFocused { arrowKeys(reader) }
                     }
@@ -52,7 +54,7 @@ struct ReaderView: View {
                         case .low: EmptyView()
                         }
                     }
-                }
+                } }
                 .ignoresSafeArea(room == .wide ? [] : .keyboard)
                 // Beside the book where there is room, over it where there is not. Both are always here, so a window that
                 // changes its size keeps the open book.
@@ -118,11 +120,11 @@ struct ReaderView: View {
         reader.onTurn = { [meter] in meter.turned($0) }
         reader.onSign = { [meter] in meter.sign() }
         reader.onMiddle = { [app] in app.isFocused.toggle() }
-        reader.ink.onChange = { [app] in app.changeInk(add: $0, remove: $1) }
+        reader.ink.onChange = { [app, book] in app.changeInk(of: book, add: $0, remove: $1) }
         meter.begin(book.edition.id) { [app] in app.save($0) }
         self.reader = reader
         reader.draw(app.notes(of: book))
-        Task { reader.ink.load(await app.ink(of: book), editionId: book.edition.id) }
+        Task { reader.ink.load(await app.ink(of: book)) }
         Sound.shared.setReading(true)
         UIApplication.shared.isIdleTimerDisabled = prefs.staysAwake
     }
@@ -181,8 +183,8 @@ struct ReaderView: View {
             }
             .environment(\.layoutDirection, .leftToRight)
             .frame(height: 48)
-            if reader.ink.tool != nil {
-                InkBar(ink: reader.ink)
+            if reader.ink.tool != nil, !reader.margin.isPanel {
+                InkBar(book: book, reader: reader)
             } else {
                 HStack(spacing: 0) { panels(reader) }.frame(maxWidth: 420).frame(height: 48)
             }
@@ -204,6 +206,7 @@ struct ReaderView: View {
         tool("Contents", "list.bullet", .contents).frame(maxWidth: wide)
         tool("Search in the book", "magnifyingglass", .search).frame(maxWidth: wide)
         tool("Notes", "note.text", .notes).frame(maxWidth: wide)
+        if room != .low { MarginButton(reader: reader).frame(maxWidth: wide) }
         icon("Pen", "pencil.tip.crop.circle", on: reader.ink.tool != nil) { takePen(reader) }.frame(maxWidth: wide)
         if Assistant.shared.isReady { tool("Ask", "sparkles", .ask).frame(maxWidth: wide) }
     }
@@ -263,10 +266,7 @@ struct ReaderView: View {
 
     @ViewBuilder private func panelSheet(_ reader: PdfReader) -> some View {
         let content = panelContent(reader).padding(.top, 8)
-            .overlay(alignment: .topTrailing) {
-                Button { panel = nil } label: { Image(systemName: "xmark").font(.system(size: 16, weight: .medium)).foregroundStyle(Palette.ink).frame(width: 44, height: 44).contentShape(.rect) }
-                    .buttonStyle(.plain).padding(.top, 14).padding(.trailing, 10).accessibilityLabel("Close")
-            }
+            .overlay(alignment: .topTrailing) { CloseButton { panel = nil } }
             .background(Palette.ivory)
             .presentationBackground(Palette.ivory)
             .presentationDragIndicator(.visible)
@@ -302,8 +302,13 @@ struct ReaderView: View {
         Menu {
             @Bindable var prefs = Preferences.shared
             Picker("Paper", selection: $prefs.theme) { ForEach(Theme.allCases) { Text($0.name).tag($0) } }
-            Toggle("Color the pages too", isOn: $prefs.tintsPages)
-            if room == .wide { Toggle("One page at a time", isOn: $prefs.singlePage) }
+            Group {
+                Toggle("Color the pages too", isOn: $prefs.tintsPages)
+                if room == .wide { Toggle("One page at a time", isOn: $prefs.singlePage) }
+                if Hand.isHere { Toggle("My words in handwriting", isOn: $prefs.handwriting) }
+            }
+            // Without this a menu shows them dimmed, and they cannot be tapped.
+            .toggleStyle(.automatic)
         } label: { symbol("textformat.size", on: false) }
             .accessibilityLabel("Appearance")
     }
@@ -359,8 +364,10 @@ struct ReaderView: View {
     }
 
     @ViewBuilder private func tools(_ reader: PdfReader) -> some View {
-        if reader.ink.tool != nil {
-            InkBar(ink: reader.ink)
+        if reader.margin.isPanel {
+            // The panel over the book has its own.
+        } else if reader.ink.tool != nil {
+            InkBar(book: book, reader: reader)
         } else if let picked = reader.picked, !picked.parts.isEmpty {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 4) {
@@ -472,7 +479,7 @@ struct ReaderView: View {
         place(reader)
             .padding(.horizontal, 28)
             .frame(height: 52)
-            .background(Palette.ivory)
+            .background(Palette.ivory.ignoresSafeArea(edges: .bottom))
     }
 }
 

@@ -30,7 +30,7 @@ Start with the feasibility spikes, not the entire backlog. Read [AGENTS.md](AGEN
 | `packages/core` | Shared data contract: locators, search normalization, backup and export formats | Built, unit tested |
 | `apps/web` | Offline web reader for PDF and EPUB | Built, tested in Chromium only |
 | `packages/core/fixtures` | JSON cases that the Swift code must pass too | Ready |
-| `apple/` | One app for iPad and iPhone, for PDF: reading, notes, handwriting, statistics, optional AI. macOS comes later | Built. Tested on simulators only |
+| `apple/` | One app for iPad and iPhone, for PDF and EPUB: reading, notes, handwriting, statistics, optional AI. macOS comes later | Built. Tested on simulators only |
 | Browser extension | Purpose not defined yet (card D04) | Not started |
 
 ### See it on your computer
@@ -60,6 +60,8 @@ To run it on your own iPad or iPhone: connect it, choose it as the destination, 
 swift test --package-path apple/FolioKit   # contract, import and storage tests
 ```
 
+The handwriting font is not in the repository; the app works without it. See `apple/App/Hand/README.md`.
+
 The build with UI tests runs on GitHub on an iPad and an iPhone simulator for every change under `apple/` (`.github/workflows/ipad.yml`) and keeps screenshots for 14 days.
 
 ### Commands
@@ -77,17 +79,22 @@ npm run e2e        # needs a build; runs Chromium through Playwright
 Work is tracked on the Folio Build Board in Notion, a child of the master specification.
 
 ### On the iPad and iPhone
-PDF reading in both directions, search, bookmarks, highlights, underline, notes, a notebook with Markdown and JSON export, handwriting on the page, four paper colors, interface font and size, pages that turn like paper and follow the finger, page sound and background sound, focus mode, reading statistics, backup and restore.
+PDF and EPUB reading in both directions, search, bookmarks, highlights, underline, notes, a notebook with Markdown and JSON export, handwriting on the page, a writing margin beside the book, inserted sheets (ruled, dotted or blank), an advanced mode with text boxes, pictures and stickers on them, four paper colors, interface font and size, pages that turn like paper and follow the finger, page sound and background sound, focus mode, adding books from Files, by paste, through the share sheet of another app, or by drag (a drag from another app is not tested yet), reading statistics, backup and restore.
+
+**EPUB 2 and 3** are set as one page or two, with your font, size, line spacing and margins, contents, footnotes and links inside the book. A book cannot run scripts or reach the network. A highlight made in the web reader is found at the same words on the iPad, and the other way round. When its words cannot be found, the note stays, is marked, and can be placed again. Handwriting, AI on EPUB text and files with DRM are not supported; DRM files get a message.
 
 **AI is optional and off.** In Settings, add your own key for Anthropic Claude, OpenAI or Google Gemini. Then you can explain, translate, summarize or ask about selected text, the open pages, a chapter or your notes. The text goes straight to that provider, after you agree. It has not been tested with a real key yet.
 
-**On the iPhone** one page is open at a time. Drag to turn, or tap the outer edge. Pinch or tap twice to enlarge: then the finger moves the page first, and turns it when the line has ended. Tap the middle to hide the bars. The pen asks once before the finger may draw (ADR42).
+**On the iPhone** one page is open at a time. Drag to turn, or tap the outer edge. Pinch or tap twice to enlarge: then the finger moves the page first, and turns it when the line has ended. Tap the middle to hide the bars. The margin opens over the page while the phone is upright. The pen asks once before the finger may draw (ADR42).
 
 ### Not supported on the iPad and iPhone yet
-EPUB, moving handwriting with a lasso, handwriting in the margin, music, sync, encrypted backups. A PDF with a password is refused. Nothing has been tested on a real iPad or iPhone, or with a real Apple Pencil.
+Handwriting and a margin on EPUB (ADR46), arrows between the page and the margin, margins in the Markdown and JSON export, music, sync, encrypted backups. A PDF with a password is refused. Nothing has been tested on a real iPad or iPhone, or with a real Apple Pencil.
 
 ### Not supported in the web reader
 Ink on EPUB (waits for spike S03), page curl, two PDF pages side by side, sound, dictionary, sync, encrypted backups, password-protected PDFs and any file with DRM. Real Apple Pencil, Safari and Firefox have not been tested.
+
+### Licence
+The code is under the [MIT License](LICENSE). Fonts and packages keep their own licences.
 
 ### Runtime dependency licences
 React, React DOM, Vite client code, fflate, perfect-freehand: MIT. idb: ISC. pdf.js: Apache-2.0. Vazirmatn, Crimson Pro, Raleway, Caveat, Amiri: OFL-1.1. The iPad app adds no packages; it uses the system's PDFKit and SQLite.

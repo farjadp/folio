@@ -34,12 +34,17 @@ class FolioTestCase: XCTestCase {
     /// The page number has settled for longer than a turn takes.
     func rest() { Thread.sleep(forTimeInterval: 1.2) }
 
-    func launch(language: String, adding names: [String] = [], extra: [String: String] = [:], arguments: [String] = []) throws -> XCUIApplication {
+    func launch(
+        language: String, adding names: [String] = [], extra: [String: String] = [:], arguments: [String] = [], margin: Bool = false, theme: String? = nil
+    ) throws -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", language == "fa" ? "fa_IR" : "en_CA"] + arguments
         let bundle = Bundle(for: Self.self)
         let paths = try names.map { try XCTUnwrap(bundle.path(forResource: $0, ofType: "pdf")) }
         app.launchEnvironment = ["FOLIO_TEST_LIBRARY": library, "FOLIO_TEST_IMPORT": paths.joined(separator: "|"), "FOLIO_TEST_AI": "1"].merging(extra) { $1 }
+        // Tests that touch the book at fixed places were written for a book that has the whole width.
+        if !margin { app.launchEnvironment["FOLIO_TEST_NO_MARGIN"] = "1" }
+        if let theme { app.launchArguments += ["-theme", theme] }
         app.launch()
         return app
     }

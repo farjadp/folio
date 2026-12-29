@@ -21,6 +21,57 @@ struct Opening: Equatable {
     var pages: [Int] { [behind, ahead].compactMap { $0 } }
 }
 
+/// Knows how long the finger lay still, before it moved and before it let go. Measured by the touches themselves,
+/// so a busy moment of the app changes nothing: UIKit then brings all missed samples in one event with a late time,
+/// and a finger that rested would look like one that still moves.
+final class TurnPan: UIPanGestureRecognizer {
+    private var began = 0.0
+    private var moved = 0.0
+    private var place = CGPoint.zero
+    private(set) var rested = 0.0
+    private(set) var held = 0.0
+    #if DEBUG
+    /// The app is busy for half a second in the middle of every drag.
+    private static let stalls = ProcessInfo.processInfo.environment["FOLIO_TEST_STALL"] != nil
+    private var hasStalled = false
+    #endif
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        began = event.timestamp
+        moved = began
+        place = touches.first?.location(in: nil) ?? .zero
+        rested = 0
+        held = 0
+        #if DEBUG
+        hasStalled = false
+        #endif
+        super.touchesBegan(touches, with: event)
+    }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let touch = touches.first {
+            for sample in event.coalescedTouches(for: touch) ?? [touch] {
+                let at = sample.location(in: nil)
+                // A resting finger trembles by less than this.
+                guard hypot(at.x - place.x, at.y - place.y) > 1 else { continue }
+                place = at
+                moved = sample.timestamp
+            }
+        }
+        if state == .possible { rested = moved - began }
+        super.touchesMoved(touches, with: event)
+        #if DEBUG
+        if Self.stalls, !hasStalled, state == .began {
+            hasStalled = true
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        #endif
+    }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        held = event.timestamp - moved
+        super.touchesEnded(touches, with: event)
+    }
+}
+
 /// Where an opening lies on the screen.
 struct BookFrame: Equatable {
     var hinge: CGFloat = 0
@@ -70,7 +121,7 @@ final class PagePictures {
     private struct Job: @unchecked Sendable {
         let device: MTLDevice
         let page: PDFPage
-        let strokes: [InkStroke]
+        let strokes: [Line]
         let pixels: CGSize
     }
 
@@ -78,7 +129,7 @@ final class PagePictures {
         guard let page = document.page(at: index), size.width > 1, size.height > 1 else { return nil }
         // A huge window must not ask for more memory than a turn is worth.
         let fit = min(scale, 2400 / max(size.width, size.height))
-        return Job(device: device, page: page, strokes: ink.strokes.filter { $0.pageIndex == index }, pixels: CGSize(width: (size.width * fit).rounded(), height: (size.height * fit).rounded()))
+        return Job(device: device, page: page, strokes: ink.lines(on: .page(index)), pixels: CGSize(width: (size.width * fit).rounded(), height: (size.height * fit).rounded()))
     }
 
     func prepare(_ index: Int, size: CGSize, scale: CGFloat) {
