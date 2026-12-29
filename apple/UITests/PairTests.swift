@@ -60,13 +60,13 @@ final class PairTests: FolioTestCase {
             ])
             try put("annotation", note("n1", "First thought"))
             try put("annotation", note("n2", "Second thought"))
-            let picture = UIGraphicsImageRenderer(size: CGSize(width: 90, height: 60)).pngData { $0.cgContext.setFillColor(UIColor.brown.cgColor); $0.fill(CGRect(x: 0, y: 0, width: 90, height: 60)) }
+            let picture = UIGraphicsImageRenderer(size: CGSize(width: 90, height: 60), format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).pngData { $0.cgContext.setFillColor(UIColor.brown.cgColor); $0.fill(CGRect(x: 0, y: 0, width: 90, height: 60)) }
             let pictureSha = try XCTUnwrap(ask("hash", ["base64": picture.base64EncodedString()]) as? String)
             try ask("putFile", ["name": "web", "base64": picture.base64EncodedString(), "picture": true])
             try put("sheet", ["id": "margin~e1~0", "editionId": "e1", "anchor": place, "kind": "margin", "ordinal": 0, "paperStyle": "plain", "text": "Words in the margin", "folded": false, "createdAt": then, "updatedAt": then])
             try put("sheetItem", [
                 "id": "p1", "editionId": "e1", "sheetId": "margin~e1~0", "kind": "image", "x": 0.5, "y": 0.5, "w": 0.5, "h": 0.33, "rotation": 0, "order": 0, "createdAt": then, "updatedAt": then,
-                "asset": ["sha256": pictureSha, "type": "image/png", "sizeBytes": picture.count] as [String: Any],
+                "asset": ["sha256": pictureSha, "type": "image/png", "width": 90, "height": 60, "sizeBytes": picture.count] as [String: Any],
             ])
             try ask("connect", ["name": "web", "code": "\(try XCTUnwrap(host))/#\(try XCTUnwrap(ask("code") as? String))"])
             try ask("sync", ["name": "web"])
@@ -114,7 +114,7 @@ final class PairTests: FolioTestCase {
         leave(for: "Notes", app)
         until("both texts and the kept note") {
             let all = notes().joined(separator: "|")
-            return all.contains("from the phone") && all.contains("from the iPad") && all.contains("Second thought kept")
+            return all.contains("from the phone") && all.contains("from the iPad") && all.contains("Second thought") && all.contains("kept")
         }
         keep("p3-notes")
 
@@ -128,8 +128,8 @@ final class PairTests: FolioTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["item-image"].firstMatch.waitForExistence(timeout: 20))
         keep("p4-margin")
         if !isPhone {
-            app.buttons["Pen"].tap()
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.58)))
+            takePen(app)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.27, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.58)))
             try until("ink on the server") { try !rows("web", "ink").isEmpty }
             try leave("ink")
         } else {

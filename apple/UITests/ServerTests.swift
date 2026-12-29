@@ -300,6 +300,8 @@ final class ServerTests: FolioTestCase {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "persian", withExtension: "pdf"))
         try ask("offer", ["code": add, "base64": try Data(contentsOf: url).base64EncodedString(), "title": "From the browser", "source": "https://example.org/a.pdf"])
         try ask("offer", ["code": add, "base64": Data("%PDF-1.7 but no more than that".utf8).base64EncodedString(), "title": "Not a book"])
+        find(app.buttons["Close"], in: app)
+        app.buttons["Close"].tap()
         for _ in 0 ..< 6 where !app.buttons["Sync now"].isHittable { app.swipeDown() }
         app.buttons["Sync now"].tap()
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 20), "the file that is no book is refused, with its reason")

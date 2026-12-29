@@ -96,6 +96,7 @@ struct ServerView: View {
         .background { Palette.ivory.ignoresSafeArea() }
         .navigationTitle("Your own server").navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible)
+        .toolbarBackground(Palette.ivory, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
         .scrollDismissesKeyboard(.interactively)
     }
 }
@@ -294,7 +295,8 @@ private struct ConnectedSections: View {
 
         Section {
             LabeledContent("State") { Text(state) }.accessibilityElement(children: .combine).accessibilityIdentifier("state")
-                .task { await list() }
+                // Again when the server can be reached again.
+                .task(id: status.problem) { await list() }
             if let last = status.lastSyncedAt.flatMap({ try? Date($0, strategy: .iso8601.year().month().day().time(includingFractionalSeconds: true)) }) {
                 LabeledContent("Last sync") { Text(last, format: .dateTime.day().month().hour().minute()) }
             } else {
