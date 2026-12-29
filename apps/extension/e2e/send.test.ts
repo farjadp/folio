@@ -135,7 +135,7 @@ it("sends a large book in parts, unchanged, and refuses one over the limit befor
   await big.until("tooLarge");
   await big.picture(`${SHOTS}too-large-fa.png`);
 });
-it("asks before it reads a file that a page made itself (blob:)", async () => {
+it("says what to do with a file that a page made itself (blob:)", async () => {
   await c.page.goto(`${site.url}/blob`);
   await c.page.waitForFunction("window.address");
   const [tab] = await Promise.all([c.page.context().waitForEvent("page"), c.page.evaluate("void window.open(window.address)")]);
@@ -144,8 +144,8 @@ it("asks before it reads a file that a page made itself (blob:)", async () => {
   c.page = tab;
   try {
     const p = await c.press();
-    expect((await p.until("siteAsk")).buttons).toEqual(["خواندن این فایل"]);
-    await p.picture(`${SHOTS}site-ask-fa.png`);
+    expect((await p.until("pageFile")).text).toContain("ذخیره‌اش کنید");
+    await p.picture(`${SHOTS}page-file-fa.png`);
   } finally {
     c.page = before;
     await tab.close();

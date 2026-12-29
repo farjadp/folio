@@ -165,7 +165,7 @@ Two devices that take in the same arrival at the same moment can make the book t
 | `storage`, `unlimitedStorage` | Books that wait, the add code, the language |
 | `alarms` | Trying again later |
 | `contextMenus` | "Send this book to Folio" on links to PDF and EPUB files |
-| Optional: one site | A link to another site, or a file that the page made itself (`blob:`). Chrome asks; the access is given back after the file is read |
+| Optional: one site | A link to another site. Chrome asks; the access is given back after the file is read |
 | Optional: files on the disk | Chrome has only "all files". It needs a switch in Chrome's page for the extension and one more click in the popup; given back after the file is read |
 
 The server needs no permission, because it answers any origin and asks for a token. The extension runs no code from the network, has no content script, puts text from pages on screen only as text, and logs nothing.
@@ -258,7 +258,7 @@ New packages, development only, pinned: `wrangler` 4.177.0 and `@cloudflare/work
 
 - On Cloudflare itself, book files (R2), the extension's arrivals, the deploy button and the real limits are untested. Computing time per request there has not been read yet. The deploy button works only once this folder is on the public `main` branch.
 - No screens and no Swift. The extension is built, but no app can make its code or pick up its books. Notebooks were synced only between test libraries, never with the iPad's own tables.
-- The extension was tested in Chromium on one Mac only. Chrome's own permission question and the right-click menu itself were not pressed by a test. If the page that made a `blob:` file is gone, Chrome gives that file to nobody; the reader saves it and opens the saved file.
+- The extension was tested in Chrome 159 and Chromium 151 on one Mac, and in Chromium on GitHub. Chrome's own permission question and the right-click menu itself were not pressed by a test. Chrome hides a tab with a file that a page made itself (`blob:`), so the reader saves that file and opens the saved one.
 - Only Chromium was tested for the web database.
 - A file is held in memory while it is checked, so a book of several hundred megabytes may fail on a phone.
 - The engine reads the whole library for each sync. With 20,000 strokes an idle sync took 0.4 to 1.6 s on a busy Mac; phones are slower.

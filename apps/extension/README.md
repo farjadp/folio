@@ -28,6 +28,7 @@ After a new build, press the reload arrow on Folio's card. Removing the extensio
 | Send the open book | Press the button |
 | Send a link | Right-click it, "Send this book to Folio". Only links with pdf or epub in the address have this entry |
 | Send a file from the disk | In `chrome://extensions`, Details, turn on **Allow access to file URLs**. Open the file, press the button, then "Read this file" |
+| Send a file that a website made itself (its address starts with `blob:`) | Save it with the viewer's download button, then as a file from the disk. Chrome hides such a tab from extensions |
 
 A result also shows on the button: `✓` sent, `!` not sent, a number for books that wait.
 
@@ -38,7 +39,7 @@ npm test -w @folio/extension
 npm run e2e -w @folio/extension
 ```
 
-The second one builds the extension, starts Chromium with a temporary profile, and runs the real server code on this computer. `FOLIO_CHROMIUM` can name another Chromium; Google Chrome itself no longer loads extensions from the command line. Pictures of the states go to `e2e/out`.
+The second one builds the extension, starts Chromium with a temporary profile, and runs the real server code on this computer. `FOLIO_CHROMIUM` can name another browser, also Google Chrome itself; its own profile is not touched. Pictures of the states go to `e2e/out`.
 
 ## Not supported or not tested
 

@@ -1,4 +1,4 @@
-import { accessFor, getAddress, getTab, type Tab } from "./get";
+import { accessFor, FILES, getAddress, getTab, type Tab } from "./get";
 import { Jobs, working, type Job } from "./jobs";
 import { jobKey, type Answers, type Message } from "./messages";
 import { store } from "./store";
@@ -66,8 +66,7 @@ async function open(tab: Tab): Promise<Job> {
   const id = `tab/${tab.id}`;
   const now = latest.get(id);
   if (now && working(now)) return now;
-  const access = /^(file|blob):/.test(tab.url ?? "") ? accessFor(tab.url!) : undefined;
-  void awake(jobs.run(id, { url: tab.url ?? "", ...(tab.title && { title: tab.title }) }, (report) => getTab(tab, report).finally(() => access && release(access))));
+  void awake(jobs.run(id, { url: tab.url ?? "", ...(tab.title && { title: tab.title }) }, (report) => getTab(tab, report).finally(() => tab.url?.startsWith("file:") && release(FILES))));
   return latest.get(id)!;
 }
 

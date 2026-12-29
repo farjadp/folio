@@ -98,16 +98,12 @@ export async function start(language: "fa" | "en" = "fa", folder = DIST): Promis
   const own = process.env.FOLIO_CHROMIUM;
   const context = await chromium.launchPersistentContext(profile, {
     ...(own ? { executablePath: own } : { channel: "chromium" }), headless: true, acceptDownloads: true, viewport: { width: 1100, height: 760 },
-    args: ["--enable-unsafe-extension-debugging", `--disable-extensions-except=${folder}`, `--load-extension=${folder}`],
+    ignoreDefaultArgs: ["--disable-extensions"], args: ["--enable-unsafe-extension-debugging"],
   });
   context.setDefaultTimeout(8000);
   const cdp = await context.browser()!.newBrowserCDPSession();
-  let id = "";
-  for (let i = 0; !id && i < 200; i++) {
-    const { targetInfos } = await cdp.send("Target.getTargets");
-    id = new URL(targetInfos.find((t) => t.url.endsWith("/background.js"))?.url ?? "x://").host;
-    if (!id) await new Promise((r) => setTimeout(r, 50));
-  }
+  // Google Chrome itself does not take extensions from the command line any more, but it takes them this way.
+  const { id } = (await cdp.send("Extensions.loadUnpacked" as any, { path: folder } as any)) as unknown as { id: string };
   const page = context.pages()[0]!;
   const inWorker = async <A, R>(what: (arg: A) => R, arg?: A): Promise<Awaited<R>> => {
     const worker = await Popup.attach(cdp, "background.js");

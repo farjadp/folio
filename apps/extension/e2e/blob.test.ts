@@ -5,8 +5,8 @@ import { expect, it } from "vitest";
 import { DIST, start } from "./browser";
 import { pdf, serve, sha, website } from "./world";
 
-/** Nobody can press "Allow" in Chrome's own question here, so this copy of the extension has the yes already. */
-it("reads a file that a page made itself once the reader allowed the site, and says so when it is gone", async () => {
+/** Only with access to the site, which the real extension never holds for long. This copy has it already. */
+it("reads a file that a page made itself when it has the site, and says so when the page is gone", async () => {
   const folder = mkdtempSync(join(tmpdir(), "folio-allowed-"));
   cpSync(DIST, folder, { recursive: true });
   const manifest = join(folder, "manifest.json");

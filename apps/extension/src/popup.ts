@@ -1,5 +1,5 @@
 import { Sender } from "@folio/sync";
-import { accessFor } from "./get";
+import { FILES } from "./get";
 import { working, type Job } from "./jobs";
 import { ask, jobKey } from "./messages";
 import { store } from "./store";
@@ -51,11 +51,8 @@ function words(job: Job): { title: string; text: string; buttons: HTMLElement[] 
     case "fileSwitch":
       return say(t.fileSwitch, button(t.openSwitch, () => void chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` }), "main"));
     case "fileAsk":
-    case "siteAsk": {
-      const access = accessFor(tab!.url!)!;
       // Without this click the browser refuses.
-      return say(t[step.is], button(t.readFile, () => void chrome.permissions.request(access).then((yes) => (yes ? open().then(draw) : undefined)), "main"));
-    }
+      return say(t.fileAsk, button(t.readFile, () => void chrome.permissions.request(FILES).then((yes) => (yes ? open().then(draw) : undefined)), "main"));
     case "offline":
     case "stopped":
       return say(t[step.is], ...(job.id.startsWith("tab/") ? [again] : []));

@@ -7,13 +7,11 @@ export type Trouble =
   | "tooLarge"
   /** The site refused, needs a sign-in, or did not allow the extension. */
   | "noAccess"
-  /** A file from the disk, and the reader has not turned on the switch in the browser. */
+  /** The browser hides the tab, and the switch for files is off: a file from the disk, or one that a page made. */
   | "fileSwitch"
   /** The switch is on, but a press on the toolbar button does not count for files; the reader has to say yes in the popup. */
   | "fileAsk"
-  /** The page made the file itself (blob:), and for that the press does not count either. */
-  | "siteAsk"
-  /** The same, but the page that made it is gone, and the browser hands it out to nobody. */
+  /** The page made the file itself (blob:). The browser does not count the press for it, and does not even tell which site it is. */
   | "pageFile"
   | "offline";
 export class GetError extends Error {
@@ -87,9 +85,8 @@ export const FILES = { origins: ["file:///*"] };
 /** What to ask for before this address can be read, or undefined when no yes would help. */
 export function accessFor(url: string): { origins: string[] } | undefined {
   if (/^file:/i.test(url)) return FILES;
-  const site = /^blob:(https?:\/\/[^/]+)\//i.exec(url)?.[1] ?? /^https?:\/\/[^/]+/i.exec(url)?.[0];
-  // A pattern has no place for a port or a name; without a port it means all of them.
-  return site ? { origins: [`${new URL(site).protocol}//${new URL(site).hostname}/*`] } : undefined;
+  // A pattern has no place for a port; without one it means all of them.
+  return /^https?:/i.test(url) ? { origins: [`${new URL(url).protocol}//${new URL(url).hostname}/*`] } : undefined;
 }
 const mayRead = async () => {
   if (!(await chrome.extension.isAllowedFileSchemeAccess())) throw new GetError("fileSwitch");
@@ -107,7 +104,7 @@ export async function getAddress(url: string, report: Report, run: typeof fetch 
 }
 
 /** What the tab shows. Runs inside the page, apart from the page's own scripts. */
-const look = () => ({ type: document.contentType, pdf: (document.body?.textContent ?? "").trimStart().startsWith("%PDF-") });
+const look = () => ({ url: location.href, type: document.contentType, pdf: (document.body?.textContent ?? "").trimStart().startsWith("%PDF-") });
 /** Loads the shown file once more inside the page: for blob: addresses, and links that work only once but are still in the page's cache. */
 async function load(most: number): Promise<number | "tooLarge" | undefined> {
   try {
@@ -143,19 +140,19 @@ export async function getTab(tab: Tab, report: Report): Promise<Got> {
     (await chrome.scripting.executeScript({ target: { tabId: tab.id }, func, args }))[0]?.result as Awaited<R> | undefined;
 
   if (tab.url?.startsWith("file:")) return getAddress(tab.url, report);
-  if (!tab.url || !/^(https?|blob):/.test(tab.url)) throw new GetError("notABook");
-  const shown = await inPage(look).catch(() => undefined);
+  if (tab.url && !/^(https?|blob):/.test(tab.url)) throw new GetError("notABook");
+  let hidden = false;
+  const shown = await inPage(look).catch((e) => void (hidden = /access contents of/.test(String(e))));
+  // The browser's own pages have no address here either, but they are refused with other words.
+  const url = tab.url ?? shown?.url;
+  if (!url) throw new GetError(!hidden ? "notABook" : (await chrome.extension.isAllowedFileSchemeAccess()) ? "pageFile" : "fileSwitch");
   // A web page is not loaded a second time only to find out that it is a web page.
   if (shown && /^(text\/html|application\/xhtml\+xml)$/.test(shown.type) && !shown.pdf) throw new GetError("notABook");
-  const blob = tab.url.startsWith("blob:");
+  const blob = url.startsWith("blob:");
   let first: unknown = new GetError(blob ? "pageFile" : "noAccess");
-  if (blob && !shown) {
-    const access = accessFor(tab.url);
-    if (access && !(await chrome.permissions.contains(access))) throw new GetError("siteAsk");
-  }
   if (!blob) {
     try {
-      return await getAddress(tab.url, report);
+      return await getAddress(url, report);
     } catch (e) {
       if (!(e instanceof GetError) || e.trouble === "tooLarge" || shown?.type !== "application/pdf") throw e;
       first = e;
@@ -174,5 +171,5 @@ export async function getTab(tab: Tab, report: Report): Promise<Got> {
   const file = new Blob(parts);
   const format = file.size === size ? await detect(file) : undefined;
   if (!format) throw new GetError("notABook");
-  return { file, format, header: null, url: tab.url };
+  return { file, format, header: null, url };
 }
