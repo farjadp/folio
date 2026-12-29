@@ -15,9 +15,11 @@ public enum ImportResult: Sendable {
 
 /// Books on this device. Original files are copied in once, byte for byte, and never written to again.
 public actor Library {
-    private let root: URL
-    private let database: Database
-    private let now: @Sendable () -> Date
+    let root: URL
+    let database: Database
+    let now: @Sendable () -> Date
+    /// How many of the changes in the database sync made itself.
+    var syncChanges = 0
     private var files: URL { root.appendingPathComponent("files", isDirectory: true) }
     private var incoming: URL { root.appendingPathComponent("incoming", isDirectory: true) }
 
@@ -34,9 +36,12 @@ public actor Library {
         // Pictures of removed items stay until the next start, because Undo may bring an item back.
         let pictures = root.appendingPathComponent("pictures", isDirectory: true)
         if let found = try? FileManager.default.contentsOfDirectory(atPath: pictures.path), !found.isEmpty,
-           let used = try? database.rows("SELECT json_extract(json, '$.asset.sha256') FROM sheetItems", []).map({ $0[0] }) {
+           let used = try? database.rows("""
+           SELECT json_extract(json, '$.asset.sha256') FROM sheetItems UNION SELECT json_extract(data, '$.asset.sha256') FROM syncEntries WHERE data <> ''
+           """, []).map({ $0[0] }) {
             for name in Set(found).subtracting(used) { try? FileManager.default.removeItem(at: pictures.appendingPathComponent(name)) }
         }
+        try? Self.removeLeftFiles(database, files, now())
     }
 
     public nonisolated func file(of edition: Edition) -> URL {
@@ -46,30 +51,37 @@ public actor Library {
     // MARK: Import
 
     /// Copies, checks and records a book. Nothing appears in the library until every step has succeeded.
-    public func importFile(at source: URL, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> ImportResult {
+    /// `name` and `address` come from the browser extension: the name to show, and where the book was found.
+    public func importFile(
+        at source: URL, name: String? = nil, address: String? = nil, progress: @escaping @Sendable (Double) -> Void = { _ in }
+    ) async throws -> ImportResult {
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
         let temporary = incoming.appendingPathComponent(UUID().uuidString + ".pdf")
         defer { try? FileManager.default.removeItem(at: temporary) }
 
         let (hash, size) = try await Self.copy(source, to: temporary, progress: progress)
-        if let book = try books(sha256: hash).first { return .duplicate(book) }
+        if let book = try books(sha256: hash).first {
+            // A book that came from the server without its file, or whose file was lost.
+            if !FileManager.default.fileExists(atPath: file(of: book.edition).path) { try FileManager.default.moveItem(at: temporary, to: file(of: book.edition)) }
+            return .duplicate(book)
+        }
         // Looks at the bytes, not at the name.
         let format: BookFormat = try Self.isArchive(temporary) ? .epub : .pdf
         let meta = try format == .epub ? readEpub(at: temporary) : readPdf(at: temporary)
         try Task.checkCancellation()
 
         let at = stamp()
-        let name = source.lastPathComponent
+        let name = name ?? source.lastPathComponent
         let edition = Edition(id: UUID().uuidString.lowercased(), format: format, fileName: name, sha256: hash, sizeBytes: size, importedAt: at)
         let book = Book(
             id: UUID().uuidString.lowercased(), title: bookTitle(meta.title, fileName: name),
-            author: meta.author, direction: meta.direction, cover: meta.cover, edition: edition, createdAt: at, updatedAt: at
+            author: meta.author, direction: meta.direction, cover: meta.cover, edition: edition, source: address, createdAt: at, updatedAt: at
         )
         // The file first, the record second: a stop in between leaves an unused file, never a book without its file.
         let target = file(of: edition)
         if !FileManager.default.fileExists(atPath: target.path) { try FileManager.default.moveItem(at: temporary, to: target) }
-        try database.rows("INSERT INTO books (id, editionId, sha256, json) VALUES (?, ?, ?, ?)", [book.id, edition.id, hash, encode(book)])
+        try database.rows("INSERT INTO books (id, editionId, sha256, json) VALUES (?, ?, ?, ?)", [book.id, edition.id, hash, plain(book)])
         return .added(book)
     }
 
@@ -162,7 +174,7 @@ public actor Library {
         try database.rows("""
         INSERT INTO positions (editionId, updatedAt, json) VALUES (?, ?, ?)
         ON CONFLICT (editionId) DO UPDATE SET updatedAt = excluded.updatedAt, json = excluded.json WHERE excluded.updatedAt >= updatedAt
-        """, [position.editionId, position.updatedAt, encode(position)])
+        """, [position.editionId, position.updatedAt, text(of: position, over: "SELECT json FROM positions WHERE editionId = ?", position.editionId)])
     }
 
     // MARK: Changes to a book
@@ -174,13 +186,13 @@ public actor Library {
         new.edition = old.edition
         new.createdAt = old.createdAt
         new.updatedAt = stamp()
-        try database.rows("UPDATE books SET json = ? WHERE id = ?", [encode(new), new.id])
+        try database.rows("UPDATE books SET json = ? WHERE id = ?", [text(of: new, over: "SELECT json FROM books WHERE id = ?", new.id), new.id])
         return new
     }
 
     /// Removes the book, everything written in it and, when no other copy uses it, its file.
     public func delete(_ book: Book) throws {
-        try database.rows("DELETE FROM books WHERE id = ?", [book.id])
+        try remove(.book, "books", [book.id])
         // The record first: a stop in between leaves an unused file, never a book without its file.
         if try books(sha256: book.edition.sha256).isEmpty { try? FileManager.default.removeItem(at: file(of: book.edition)) }
     }
@@ -198,14 +210,14 @@ public actor Library {
     public func save(_ bookmark: Bookmark) throws { try put("bookmarks", bookmark.id, bookmark.editionId, bookmark) }
     public func save(_ annotation: Annotation) throws { try put("annotations", annotation.id, annotation.editionId, annotation) }
     public func save(_ session: ReadingSession) throws { try put("sessions", session.id, session.editionId, session) }
-    public func deleteBookmark(_ id: String) throws { try database.rows("DELETE FROM bookmarks WHERE id = ?", [id]) }
-    public func deleteAnnotation(_ id: String) throws { try database.rows("DELETE FROM annotations WHERE id = ?", [id]) }
+    public func deleteBookmark(_ id: String) throws { try remove(.bookmark, "bookmarks", [id]) }
+    public func deleteAnnotation(_ id: String) throws { try remove(.annotation, "annotations", [id]) }
     public func deleteSessions() throws { try database.execute("DELETE FROM sessions") }
 
     /// One transaction, so a changed stroke is never lost between the old one and the new one.
     public func changeInk(add: [InkStroke], remove: [String]) throws {
         try database.transaction {
-            for id in remove { try database.rows("DELETE FROM ink WHERE id = ?", [id]) }
+            try removeRows(.ink, "ink", remove)
             for stroke in add { try put("ink", stroke.id, stroke.editionId, stroke) }
         }
     }
@@ -225,11 +237,11 @@ public actor Library {
     public func inkedSheets() throws -> Set<String> { Set(try database.rows("SELECT sheetId FROM sheetInk UNION SELECT sheetId FROM sheetItems", []).map { $0[0] }) }
     public func save(_ sheet: MarginSheet) throws { try put("sheets", sheet.id, sheet.editionId, sheet) }
     /// Its ink and what was placed on it go with it.
-    public func deleteSheet(_ id: String) throws { try database.rows("DELETE FROM sheets WHERE id = ?", [id]) }
+    public func deleteSheet(_ id: String) throws { try remove(.sheet, "sheets", [id]) }
 
     public func changeSheetInk(add: [SheetStroke], remove: [String]) throws {
         try database.transaction {
-            for id in remove { try database.rows("DELETE FROM sheetInk WHERE id = ?", [id]) }
+            try removeRows(.sheetInk, "sheetInk", remove)
             for stroke in add { try put(stroke) }
         }
     }
@@ -237,7 +249,7 @@ public actor Library {
         try database.rows("""
         INSERT INTO sheetInk (id, editionId, sheetId, json) VALUES (?, ?, ?, ?)
         ON CONFLICT (id) DO UPDATE SET editionId = excluded.editionId, sheetId = excluded.sheetId, json = excluded.json
-        """, [stroke.id, stroke.editionId, stroke.sheetId, encode(stroke)])
+        """, [stroke.id, stroke.editionId, stroke.sheetId, text(of: stroke, over: "SELECT json FROM sheetInk WHERE id = ?", stroke.id)])
     }
 
     // MARK: Things placed on a sheet
@@ -245,7 +257,7 @@ public actor Library {
     public func sheetItems() throws -> [SheetItem] { try all("sheetItems") }
     public func changeSheetItems(add: [SheetItem], remove: [String]) throws {
         try database.transaction {
-            for id in remove { try database.rows("DELETE FROM sheetItems WHERE id = ?", [id]) }
+            try removeRows(.sheetItem, "sheetItems", remove)
             for item in add { try put(item) }
         }
     }
@@ -253,7 +265,7 @@ public actor Library {
         try database.rows("""
         INSERT INTO sheetItems (id, editionId, sheetId, json) VALUES (?, ?, ?, ?)
         ON CONFLICT (id) DO UPDATE SET editionId = excluded.editionId, sheetId = excluded.sheetId, json = excluded.json
-        """, [item.id, item.editionId, item.sheetId, encode(item)])
+        """, [item.id, item.editionId, item.sheetId, text(of: item, over: "SELECT json FROM sheetItems WHERE id = ?", item.id)])
     }
 
     public nonisolated func file(of asset: SheetAsset) -> URL { root.appendingPathComponent("pictures", isDirectory: true).appendingPathComponent(asset.sha256) }
@@ -275,17 +287,49 @@ public actor Library {
     }
 
     private func all<T: Decodable>(_ table: String) throws -> [T] { try decode(database.rows("SELECT json FROM \(table) ORDER BY rowid", [])) }
-    private func put(_ table: String, _ id: String, _ editionId: String, _ value: some Encodable) throws {
+    private func put(_ table: String, _ id: String, _ editionId: String, _ value: some Codable) throws {
         try database.rows("""
         INSERT INTO \(table) (id, editionId, json) VALUES (?, ?, ?)
         ON CONFLICT (id) DO UPDATE SET editionId = excluded.editionId, json = excluded.json
-        """, [id, editionId, encode(value)])
+        """, [id, editionId, text(of: value, over: "SELECT json FROM \(table) WHERE id = ?", id)])
     }
+
+    /// The reader's own delete. A connected server hears of it only from the note made in the same transaction: a row that is merely gone
+    /// counts as lost and comes back. Whatever goes with a book or a sheet needs no note of its own.
+    private func remove(_ type: SyncType, _ table: String, _ ids: [String]) throws { try database.transaction { try removeRows(type, table, ids) } }
+    private func removeRows(_ type: SyncType, _ table: String, _ ids: [String]) throws {
+        for id in ids {
+            try database.rows("DELETE FROM \(table) WHERE id = ?", [id])
+            try database.rows("INSERT OR IGNORE INTO syncDeletions SELECT ? WHERE EXISTS (SELECT 1 FROM syncMeta WHERE key = 'state')", [localKey(type, id)])
+        }
+    }
+
+    /// A row as it is stored. Fields that this version does not know, written by a newer Folio on another device, stay in it.
+    private func text<T: Codable>(of value: T, over query: String, _ id: String) throws -> String {
+        let new = try Json(parsing: JSONEncoder().encode(value))
+        guard let row = try database.rows(query, [id]).first?.first, let old = try? Json(parsing: row), let known = try? JSONDecoder().decode(T.self, from: Data(row.utf8)),
+              let read = try? Json(parsing: JSONEncoder().encode(known)), case .object(var out) = new, let before = old.fields
+        else { return new.canonical }
+        for (key, was) in before {
+            // Not changed now, so it stays exactly as it came, with all that lies inside.
+            let isUnchanged = switch (new[key], read[key]) {
+            case (nil, nil): true
+            case (let a?, let b?): isSame(a.canonical, b.canonical)
+            default: false
+            }
+            if isUnchanged { out[key] = was }
+        }
+        return Json.object(out).canonical
+    }
+    private func plain(_ value: some Encodable) throws -> String { try Json(parsing: JSONEncoder().encode(value)).canonical }
 
     // MARK: Backup
 
     /// Writes one .folio file, the same format as the web app. Books are copied as they are, without compression.
+    /// Every book must be on this device; see `missingFiles`.
     public func backUp(to target: URL) throws {
+        let absent = try missingFiles().count
+        guard absent == 0 else { throw BackupError.missingFiles(absent) }
         let data = LibraryData(
             books: try books(), positions: Array(try positions().values), bookmarks: try bookmarks(), annotations: try annotations(),
             ink: try all("ink"), sessions: try sessions(), sheets: try sheets(), sheetInk: try all("sheetInk"), sheetItems: try sheetItems()
@@ -357,7 +401,7 @@ public actor Library {
         staged = []
         try database.transaction {
             for book in merged.books {
-                try database.rows("INSERT INTO books (id, editionId, sha256, json) VALUES (?, ?, ?, ?)", [book.id, book.edition.id, book.edition.sha256, encode(book)])
+                try database.rows("INSERT INTO books (id, editionId, sha256, json) VALUES (?, ?, ?, ?)", [book.id, book.edition.id, book.edition.sha256, plain(book)])
             }
             for position in merged.positions { try savePosition(position) }
             for r in merged.bookmarks { try save(r) }
@@ -465,7 +509,9 @@ public actor Library {
     }
 
     private func stamp() -> String { isoStamp(now()) }
-    private func encode(_ value: some Encodable) throws -> String { String(decoding: try JSONEncoder().encode(value), as: UTF8.self) }
+
+    /// Books that came from the server without their file.
+    public func missingFiles() throws -> [Edition] { try books().map(\.edition).filter { !FileManager.default.fileExists(atPath: file(of: $0).path) } }
     private func decode<T: Decodable>(_ rows: [[String]]) throws -> [T] {
         try rows.map { try JSONDecoder().decode(T.self, from: Data($0[0].utf8)) }
     }

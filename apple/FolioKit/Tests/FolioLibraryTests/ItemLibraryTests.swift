@@ -72,7 +72,7 @@ final class ItemLibraryTests: XCTestCase {
         XCTAssertEqual(items, [])
         try await library.changeSheetItems(add: [text(sheets[0])], remove: [])
         let raw = try RawDatabase(file)
-        XCTAssertEqual(try raw.rows("PRAGMA user_version"), [["4"]])
+        XCTAssertEqual(try raw.rows("PRAGMA user_version"), [["6"]])
         XCTAssertEqual(try raw.rows("PRAGMA integrity_check"), [["ok"]])
         XCTAssertEqual(try tables.map { try raw.rows("SELECT * FROM \($0) ORDER BY 1") }, before)
     }

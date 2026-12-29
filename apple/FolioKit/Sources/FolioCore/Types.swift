@@ -35,12 +35,14 @@ public struct Book: Codable, Hashable, Identifiable, Sendable {
     /// Small data URL.
     public var cover: String?
     public var edition: Edition
+    /// Web address it came from, when the browser extension sent it. Without query or fragment.
+    public var source: String?
     public var createdAt: String
     public var updatedAt: String
 
     public init(
         id: String, title: String, author: String, language: String? = nil, direction: Direction, status: BookStatus = .reading,
-        favorite: Bool = false, cover: String? = nil, edition: Edition, createdAt: String, updatedAt: String
+        favorite: Bool = false, cover: String? = nil, edition: Edition, source: String? = nil, createdAt: String, updatedAt: String
     ) {
         self.id = id
         self.title = title
@@ -51,6 +53,7 @@ public struct Book: Codable, Hashable, Identifiable, Sendable {
         self.favorite = favorite
         self.cover = cover
         self.edition = edition
+        self.source = source
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }
@@ -150,6 +153,8 @@ public struct Bookmark: Codable, Hashable, Identifiable, Sendable {
     public var editionId: String
     public var locator: Locator
     public var label: String
+    /// Set on the second version of a bookmark that two devices changed at once: the id of the other one.
+    public var conflictOf: String?
     public var createdAt: String
 
     public init(id: String, editionId: String, locator: Locator, label: String, createdAt: String) {
@@ -178,6 +183,8 @@ public struct Annotation: Codable, Hashable, Identifiable, Sendable {
     public var place: String
     public var forReview: Bool
     public var revision: Int
+    /// Set on the second version of a note that two devices changed at once: the id of the other one.
+    public var conflictOf: String?
     public var createdAt: String
     public var updatedAt: String
 

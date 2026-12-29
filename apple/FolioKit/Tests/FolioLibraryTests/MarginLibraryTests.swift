@@ -69,7 +69,7 @@ final class MarginLibraryTests: XCTestCase {
         try await library.changeSheetInk(add: [stroke(paper, "k")], remove: [])
 
         let raw = try RawDatabase(file)
-        XCTAssertEqual(try raw.rows("PRAGMA user_version"), [["4"]])
+        XCTAssertEqual(try raw.rows("PRAGMA user_version"), [["6"]])
         XCTAssertEqual(try raw.rows("PRAGMA integrity_check"), [["ok"]])
         for table in tables { XCTAssertEqual(try raw.rows("SELECT * FROM \(table) ORDER BY 1"), before[table], table) }
     }

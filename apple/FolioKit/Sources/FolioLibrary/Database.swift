@@ -9,7 +9,8 @@ public struct DatabaseError: Error, CustomStringConvertible {
 /// A thin layer over the system SQLite. Not thread-safe: only the Library actor uses it.
 final class Database {
     /// Raise this and add a step in `migrate` for every change of a stored shape.
-    static let version: Int32 = 4
+    /// 5 was used by test builds of the notebooks, which have tables of their own. They are to come back as 7.
+    static let version: Int32 = 6
     /// Tables of records that belong to one book and go away with it, made in version 2.
     static let perBook = ["bookmarks", "annotations", "ink", "sessions"]
     private var db: OpaquePointer?
@@ -68,6 +69,15 @@ final class Database {
                 CREATE INDEX sheetItems_sheet ON sheetItems (sheetId);
                 """)
             }
+            if found < 6 {
+                // What sync knows about each row, beside the library. Empty until the reader connects a server. In `data` and `base`, '' means none.
+                try execute("""
+                CREATE TABLE syncEntries (key TEXT PRIMARY KEY, meta TEXT NOT NULL, data TEXT NOT NULL, base TEXT NOT NULL) STRICT;
+                CREATE TABLE syncDeletions (key TEXT PRIMARY KEY) STRICT;
+                CREATE TABLE syncUploaded (name TEXT PRIMARY KEY) STRICT;
+                CREATE TABLE syncMeta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
+                """)
+            }
             try execute("PRAGMA user_version = \(Self.version)")
         }
     }
@@ -83,6 +93,9 @@ final class Database {
         }
     }
 
+    /// Rows changed since the database was opened.
+    var changes: Int { Int(sqlite3_total_changes64(db)) }
+
     func execute(_ sql: String) throws { try check(sqlite3_exec(db, sql, nil, nil, nil)) }
 
     @discardableResult
@@ -91,13 +104,16 @@ final class Database {
         try check(sqlite3_prepare_v2(db, sql, -1, &statement, nil))
         defer { sqlite3_finalize(statement) }
         let copy = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-        for (i, value) in values.enumerated() { try check(sqlite3_bind_text(statement, Int32(i + 1), value, -1, copy)) }
+        for (i, value) in values.enumerated() { try check(sqlite3_bind_text(statement, Int32(i + 1), value, Int32(value.utf8.count), copy)) }
         var out: [[String]] = []
         while true {
             let code = sqlite3_step(statement)
             if code == SQLITE_DONE { return out }
             guard code == SQLITE_ROW else { throw failure(code) }
-            out.append((0 ..< sqlite3_column_count(statement)).map { i in sqlite3_column_text(statement, i).map { String(cString: $0) } ?? "" })
+            out.append((0 ..< sqlite3_column_count(statement)).map { i in
+                guard let text = sqlite3_column_text(statement, i) else { return "" }
+                return String(decoding: UnsafeBufferPointer(start: text, count: Int(sqlite3_column_bytes(statement, i))), as: UTF8.self)
+            })
         }
     }
 

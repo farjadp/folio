@@ -225,7 +225,7 @@ final class LibraryTests: XCTestCase {
         let book = try await add(try library(), try fixture("english"))
         do {
             let old = try Database(url: folder.appendingPathComponent("folio.sqlite"))
-            for table in ["sheetItems", "sheetInk", "sheets"] + Database.perBook { try old.execute("DROP TABLE \(table)") }
+            for table in ["syncEntries", "syncDeletions", "syncUploaded", "syncMeta", "sheetItems", "sheetInk", "sheets"] + Database.perBook { try old.execute("DROP TABLE \(table)") }
             try old.execute("PRAGMA user_version = 1")
         }
         let library = try library()
