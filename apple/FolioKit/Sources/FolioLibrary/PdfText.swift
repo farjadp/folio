@@ -9,7 +9,8 @@ struct PdfMeta {
     var cover: String?
 }
 
-func readPdf(at url: URL) throws -> PdfMeta {
+/// `fileName` is the name the person knows; `url` may be a temporary copy.
+func readPdf(at url: URL, fileName: String) throws -> PdfMeta {
     guard let document = PDFDocument(url: url) else { throw LibraryError.corrupt }
     guard !document.isLocked else { throw LibraryError.password }
     guard document.pageCount > 0, let first = document.page(at: 0) else { throw LibraryError.corrupt }
@@ -19,7 +20,7 @@ func readPdf(at url: URL) throws -> PdfMeta {
     let title = text(.titleAttribute)
     var sample = ""
     for i in 0 ..< min(5, document.pageCount) where sample.utf16.count < 2000 { sample += document.page(at: i)?.string ?? "" }
-    return PdfMeta(title: title, author: text(.authorAttribute), direction: guessDirection(sample.isEmpty ? title : sample), cover: coverImage(first))
+    return PdfMeta(title: title, author: text(.authorAttribute), direction: guessPdfDirection(sample: sample, title: title, fileName: fileName), cover: coverImage(first))
 }
 
 private func coverImage(_ page: PDFPage) -> String? {

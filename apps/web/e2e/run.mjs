@@ -413,6 +413,14 @@ test("Ink: pen writes without a tool, finger never does, undo, erase, reload", a
   clean(page);
 });
 
+test("a scan takes its direction from its file name", async () => {
+  const page = await open();
+  await add(page, F.scan, { ...F.scan, name: "تاریخ یک شهر.pdf", buffer: Buffer.concat([F.scan.buffer, Buffer.from("\n%2\n")]) });
+  const books = await rows(page, "books");
+  assert.deepEqual(Object.fromEntries(books.map((b) => [b.edition.fileName, b.direction])), { "scan.pdf": "ltr", "تاریخ یک شهر.pdf": "rtl" });
+  clean(page);
+});
+
 test("PRD 1, 4, 5, 6: PDF resumes, ink on a scan, English direction, JSON export", async () => {
   const page = await open();
   await add(page, F.pdfEn, F.scan, F.en);
