@@ -49,7 +49,7 @@ export interface SyncState {
   /** Which server this library belongs to. It outlives erasing the server, but not a new owner. */
   server: string;
   library: string;
-  /** Random, made on this device, never copied to another. */
+  /** Random, made on this device, never copied to another. A new one for each server. */
   device: string;
   cursor: number;
   /** Records on the server this version of the app cannot read: name to version. They are never overwritten. */
@@ -69,7 +69,7 @@ export interface RowChange {
 }
 
 export interface Batch {
-  /** Clears all entries and the uploaded list first: another server. */
+  /** Another server: clears all entries, deletions and the uploaded list first, then writes `entries`. */
   startOver?: boolean;
   state?: Partial<SyncState>;
   entries?: [LocalKey, Entry | null][];
