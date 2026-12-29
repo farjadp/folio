@@ -161,10 +161,10 @@ async function read(page, title) {
   await sleep(300);
 }
 /** Writes in the note that is there, the way a reader does. */
-async function rewrite(page, title, text) {
+async function rewrite(page, title, text, was = "") {
   await read(page, title);
   await button(page, "یادداشت‌ها").click();
-  await button(page, "ویرایش").first().click();
+  await page.locator("li", { hasText: was }).getByRole("button", { name: "ویرایش", exact: true }).first().click();
   await page.getByLabel("نوشتهٔ من").fill(text);
   await button(page, "تمام").click();
   await until("the note is stored", async () => (await rows(page, "annotations")).some((a) => a.personalText === text));
@@ -646,6 +646,116 @@ test("Disconnect and erase: every library stays where it is", async () => {
   assert.equal((await pad.sync.syncNow()).problem, "notConnected");
   assert.equal(pad.library.all("book").length, 1);
   clean(a, b);
+});
+
+/** Another server at the same address: a build knows one address only. */
+async function elsewhere(work) {
+  const code = F.newRecoveryCode();
+  const other = await startServer(await F.setupValue(code));
+  try {
+    await work(other, `${SERVER}/#${code}`);
+  } finally {
+    net.target = "";
+    await other.stop();
+  }
+}
+/** Connects a library that belonged to another server. The page has to ask first. */
+async function moveTo(page, server, code) {
+  net.target = server.url;
+  await settings(page);
+  await page.getByLabel(page.w.haveCode).fill(code);
+  await button(page, page.w.connect).click();
+  await page.getByText(page.w.takeOverAsk).waitFor();
+  await button(page, page.w.takeOverYes).click();
+  await button(page, page.w.syncNow).waitFor();
+  return settle(page);
+}
+async function leave(page) {
+  await settings(page);
+  await button(page, page.w.disconnect).click();
+  await button(page, page.w.disconnectYes).click();
+  await page.getByText(page.w.disconnected).waitFor();
+}
+/** A device that knows only what the server has. */
+async function newDevice(code) {
+  const library = new F.MemoryLibrary();
+  const sync = new F.FolioSync({ library, files: new F.MemoryFiles(), secrets: new F.MemorySecrets(), deviceName: "iPhone", exclusive: (w) => w() });
+  await sync.connect(code);
+  assert.equal((await sync.syncNow()).phase, "idle");
+  return library;
+}
+const deviceId = (page) => page.evaluate(() => new Promise((ok, no) => {
+  const r = indexedDB.open("folio");
+  r.onerror = () => no(r.error);
+  r.onsuccess = () => {
+    const q = r.result.transaction("syncMeta").objectStore("syncMeta").get("state");
+    q.onsuccess = () => { r.result.close(); ok(q.result.device); };
+    q.onerror = () => no(q.error);
+  };
+}));
+
+test("There and back: a note written at another server survives the return", async () => {
+  const pad = await ipad();
+  pad.library.put("annotation", F.makeNote("n2", "e-b1", "same everywhere"));
+  await pad.now();
+  const a = await open();
+  await connect(a, pad.code);
+  // The old server has counted several edits of this browser.
+  for (const [was, text] of [["a thought", "second"], ["second", "third"]]) {
+    await rewrite(a, "Margins", text, was);
+    await settle(a);
+  }
+  const ids = [await deviceId(a)];
+  await leave(a);
+  await elsewhere(async (other, code) => {
+    await moveTo(a, other, code);
+    ids.push(await deviceId(a));
+    await rewrite(a, "Margins", "written at the other server", "third");
+    await settle(a);
+    await leave(a);
+    await moveTo(a, servers.files, pad.code);
+    ids.push(await deviceId(a));
+    // What did not change is not doubled.
+    assert.deepEqual(await texts(a), ["same everywhere", "third", "written at the other server"]);
+    assert.equal((await rows(a, "books")).length, 1);
+    assert.equal(new Set(ids).size, 3, "a new device id for each move");
+    const phone = await newDevice(pad.code);
+    assert.deepEqual(phone.all("annotation").map((n) => n.personalText).sort(), await texts(a));
+    clean(a);
+  });
+});
+
+test("Another server: what the web cannot show goes along, a deleted book does not", async () => {
+  const pad = await ipad();
+  for (const [type, row] of [
+    ["sheet", F.makeSheet("s1", "e-b1", "words on a sheet")], ["sheetInk", F.makeSheetStroke("i1", "e-b1", "s1")], ["sheetItem", F.makeItem("t1", "e-b1", "s1", { text: "in a box" })],
+    ["notebook", F.makeNotebook("nb1")], ["notebookPage", F.makePage("p1", "nb1", "words in a notebook")],
+    ["book", F.makeBook("b2", { title: "Second" }, "cd".repeat(32))], ["sheet", F.makeSheet("s2", "e-b2", "goes with its book")], ["annotation", F.makeNote("n3", "e-b2", "goes too")],
+  ]) pad.library.put(type, row);
+  await pad.now();
+  const a = await open();
+  await connect(a, pad.code);
+  await a.getByText(fa.hidden("۳")).waitFor();
+  await leave(a);
+  await a.goto(`${WITH}#/`);
+  await button(a, "مشخصات Second").click();
+  await a.getByRole("button", { name: "حذف کتاب" }).click();
+  await button(a, "حذف برای همیشه").click();
+  await until("the book is gone", async () => (await rows(a, "books")).length === 1);
+  await elsewhere(async (other, code) => {
+    await moveTo(a, other, code);
+    // Also after the page was closed.
+    await a.reload();
+    await settle(a);
+    await a.getByText(fa.hidden("۲")).waitFor();
+    const phone = await newDevice(code);
+    assert.deepEqual([...phone.rows.keys()].sort(), ["annotation/n1", "book/b1", "notebook/nb1", "notebookPage/p1", "sheet/s1", "sheetInk/i1", "sheetItem/t1"]);
+    for (const [type, id] of [["sheet", "s1"], ["sheetInk", "i1"], ["sheetItem", "t1"], ["notebook", "nb1"], ["notebookPage", "p1"]])
+      assert.equal(F.canonical(phone.get(type, id)), F.canonical(pad.library.get(type, id)));
+    // Seven records and no trace of the deleted book.
+    assert.equal((await other.db.prepare("SELECT * FROM records").all()).results.length, 7);
+    clean(a);
+  });
 });
 
 test("Built without an address: no sync, and one line says how to get it", async () => {
