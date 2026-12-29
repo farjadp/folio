@@ -1,0 +1,28 @@
+@import "@fontsource-variable/vazirmatn/wght.css";
+@import "@fontsource-variable/crimson-pro/wght.css";
+/* The web reader's own colors, so both change together. */
+@import "../../web/src/tokens.css";
+
+* { box-sizing: border-box; }
+html { background: var(--bg); color: var(--text); font: 400 14px/1.75 var(--vazir); }
+html[lang="en"] { line-height: 1.5; }
+body, p, h1, h2, ul { margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+header { background: #192d42; border-bottom: 2px solid var(--brass); display: flex; align-items: center; justify-content: space-between; }
+header img { display: block; height: 22px; }
+h1, h2 { font-weight: 650; line-height: 1.5; text-wrap: balance; }
+html[lang="en"] :is(h1, h2) { font-family: "Crimson Pro Variable", Georgia, serif; font-weight: 600; line-height: 1.25; }
+.book { font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.about { color: var(--muted); font-size: 12px; }
+.about bdi + bdi::before { content: "·"; margin-inline: 6px; }
+button { font: inherit; font-weight: 550; line-height: 1.4; cursor: pointer; min-height: 36px; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--edge); background: transparent; color: var(--text); }
+button:hover { background: var(--raised); }
+button.main { background: var(--button); border-color: var(--button); color: var(--on-button); }
+button.main:hover { filter: brightness(1.15); }
+button.danger { color: var(--danger); }
+button:disabled { opacity: 0.6; cursor: default; }
+button.quiet { border: 0; padding-inline: 8px; font-weight: 450; }
+header button.quiet { color: #f8f4eb; }
+header button.quiet:hover { background: #2a4058; }
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }

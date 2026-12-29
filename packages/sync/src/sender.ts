@@ -2,7 +2,7 @@ import {
   bookFormat, cleanSource, fileKey, FILE_PART, fromHex, libraryKeys, partCount, readConnection, sealPart, sealRecord, type Arrival, type Connection,
 } from "@folio/core";
 import { senderKeyId } from "./client";
-import { hashFile } from "./files";
+import { hashFile, type Progress } from "./files";
 import { remote, RemoteError, type Fetch, type Problem } from "./remote";
 import type { SecretStore } from "./store";
 
@@ -28,7 +28,7 @@ export type Added = "sent" | "waiting" | "notABook";
 export class Sender {
   private running?: Promise<SenderStatus>;
   /** `store` must hold Blobs: IndexedDB, not chrome.storage. */
-  constructor(private options: { store: SecretStore; fetch?: Fetch; now?: () => number }) {}
+  constructor(private options: { store: SecretStore; fetch?: Fetch; now?: () => number; progress?: Progress }) {}
 
   private connection = () => this.options.store.get<Extract<Connection, { kind: "add" }>>("sender");
   private queue = async () => (await this.options.store.get<Waiting[]>("waiting")) ?? [];
@@ -85,8 +85,10 @@ export class Sender {
         if (!there.waiting) {
           const parts = partCount(file.size);
           for (let i = 0; i < parts; i++) {
-            if (there.parts.includes(String(i))) continue;
-            await sender.put(key, i, await sealPart(keys, key, i, parts, new Uint8Array(await file.slice(i * FILE_PART, (i + 1) * FILE_PART).arrayBuffer())));
+            if (!there.parts.includes(String(i))) {
+              await sender.put(key, i, await sealPart(keys, key, i, parts, new Uint8Array(await file.slice(i * FILE_PART, (i + 1) * FILE_PART).arrayBuffer())));
+            }
+            this.options.progress?.({ sha256: arrival.sha256, part: i + 1, parts });
           }
           await sender.finish(key, await sealRecord(keys, key, JSON.stringify(arrival)), parts);
         }
