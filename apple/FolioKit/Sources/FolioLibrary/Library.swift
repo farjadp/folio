@@ -178,6 +178,12 @@ public actor Library {
         return new
     }
 
+    /// The cover in the book's own file, as it was when the book was added.
+    public func originalCover(of book: Book) throws -> String? {
+        let file = file(of: book.edition)
+        return try book.edition.format == .epub ? readEpub(at: file).cover : readPdf(at: file).cover
+    }
+
     /// Removes the book, everything written in it and, when no other copy uses it, its file.
     public func delete(_ book: Book) throws {
         try database.rows("DELETE FROM books WHERE id = ?", [book.id])

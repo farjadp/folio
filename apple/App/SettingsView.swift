@@ -200,7 +200,7 @@ private struct AssistantSection: View {
                 }
             }
         } header: { head("Artificial intelligence") } footer: {
-            foot("Off by default. With a key of your own, you can explain, translate, summarize or ask about selected text, a page, a chapter or your notes. Look for the sparkles button. Reading never needs it.")
+            foot("Off by default. With a key of your own, you can explain, translate, summarize or ask about selected text, a page, a chapter or your notes. Look for the sparkles button. With an OpenAI or Google key, Folio can also draw a cover: hold a book in your library. Reading never needs it.")
         }
     }
 }

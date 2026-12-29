@@ -50,6 +50,18 @@ final class Assistant {
         withKey = Set(AIProvider.allCases.filter(keys.has))
     }
 
+    /// Providers that can draw a cover with a key the reader added. Empty while AI is off.
+    var painters: [AIProvider] { isOn ? AIProvider.allCases.filter { $0.coverModel != nil && withKey.contains($0) } : [] }
+    /// Asked for apart from text: a drawing costs more than an answer.
+    func allowCovers(_ provider: AIProvider) { allowed.insert(provider.rawValue + ".cover") }
+    func isAllowedCovers(_ provider: AIProvider) -> Bool { allowed.contains(provider.rawValue + ".cover") }
+
+    func draw(_ provider: AIProvider, title: String, author: String, idea: String, kind: CoverRequest.Kind) async throws -> Data {
+        guard let key = try keys.key(for: provider) else { throw AIError.key }
+        guard let url = Bundle.main.url(forResource: kind == .object ? "sample-object" : "sample-scene", withExtension: "png") else { throw AIError.server }
+        return try await client.draw(provider, key: key, CoverRequest(title: title, author: author, idea: idea, kind: kind, sample: Data(contentsOf: url)))
+    }
+
     func model(of provider: AIProvider) -> String {
         // A model that was retired since falls back to the current default.
         models[provider.rawValue].flatMap { provider.models.contains($0) ? $0 : nil } ?? provider.models[0]
@@ -80,7 +92,7 @@ final class Assistant {
     func deleteKey(of provider: AIProvider) throws {
         try keys.delete(provider)
         withKey.remove(provider)
-        allowed.remove(provider.rawValue)
+        allowed.subtract([provider.rawValue, provider.rawValue + ".cover"])
         if self.provider == provider, let other = AIProvider.allCases.first(where: withKey.contains) { self.provider = other }
     }
 
@@ -117,6 +129,12 @@ final class StagedAnswer: URLProtocol {
     override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         let refused = (request.value(forHTTPHeaderField: "x-api-key") ?? request.value(forHTTPHeaderField: "x-goog-api-key") ?? request.value(forHTTPHeaderField: "Authorization") ?? "bad").contains("bad")
+        if !refused, request.url?.path().hasSuffix("images/edits") == true {
+            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data("{\"data\":[{\"b64_json\":\"\(sample)\"}]}".utf8))
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
         let body = ["The reader answers the page. [p. 1]\\n", "A margin is a place to think. [p. 4]"]
             .map { "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"\($0)\"}}\n\n" }.joined()
             + "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"}}\n\n"
@@ -125,5 +143,15 @@ final class StagedAnswer: URLProtocol {
         client?.urlProtocolDidFinishLoading(self)
     }
     override func stopLoading() {}
+
+    /// The cover drawing it gives back is the sample drawing it was sent.
+    private var sample: String {
+        guard let stream = request.httpBodyStream else { return "" }
+        stream.open()
+        var data = Data(), buffer = [UInt8](repeating: 0, count: 65536)
+        while case let n = stream.read(&buffer, maxLength: buffer.count), n > 0 { data.append(buffer, count: n) }
+        let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        return (json?["images"] as? [[String: String]])?.first?["image_url"]?.components(separatedBy: ",").last ?? ""
+    }
 }
 #endif

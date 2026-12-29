@@ -300,6 +300,33 @@ final class AppModel {
             } catch { sayNotSaved() }
         }
     }
+    /// Changes only what stands on the cover, so a page read or a star given meanwhile stays.
+    func setCover(_ id: String, title: String, author: String, language: String?, cover: String, style: CoverStyle) async -> Bool {
+        guard var book = books.first(where: { $0.id == id }) else { return false }
+        book.title = title
+        book.author = author
+        book.language = language
+        book.cover = cover
+        book.coverStyle = style
+        return await save(book)
+    }
+    /// Brings back the cover in the book's own file.
+    func restoreCover(_ id: String) async {
+        guard let library, var book = books.first(where: { $0.id == id }) else { return }
+        do { book.cover = try await library.originalCover(of: book) } catch { return say("The first cover could not be read", "Your drawn cover was kept.") }
+        book.coverStyle = nil
+        _ = await save(book)
+    }
+    private func save(_ book: Book) async -> Bool {
+        do {
+            guard let saved = try await library?.update(book) else { return false }
+            if let i = books.firstIndex(where: { $0.id == saved.id }) { books[i] = saved }
+            return true
+        } catch {
+            sayNotSaved()
+            return false
+        }
+    }
     func delete(_ book: Book) {
         if openBook?.id == book.id { openBook = nil }
         Task {

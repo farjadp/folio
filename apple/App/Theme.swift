@@ -116,15 +116,22 @@ extension Font {
         return bundled(Preferences.shared.font == .classic ? "Amiri" : "Vazirmatn", size * 0.95, .regular)
     }
 
+    /// Letters on a drawn cover. A cover is a picture, so its letters do not follow the text size of the device.
+    static func cover(_ size: CGFloat, for text: String, _ weight: FolioWeight) -> Font {
+        Font(guessDirection(text) == .rtl ? face("Vazirmatn", size, weight) : face("Crimson Pro", size * 1.04, weight))
+    }
+
     /// Both are variable fonts: the weight is set on the axis, and the size follows the text size setting of the device.
-    private static func bundled(_ family: String, _ size: CGFloat, _ weight: FolioWeight, max: CGFloat = .infinity) -> Font {
+    private static func bundled(_ family: String, _ size: CGFloat, _ weight: FolioWeight, max: CGFloat = .infinity) -> Font { scaled(face(family, size, weight), max: max) }
+
+    private static func face(_ family: String, _ size: CGFloat, _ weight: FolioWeight) -> UIFont {
         let axis = 0x7767_6874 // "wght"
         let descriptor = UIFontDescriptor(fontAttributes: [
             .family: family,
             UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [axis: weight.rawValue],
             .cascadeList: [UIFontDescriptor(fontAttributes: [.family: "Amiri"])],
         ])
-        return scaled(UIFont(descriptor: descriptor, size: size), max: max)
+        return UIFont(descriptor: descriptor, size: size)
     }
 
     private static func scaled(_ font: UIFont, max: CGFloat) -> Font {

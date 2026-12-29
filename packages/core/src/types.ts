@@ -54,6 +54,8 @@ export interface Book {
   favorite: boolean;
   /** Small data URL. */
   cover?: string;
+  /** Set when `cover` was drawn by Folio on the iPad: "ivory", "night", "color" or "horizon". Optional; old code can ignore it. */
+  coverStyle?: string;
   edition: Edition;
   createdAt: string;
   updatedAt: string;
