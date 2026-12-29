@@ -233,14 +233,15 @@ All on one Mac on 2026-12-28. The table needs no Cloudflare account.
 
 | What | Command | Result |
 |---|---|---|
-| Contract, merge, encryption, codes | `npm test -w @folio/core` | 188 passed |
-| Engine with two and three devices, margins, items, notebooks, random histories; client, pictures, extension and server together | `npm test -w @folio/sync` | 98 passed |
+| Contract, merge, encryption, codes | `npm test -w @folio/core` | 200 passed |
+| Engine with two and three devices, margins, items, notebooks, random histories; client, pictures, extension and server together | `npm test -w @folio/sync` | 100 passed |
 | Extension, its own logic | `npm test -w @folio/extension` | 23 passed |
 | The built extension in Chromium with the server above and a website of test files | `npm run e2e -w @folio/extension` | 20 passed |
 | The web reader's own database in Chromium, with a reload | `npm run test:browser -w @folio/sync` | 4 passed |
 | Web reader and server together, real browsers | `npm run e2e:sync -w @folio/web` | 17 of 17 |
 | Address, CSP, typed codes, QR, words | `npm test -w @folio/web` | 26 passed |
-| Web reader, end to end | `npm run e2e -w @folio/web` | 19 of 21. "Search inside EPUB and PDF" fails on `main` too. "PRD 1, 4, 5, 6" and "INK-01" pass in some runs and fail in others, before this work too (4 and 5 of 10 runs failed on the build without it) |
+| Web reader, end to end | `npm run e2e -w @folio/web` | 23 of 23. "PRD 1, 4, 5, 6" and "INK-01" used to fail in some runs: the reader lost a mouse stroke that started right after the ink bar came. Fixed, see "Build 4 together" in [11](11-DECISIONS.md) |
+| The iPad's client and library against the same server and the web client, notebooks and covers both ways | `node packages/sync/test/with-host.mjs swift test --package-path apple/FolioKit --filter ClientTests` | 26 passed |
 
 - The tests use the real Worker in `workerd`, Cloudflare's runtime, with its local D1 and R2. The folder was also copied out of the repository, installed alone, built with `wrangler deploy --dry-run`, and run with `wrangler dev`; two devices then connected, synced, exchanged a file and erased the server.
 - Among the client's tests: a claim by a stranger, wrong and old codes, a removed device, lost answers, a cut upload, a full server, a server without R2, and an extension token tried on 20 other requests.

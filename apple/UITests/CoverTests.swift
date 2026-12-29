@@ -122,6 +122,7 @@ final class CoverTests: FolioTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: use2)], timeout: 20), .completed)
         keep("75-cover-persian-landscape")
         app.segmentedControls.buttons["Night"].tap()
+        find(app.buttons["draw"], in: app) // A phone has scrolled back up to the finished cover.
         app.buttons["draw"].tap()
         XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: use2)], timeout: 20), .completed, "asked once, then sent without asking")
         keep("76-cover-persian-night")

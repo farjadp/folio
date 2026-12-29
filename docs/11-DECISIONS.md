@@ -263,6 +263,17 @@ Xcode 27.3, iPad Pro 11-inch (M5) simulators with iPadOS 27.2. No real iPad.
 1. Page sound in Silent Mode. Recommended: keep it muted, as for other quiet effects. The other way is the `playback` category.
 2. A share extension. It would take several files at once and files without an ending, and save them without leaving Telegram. It needs a new app identifier and an app group in the owner's Apple account, and one more target to maintain. Recommended: wait until one book at a time is a real nuisance.
 
+### Build 4 together, 2026-12-28
+
+Nine branches merged on top of build 3: covers (ADR55), a sheet beside EPUB (ADR48), scan direction (ADR53), notebooks (ADR50), the website (ADR40, ADR41), the sync server and the web reader's connection (ADR37 to ADR39, ADR54), the extension (ADR52), and the connection on iPad and iPhone (ADR56). Where they met:
+
+- **Notebooks sync from the iPad's own tables.** Deletes are recorded, fields that this version does not know stay, and a page, its place, ink and items go with their notebook. While a server is connected, a notebook whose 30 days are over goes only after a complete sync. An open notebook follows what arrives, and closes with a message when it was removed elsewhere.
+- **Database versions are one chain:** 4 is build 3, 5 adds notebooks, 6 adds the connection.
+- **Seal version 2** (packed) everywhere. The extension still sends its small arrivals as version 1, on purpose.
+- **Lost ink on the web, found and fixed.** A mouse or trackpad stroke that started right after the ink bar appeared was not drawn or saved: the pen was picked up a moment after its bar. On a busy computer 10 of 12 runs lost the first stroke. A stylus was not affected. Now 20 of 20 for each of INK-01, INK-02 (new, presses in the same instant) and PRD 1. The iPad and iPhone use other code.
+
+@@EVIDENCE@@
+
 ### ADR56, the reader's own server on iPad and iPhone, 2026-12-28
 
 **Choices**
@@ -311,7 +322,7 @@ All on one Mac on 2026-12-28, with Xcode 27.3 and simulators with iOS 27.2: iPad
 | The browser extension (7ab3d1a) with these packages | `npm run e2e -w @folio/extension`, `npm test -w @folio/extension` | 20 and 23 passed |
 
 - The failure on the iPhone was `ImportTests.testOneTapIsEnoughUnlessSeveralAreWanted`: the system's file picker did not show "Cancel" within 15 s. Another session was running four simulators at the time and the Mac was overloaded (load over 700); some tests took ten times as long.
-- `EpubReadingTests.testNotesBookmarksAndSearch` on the iPad passed in this last run, but failed 5 of 5 times here before, and 2 of 2 on `claude/ipad-app` without this work: after "Next page" the button "Statistics" does not open its page. Nothing was changed for it, so treat it as open. Not caused by sync.
+- `EpubReadingTests.testNotesBookmarksAndSearch` on the iPad passed in this last run, but failed 5 of 5 times here before, and 2 of 2 on `claude/ipad-app` without this work: after "Next page" the button "Statistics" does not open its page. Nothing was changed for it, so treat it as open. Not caused by sync. Explained later: the test read for under five seconds, which statistics do not count on purpose. The test was corrected.
 - Found by these tests and fixed: with two pages open, opening a PDF at the second page of a pair saved a place one page earlier, which sync would have sent over newer progress. The count of what waits was wrong while the server could not be reached. Sheets on the server page closed each other on the iPad. Answers appeared where the reader did not look.
 - Found by folio-sync and present here too, fixed: a device that returned to a server used before kept its old name and counted from 1 again, so a new edit looked old and was lost without a word. It now gets a new name for each other server. What the reader deleted just before changing servers no longer goes along. The UI tests above ran after this fix and after packing.
 

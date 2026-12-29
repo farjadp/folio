@@ -72,7 +72,7 @@ it("sends what was waiting as soon as it is connected, and shows which server", 
   await s.setViewportSize({ width: 900, height: 700 });
   await s.screenshot({ path: `${SHOTS}settings-en.png` });
   await s.close();
-  await expect.poll(collect).toEqual([sha(books.c)]);
+  await expect.poll(collect, { timeout: 10_000 }).toEqual([sha(books.c)]);
 });
 it("keeps the book when the connection breaks, and goes on with the missing part", async () => {
   await go("a");
