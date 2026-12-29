@@ -6,13 +6,12 @@ import { EpubView } from "./EpubView";
 import { bookErrorText } from "./Library";
 import { newId, now } from "./books";
 import { byPlace, NoteBody } from "./Notes";
-import { ThemePicker } from "./Preferences";
+import { COLORS, ThemePicker, TintSwitch } from "./Preferences";
 import { currentSettings, updateSettings, useSettings } from "./settings";
 import { clearToasts, date, Dialog, fa, Icon, IconButton, percent, save, toast } from "./ui";
 import type { Hit, Position, Selected, ViewHandle, ViewProps } from "./view";
 
 const PdfView = lazy(() => import("./PdfView").then((m) => ({ default: m.PdfView })));
-const COLORS: [AnnotationColor, string][] = [["sun", "طلایی"], ["sage", "سبز"], ["clay", "آجری"], ["sky", "آبی"]];
 
 interface Loaded {
   book: Book;
@@ -39,6 +38,8 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
   /** Full screen: the page alone. One tap shows or hides the tools. */
   const [full, setFull] = useState(false);
   const [bars, setBars] = useState(false);
+  /** The ink bar of a PDF is open. */
+  const [writing, setWriting] = useState(false);
   const settings = useSettings();
   const view = useRef<ViewHandle>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -79,7 +80,7 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
     setAnnotations((l) => [...l.filter((x) => x.id !== a.id), a]);
     void save(() => put("annotations", a));
   };
-  const annotate = (type: Annotation["type"], color: AnnotationColor = "sun") => {
+  const annotate = (type: Annotation["type"], color: AnnotationColor = settings.markColor) => {
     if (!selected || !loaded) return;
     const at = now();
     const a: Annotation = {
@@ -87,6 +88,7 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
       place: selected.place, forReview: false, revision: 1, createdAt: at, updatedAt: at,
     };
     store(a);
+    if (type === "highlight") updateSettings({ markColor: color });
     view.current?.clearSelection();
     setSelected(null);
     if (type === "note") setEditing(a.id);
@@ -207,20 +209,22 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
       <header className="reader-bar">
         <a className="icon-btn" href="#/" aria-label="برگشت به کتابخانه" title="برگشت به کتابخانه"><Icon name="back" /></a>
         <h1 className="title"><bdi>{book.title}</bdi>{book.author && <small className="muted"><bdi>{book.author}</bdi></small>}</h1>
-        <IconButton icon="list" label="فهرست و نشانه‌ها" active={panel === "toc"} onClick={() => toggle("toc")} />
+        <span className="page-label muted"><bdi>{position?.label}</bdi></span>
+        <IconButton icon="bookmark" label={marked ? "برداشتن نشانه" : "نشانه‌گذاری این صفحه"} fill={!!marked} onClick={toggleBookmark} />
+        <IconButton icon="list" label="فهرست" active={panel === "toc"} onClick={() => toggle("toc")} />
         <IconButton icon="search" label="جستجو در کتاب" active={panel === "search"} onClick={() => toggle("search")} />
-        <IconButton icon="notes" label="یادداشت‌های این کتاب" active={panel === "notes"} onClick={() => toggle("notes")} />
-        <IconButton icon="type" label="نمایش" active={panel === "type"} onClick={() => toggle("type")} />
-        <IconButton icon="bookmark" label={marked ? "برداشتن نشانه" : "نشانه گذاشتن"} active={!!marked} fill={!!marked} onClick={toggleBookmark} />
-        <IconButton icon={full ? "shrink" : "expand"} label={full ? "خروج از تمام‌صفحه" : "تمام‌صفحه"} onClick={full ? leaveFull : enterFull} />
+        <IconButton icon="notes" label="یادداشت‌ها" active={panel === "notes"} onClick={() => toggle("notes")} />
+        {book.edition.format === "pdf" && <IconButton icon="pen" label="نوشتن با قلم" active={writing} onClick={() => setWriting(!writing)} />}
+        <IconButton icon="type" label="ظاهر" active={panel === "type"} onClick={() => toggle("type")} />
+        <IconButton icon={full ? "shrink" : "expand"} label={full ? "خروج از تمرکز" : "تمرکز"} onClick={full ? leaveFull : enterFull} />
       </header>
       <div className="reader-body">
         <div className="stage" ref={stage} onTouchStart={touchStart} onTouchEnd={touchEnd} onClick={tap} onPointerDownCapture={(e) => (pointer.current = e.pointerType)}>
-          <button type="button" className="turn" aria-label={rtl ? "صفحهٔ قبل" : "صفحهٔ بعد"} onClick={() => (rtl ? view.current?.prev() : view.current?.next())}><Icon name="right" /></button>
+          <button type="button" className="turn" aria-label={rtl ? "صفحهٔ قبل" : "صفحهٔ بعد"} onClick={() => (rtl ? view.current?.prev() : view.current?.next())}><span><Icon name="right" /></span></button>
           {book.edition.format === "epub"
             ? <EpubView {...shared} />
-            : <Suspense fallback={<p className="center" role="status">در حال باز کردن کتاب…</p>}><PdfView {...shared} ink={ink} onInk={setInk} /></Suspense>}
-          <button type="button" className="turn" aria-label={rtl ? "صفحهٔ بعد" : "صفحهٔ قبل"} onClick={() => (rtl ? view.current?.next() : view.current?.prev())}><Icon name="left" /></button>
+            : <Suspense fallback={<p className="center" role="status">در حال باز کردن کتاب…</p>}><PdfView {...shared} ink={ink} onInk={setInk} writing={writing} onWriting={setWriting} /></Suspense>}
+          <button type="button" className="turn" aria-label={rtl ? "صفحهٔ بعد" : "صفحهٔ قبل"} onClick={() => (rtl ? view.current?.next() : view.current?.prev())}><span><Icon name="left" /></span></button>
         </div>
         {panel && (
           <aside className={`panel ${panel}`} aria-label="پنل کتاب">
@@ -248,7 +252,7 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
                       <NoteBody a={a} />
                       {lost.includes(a.id) && <p className="warn">جای دقیق این یادداشت در متن پیدا نشد. متن آن سالم است.</p>}
                       <footer>
-                        <button type="button" onClick={() => go((v) => v.goTo(a.locator, true))}><bdi>{a.place}</bdi></button>
+                        <button type="button" onClick={() => go((v) => v.goTo(a.locator, true))}>برو به صفحه</button>
                         <button type="button" onClick={() => setEditing(a.id)}>ویرایش</button>
                       </footer>
                     </li>
@@ -258,7 +262,7 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
             )}
             {panel === "type" && (
               <>
-                <h2>نمایش</h2>
+                <h2>ظاهر</h2>
                 <ThemePicker />
                 {book.edition.format === "epub" ? (
                   <>
@@ -277,18 +281,19 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
                         <option value="narrow">باریک</option><option value="normal">معمولی</option><option value="wide">باز</option>
                       </select>
                     </label>
-                    <label>صفحه‌ها
-                      <select value={settings.pages} onChange={(e) => updateSettings({ pages: e.target.value as typeof settings.pages })}>
-                        <option value="auto">دو صفحه، اگر جا شود</option><option value="single">یک صفحه</option>
-                      </select>
-                    </label>
+                    <label className="check"><input type="checkbox" checked={settings.pages === "single"} onChange={(e) => updateSettings({ pages: e.target.checked ? "single" : "auto" })} /> تک‌صفحه‌ای</label>
                     <label>قلم
                       <select value={settings.font} onChange={(e) => updateSettings({ font: e.target.value as typeof settings.font })}>
                         <option value="book">قلم کتاب</option><option value="vazirmatn">وزیرمتن</option><option value="amiri">امیری</option><option value="serif">Crimson Pro</option>
                       </select>
                     </label>
                   </>
-                ) : <p className="muted">صفحهٔ PDF چیدمان ثابت دارد؛ اندازه را با بزرگ‌نمایی تغییر بده.</p>}
+                ) : (
+                  <>
+                    <TintSwitch />
+                    <p className="muted">حروف داخل PDF را ناشر ثابت کرده است؛ برای بزرگ دیدن از دکمه‌های زیر صفحه استفاده کن.</p>
+                  </>
+                )}
                 <label className="check"><input type="checkbox" checked={settings.hideNotes} onChange={(e) => updateSettings({ hideNotes: e.target.checked })} /> پنهان کردن یادداشت‌ها و خط قلم</label>
               </>
             )}
@@ -309,10 +314,10 @@ export function Reader({ bookId, jump }: { bookId: string; jump?: Locator }) {
       {selected && (
         <div className="selection-bar" role="toolbar" aria-label="متن انتخاب‌شده" onPointerDown={(e) => e.preventDefault()}
           style={{ left: Math.max(170, Math.min(innerWidth - 170, selected.x)), top: selected.top > 130 ? selected.top - 60 : Math.min(innerHeight - 70, selected.bottom + 14) }}>
-          {COLORS.map(([c, name]) => <button key={c} type="button" className={`swatch ${c}`} aria-label={`هایلایت ${name}`} title={`هایلایت ${name}`} onClick={() => annotate("highlight", c)} />)}
-          <IconButton icon="underline" label="زیرخط" onClick={() => annotate("underline")} />
-          <IconButton icon="notes" label="یادداشت" onClick={() => annotate("note")} />
-          <IconButton icon="copy" label="کپی" onClick={() => void navigator.clipboard.writeText(selected.quote).then(() => toast("کپی شد."), () => toast("مرورگر اجازهٔ کپی نداد.", { error: true }))} />
+          {COLORS.map(([c, name]) => <button key={c} type="button" className={`swatch ${c}`} aria-label={`هایلایت ${name}`} title={`هایلایت ${name}`} aria-pressed={c === settings.markColor} onClick={() => annotate("highlight", c)} />)}
+          <IconButton caption icon="underline" label="زیرخط" onClick={() => annotate("underline")} />
+          <IconButton caption icon="notes" label="یادداشت" onClick={() => annotate("note")} />
+          <IconButton caption icon="copy" label="کپی" onClick={() => void navigator.clipboard.writeText(selected.quote).then(() => toast("کپی شد."), () => toast("مرورگر اجازهٔ کپی نداد.", { error: true }))} />
         </div>
       )}
       {note && <NoteEditor key={note.id} note={note} onSave={store} onDelete={erase} onClose={() => setEditing(undefined)} />}
@@ -371,9 +376,9 @@ function NoteEditor({ note, onSave, onDelete, onClose }: { note: Annotation; onS
   return (
     <Dialog title="یادداشت" onClose={onClose}>
       <p className="muted"><bdi>{note.place}</bdi></p>
-      <blockquote className={`quote ${draft.color}`} dir="auto">{note.quote}</blockquote>
+      <blockquote className={`quote picked ${draft.color}`} dir="auto">{note.quote}</blockquote>
       <label>نوشتهٔ من
-        <textarea dir="auto" rows={6} autoFocus value={draft.personalText} onChange={(e) => setDraft({ ...draft, personalText: e.target.value })} />
+        <textarea className="own" dir="auto" rows={6} autoFocus value={draft.personalText} onChange={(e) => setDraft({ ...draft, personalText: e.target.value })} />
       </label>
       <div className="row">
         {COLORS.map(([c, name]) => <button key={c} type="button" className={`swatch ${c}`} aria-label={name} aria-pressed={draft.color === c} onClick={() => setDraft({ ...draft, color: c })} />)}

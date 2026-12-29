@@ -18,16 +18,15 @@ const REASONS: Record<BookError["reason"], string> = {
 };
 export const bookErrorText = (reason: string) => REASONS[reason as BookError["reason"]] ?? REASONS.corrupt;
 const STATUS: Record<BookStatus, string> = { reading: "در حال خواندن", later: "برای بعد", finished: "تمام‌شده" };
-const SORTS: [Settings["sort"], string][] = [["recent", "آخرین خواندن"], ["added", "تازه‌ترین ورود"], ["title", "عنوان"], ["author", "نویسنده"]];
+const SORTS: [Settings["sort"], string][] = [["recent", "آخرین خوانده‌شده"], ["title", "عنوان"], ["author", "نویسنده"], ["added", "تاریخ افزودن"]];
 type Filter = "all" | "favorite" | BookStatus;
 
 export function Cover({ book }: { book: Book }) {
   return book.cover ? (
-    <img className="cover" dir={book.direction} src={book.cover} alt="" />
+    <img className="cover" src={book.cover} alt="" />
   ) : (
-    <div className={`cover plain tone-${parseInt(book.edition.sha256.slice(0, 2), 16) % 5}`} dir={book.direction} aria-hidden="true">
+    <div className="cover plain" aria-hidden="true">
       <strong>{book.title}</strong>
-      <span>{book.author}</span>
     </div>
   );
 }
@@ -134,20 +133,13 @@ export function Library() {
       ) : books && (
         <>
           <header className="page-head">
-            <h1>کتابخانهٔ من</h1>
+            <h1>کتابخانهٔ تو</h1>
             <span className="muted">{fa(books.length)} کتاب</span>
-            <input type="search" placeholder="عنوان یا نویسنده" aria-label="جستجو در کتابخانه" value={query} onChange={(e) => setQuery(e.target.value)} />
-            <select aria-label="ترتیب" value={sort} onChange={(e) => updateSettings({ sort: e.target.value as typeof sort })}>
-              {SORTS.map(([k, name]) => <option key={k} value={k}>{name}</option>)}
-            </select>
-            <div className="pair" role="group" aria-label="شکل نمایش">
-              <IconButton icon="grid" label="قفسه" active={shelf === "grid"} onClick={() => updateSettings({ shelf: "grid" })} />
-              <IconButton icon="list" label="فهرست" active={shelf === "list"} onClick={() => updateSettings({ shelf: "list" })} />
-            </div>
+            <input type="search" placeholder="جستجوی عنوان یا نویسنده" aria-label="جستجو در کتابخانه" value={query} onChange={(e) => setQuery(e.target.value)} />
             {picker}
           </header>
           {resume && at && (
-            <section className="resume card">
+            <section className="resume">
               <Cover book={resume} />
               <div>
                 <p className="kicker">ادامهٔ خواندن</p>
@@ -163,10 +155,19 @@ export function Library() {
               <button type="button" className="primary" onClick={() => openBook(resume.id)}><Icon name="reading" /> ادامه بده</button>
             </section>
           )}
-          <div className="chips filters" role="group" aria-label="فیلتر">
-            {([["all", "همه"], ["reading", STATUS.reading], ["later", STATUS.later], ["finished", STATUS.finished], ["favorite", "برگزیده"]] as [Filter, string][]).map(([k, name]) => (
-              <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{name}</button>
-            ))}
+          <div className="shelves">
+            <div className="chips filters" role="group" aria-label="فیلتر">
+              {([["all", "همه"], ["reading", STATUS.reading], ["later", STATUS.later], ["finished", STATUS.finished], ["favorite", "برگزیده‌ها"]] as [Filter, string][]).map(([k, name]) => (
+                <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{name}</button>
+              ))}
+            </div>
+            <select aria-label="ترتیب" value={sort} onChange={(e) => updateSettings({ sort: e.target.value as typeof sort })}>
+              {SORTS.map(([k, name]) => <option key={k} value={k}>{name}</option>)}
+            </select>
+            <div className="pair" role="group" aria-label="شکل نمایش">
+              <IconButton icon="grid" label="قفسه" active={shelf === "grid"} onClick={() => updateSettings({ shelf: "grid" })} />
+              <IconButton icon="list" label="فهرست" active={shelf === "list"} onClick={() => updateSettings({ shelf: "list" })} />
+            </div>
           </div>
           <ul className={`shelf ${shelf}`}>
             {shown.map((b) => {
@@ -174,13 +175,13 @@ export function Library() {
               return (
                 <li key={b.id}>
                   <button type="button" className="book" onClick={() => openBook(b.id)} aria-label={`خواندن ${b.title}`}>
-                    <span className="stand"><Cover book={b} /></span>
+                    <span className="stand"><Cover book={b} />{b.favorite && <span className="fav"><Icon name="star" fill /><span className="sr">برگزیده</span></span>}</span>
                     <strong dir="auto">{b.title}</strong>
-                    <span className="by" dir="auto">{b.author || "نویسنده نامشخص"}</span>
-                    <small>{[b.edition.format.toUpperCase(), p ? percent(p.progress) : "شروع نشده", noted(b)].filter(Boolean).map((x, i) => <span key={x}>{i > 0 && " · "}<bdi>{x}</bdi></span>)}</small>
-                    <span className="track" aria-hidden="true"><i style={{ width: `${(p?.progress ?? 0) * 100}%` }} /></span>
+                    <span className="by" dir="auto">{b.author}</span>
+                    {p ? <span className="track" aria-hidden="true"><i style={{ width: `${p.progress * 100}%` }} /></span> : <span className="track none" />}
+                    <small>{[b.edition.format.toUpperCase(), p ? percent(p.progress) : "شروع نشده", noted(b)].filter(Boolean).map((x, i) => <span key={x}>{i > 0 && "، "}<bdi>{x}</bdi></span>)}</small>
                   </button>
-                  <IconButton icon="gear" label={`مشخصات ${b.title}`} onClick={() => setEditing(b)} />
+                  <IconButton icon="info" label={`مشخصات ${b.title}`} onClick={() => setEditing(b)} />
                 </li>
               );
             })}
