@@ -134,7 +134,7 @@ The table with sources is in the [guide](../services/sync/README.md#free-limits)
 
 ## 6. Browser extension
 
-One click sends the PDF or EPUB that is open in the browser to the library. The extension is **not built**; the contract, the server's part and the client's part (`Sender`, `offerBook`, `acceptBooks`) are, and are tested. Saving quotes and reading inside the extension are out of scope.
+One click sends the PDF or EPUB that is open in the browser to the library. It is in `apps/extension`, for Chrome ([guide](../apps/extension/README.md), ADR52). **It is not useful yet:** no app has the screen that makes an add code or the sync that picks books up, and a server without R2 takes no book files. Until then a book waits in the browser, and the reader can save it as a file. Saving quotes and reading inside the extension are out of scope.
 
 **Connecting.** On a connected device: Settings → Your own server → Add a browser extension. Folio shows an *add code* once; the owner pastes it into the extension. It is not the connection code, and the extension refuses that one.
 
@@ -142,19 +142,35 @@ One click sends the PDF or EPUB that is open in the browser to the library. The 
 
 | Moment | What happens |
 |---|---|
-| Click | First bytes are checked (`%PDF-` or zip). The file is stored in the extension, then sent in parts |
+| Click | The first bytes are checked (`%PDF-` or zip) before the rest is loaded, and a zip must be an EPUB inside. The unchanged file is stored in the extension, then sent in parts. The limit is 500 MB |
+| Same file sent before from this browser | It says so and sends only when asked again. It cannot look into the library |
 | Offline, or the browser stops the extension | The book waits. `sendWaiting()` from an alarm continues with the missing part |
 | On the server | The file waits as an *arrival*, sealed with the extension's own key |
 | Next sync of any connected device | Already in the library, by SHA-256: dropped without a download. Otherwise it goes through the app's **own import with all its checks**, as hostile as any file; then the arrival is deleted |
 | Same file twice | One arrival, one book |
 | Extension removed in Folio | Its waiting books go, its token stops. Books still in the extension stay there |
-| No server at all | The extension opens the web reader and hands the file over inside the browser (`offerBook` → `acceptBooks`). Nothing goes over the network |
+| Server full, day's limit reached, or without R2 | The book waits and the popup says why |
+| Disconnected in the extension | Its token stops, and books that no device has picked up yet are deleted from the server. It warns first |
+| No server at all | The book waits in the extension until it is connected, or the reader saves it as a file and adds it by hand. `offerBook` and `acceptBooks`, which could hand it to the web reader, are not used |
 
 The arrival carries title, file name, format, size, SHA-256, time and the web address **without user name, query and fragment**, since those can hold a private key to the file. The book keeps that address in the new optional field `Book.source`.
 
 Two devices that take in the same arrival at the same moment can make the book twice.
 
-Manifest: `activeTab` (address of the current tab, only on click), `scripting`, `storage`, `unlimitedStorage`, `alarms`; host access asked for when needed: the owner's server, the site of the file, and the web reader's address for the hand-over. A PDF behind a sign-in must be fetched from the page itself. Files opened from disk need a permission that the reader gives in the browser's settings.
+**Permissions**
+
+| Permission | For |
+|---|---|
+| `activeTab`, `scripting` | The current tab, only after a press on the button: its address, its type, and the file with the reader's own sign-in |
+| `storage`, `unlimitedStorage` | Books that wait, the add code, the language |
+| `alarms` | Trying again later |
+| `contextMenus` | "Send this book to Folio" on links to PDF and EPUB files |
+| Optional: one site | A link to another site. Chrome asks; the access is given back after the file is read |
+| Optional: files on the disk | Chrome has only "all files". It needs a switch in Chrome's page for the extension and one more click in the popup; given back after the file is read |
+
+The server needs no permission, because it answers any origin and asks for a token. The extension runs no code from the network, has no content script, puts text from pages on screen only as text, and logs nothing.
+
+**What its storage protects.** The add code and waiting books are in the extension's own IndexedDB. Websites and other extensions cannot read it. It is **not encrypted on the disk**: whoever can use the browser profile, or a program running as the same user, can take the add code and waiting books. The code can only add. Also there: SHA-256 checksums of up to 2,000 sent books, without names. Titles and results are in memory only and go when the browser closes.
 
 ## 7. Threat model
 
@@ -215,7 +231,9 @@ All on one Mac on 2026-12-28. The table needs no Cloudflare account.
 | What | Command | Result |
 |---|---|---|
 | Contract, merge, encryption, codes | `npm test -w @folio/core` | 188 passed |
-| Engine with two and three devices, margins, items, notebooks, random histories; client, pictures, extension and server together | `npm test -w @folio/sync` | 97 passed |
+| Engine with two and three devices, margins, items, notebooks, random histories; client, pictures, extension and server together | `npm test -w @folio/sync` | 98 passed |
+| Extension, its own logic | `npm test -w @folio/extension` | 23 passed |
+| The built extension in Chromium with the server above and a website of test files | `npm run e2e -w @folio/extension` | 20 passed |
 | The web reader's own database in Chromium, with a reload | `npm run test:browser -w @folio/sync` | 4 passed |
 | Web reader and server together, real browsers | `npm run e2e:sync -w @folio/web` | 17 of 17 |
 | Address, CSP, typed codes, QR, words | `npm test -w @folio/web` | 26 passed |
@@ -255,6 +273,7 @@ New packages, development only, pinned: `wrangler` 4.177.0 and `@cloudflare/work
 - The reader on the public site is built without an address, so it has no sync.
 - A library that moves to another server from the web takes sheets, items and notebooks along, but not the pictures in them: the web reader does not keep those files. They follow when the iPad connects there too. The same holds for books whose file was never opened in this browser.
 - A backup made in the web reader does not hold margins, sheets and notebooks from other devices. The settings page says so.
+- The extension was tested in Chrome 159 and Chromium 151 on one Mac, and in Chromium on GitHub. Chrome's own permission question and the right-click menu itself were not pressed by a test. Chrome hides a tab with a file that a page made itself (`blob:`), so the reader saves that file and opens the saved one.
 - A file is held in memory while it is checked, so a book of several hundred megabytes may fail on a phone.
 - The engine reads the whole library for each sync. With 20,000 strokes an idle sync took 0.4 to 1.6 s on a busy Mac; phones are slower.
 - A file imported separately on two devices becomes one book, unless both copies were already uploaded.

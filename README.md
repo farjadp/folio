@@ -1,6 +1,6 @@
 # Folio — Engineering documentation
 
-Version 1.0 | 2026-12-28 | Web reader and first iPad and iPhone version built; macOS and extension not started
+Version 1.0 | 2026-12-28 | Web reader, website, iPad and iPhone app and browser extension built; macOS not started
 
 Source: Folio master specification (private Notion page), retrieved 2026-12-28.
 
@@ -36,7 +36,7 @@ Start with the feasibility spikes, not the entire backlog. Read [AGENTS.md](AGEN
 | `packages/sync` | Sync client for web and extension: connection, queue, merge, files, adding a book | Built, tested on one computer. Used by the web reader |
 | `services/sync` | Optional sync server for one owner, in their own free Cloudflare account ([guide](services/sync/README.md)) | Built, tested locally and once on Cloudflare, without book files |
 | `apple/` | One app for iPad and iPhone, for PDF and EPUB: reading, notes, handwriting, statistics, optional AI. macOS comes later | Built. Tested on simulators only |
-| Browser extension | One click adds the open PDF or EPUB to the library ([contract](docs/13-ACCOUNT-SYNC.md#6-browser-extension)) | Contract and client part built. Extension not started |
+| `apps/extension` | Chrome extension: one click sends the open PDF or EPUB to the library ([guide](apps/extension/README.md)) | Built, tested in Chromium against a local server. **Not useful yet:** no app can make the add code or pick up the books |
 
 ### See it on your computer
 
@@ -83,6 +83,8 @@ npm run e2e        # needs a build; runs Chromium through Playwright, reader and
 npm run test:browser -w @folio/sync       # sync on the web database, in Chromium
 npm run e2e:sync -w @folio/web            # two browsers and the sync server, all on this computer
 FOLIO_SYNC_SERVER=https://folio-sync.example.workers.dev npm start   # reader with sync, for your own server only
+npm run build -w @folio/extension         # the extension, into apps/extension/dist
+npm run e2e -w @folio/extension           # builds it and tests it in Chromium with a local server
 ```
 
 Work is tracked on the Folio Build Board in Notion, a child of the master specification.
