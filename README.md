@@ -97,4 +97,4 @@ Ink on EPUB (waits for spike S03), page curl, two PDF pages side by side, sound,
 The code is under the [MIT License](LICENSE). Fonts and packages keep their own licences.
 
 ### Runtime dependency licences
-React, React DOM, Vite client code, fflate, perfect-freehand: MIT. idb: ISC. pdf.js: Apache-2.0. Vazirmatn, Crimson Pro, Raleway, Caveat, Amiri: OFL-1.1. The iPad app adds no packages; it uses the system's PDFKit and SQLite.
+React, React DOM, Vite client code, fflate, perfect-freehand: MIT. idb: ISC. pdf.js: Apache-2.0 (its worker is changed at build time, see `apps/web/scripts/pdf-worker.mjs`). Vazirmatn, Crimson Pro, Raleway, Caveat, Amiri: OFL-1.1. The iPad app adds no packages; it uses the system's PDFKit and SQLite.

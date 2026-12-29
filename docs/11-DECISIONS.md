@@ -71,9 +71,14 @@ Xcode 27.3, simulators only. The suite has 21 UI tests; those written for the ot
 
 **Known limits on a phone:** on its side, the bars for selection and pen lie over the lower part of the page, which can be scrolled. There, a page link in an AI answer closes the panel, and the answer is gone. Apple's audit runs without the contrast and text size checks.
 
-### Known failure in the web tests on a Mac, 2026-12-28
+### Swapped letters in Persian PDFs on the web, found and fixed 2026-12-28
 
-19 of 20 pass with Chrome 159 on macOS. "Search inside EPUB and PDF" fails at the quote of a Persian PDF: the test PDF is printed on the same Mac, and pdf.js reads some of its letter pairs in the wrong order. It is not fixed. Whether published books have the same fault is part of S01.
+"Search inside EPUB and PDF" failed at the quote of a Persian PDF. The test was right. The PDF was right too: it says that the lam-alef glyph stands for ل then ا. pdf.js 6.5.438 turns right-to-left text around letter by letter, so the two letters inside that one glyph changed places: "اطلاعات" was read as "اطالعات". Search, selection and quotes were wrong in every PDF that stores the glyph this way, not only on a Mac.
+
+- pdf.js has fixed it (issue 16880, pull request 22521), but no release has the fix yet. `apps/web/scripts/pdf-worker.mjs` makes the same changes to the worker when the app is built. The build stops if they no longer fit. Delete the script when a release has the fix.
+- The test now also reads a small hand-written PDF with such a glyph, so it does not depend on the fonts of the machine.
+- 20 of 20 pass with Chromium 151 (Playwright build 1234). Not run with the build that Playwright 1.63.0 asks for (1243), which was not installed.
+- Quotes saved from such a PDF before the fix keep the swapped letters. Their place on the page is right.
 
 ### S01 result, PDF part, 2026-12-28
 
@@ -186,7 +191,7 @@ Evidence, Xcode 27.3, simulators with iOS and iPadOS 27.2:
 - UI tests: iPad Pro 11-inch (M5) 48 passed, iPhone 17 37 passed, none failed. 12 and 23 were skipped because they belong to the other device. `SoundTests` ran muted: the probe measures before a last mixer that lets nothing through.
 - FolioKit 91 passed, `packages/core` 49 passed. Release build for a device, unsigned: succeeds without the handwriting font.
 - Update: the app of 69bc1bd with two books, a bookmark, a highlight, ink, a position and a session was replaced by the merged app. The database went from 2 to 4 with all of it and the book files unchanged. Done before the two fixes above, which do not touch storage. A test also takes a 0.1.0 library with an EPUB, a margin and a picture through a backup.
-- Web end-to-end: 19 of 20. "Search inside EPUB and PDF, honest message for a scan" also fails on 69bc1bd.
+- Web end-to-end: 19 of 20. "Search inside EPUB and PDF, honest message for a scan" also fails on 69bc1bd. Fixed later the same day, see "Swapped letters in Persian PDFs on the web" above.
 - Not tested: a real iPad or iPhone, a real Apple Pencil, the Hilda font in this build.
 - Known: scanned Persian PDFs without a text layer are taken as left to right (seen with real books on 9cf3b6a).
 
