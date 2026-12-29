@@ -10,6 +10,6 @@
     "build": "npm run build -w @folio/web && npm run build -w @folio/site",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "e2e": "npm run e2e -w @folio/web && npm run e2e -w @folio/site"
+    "e2e": "npm run e2e -w @folio/web && npm run e2e:sync -w @folio/web && npm run e2e -w @folio/site"
   }
 }

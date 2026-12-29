@@ -1,10 +1,10 @@
 // Real browsers against the real server of services/sync, both on this computer. No account, nothing on the internet.
 // It builds the reader itself, with the address of its own proxy. One test: node e2e/sync.mjs Revoked
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { createServer, request } from "node:http";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { createServer as tcp } from "node:net";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { chromium } from "playwright";
@@ -16,7 +16,6 @@ const APP = new URL("..", import.meta.url).pathname;
 const OUT = new URL("./out/", import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 const { fa, en } = SERVER_WORDS;
-const freePort = () => new Promise((ok) => { const s = tcp().listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(what, check, ms = 30_000) {
   for (const end = Date.now() + ms; ; await sleep(150)) {
@@ -56,17 +55,21 @@ const run = (args, env = {}) => {
 spawnSync("node", ["scripts/copy-pdf-assets.mjs"], { cwd: APP });
 run(["vite", "build", "--logLevel", "error", "--outDir", `${OUT}with`, "--emptyOutDir"], { FOLIO_SYNC_SERVER: SERVER });
 run(["vite", "build", "--logLevel", "error", "--outDir", `${OUT}without`, "--emptyOutDir"]);
-const children = [];
-process.on("exit", () => children.forEach((c) => { try { process.kill(-c.pid); } catch { /* already gone */ } }));
-async function preview(dir) {
-  const port = await freePort();
-  const child = spawn("npx", ["vite", "preview", "--outDir", dir, "--host", "127.0.0.1", "--port", String(port), "--strictPort"], { cwd: APP, stdio: "ignore", detached: true });
-  children.push(child);
-  const url = `http://127.0.0.1:${port}/`;
-  await until("the preview answers", () => fetch(url).then((r) => r.ok, () => false));
-  return url;
+// Its own small file server keeps the port it is given. A free port looked up first can be gone a moment later.
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".webmanifest": "application/manifest+json", ".png": "image/png" };
+const sites = [];
+async function serve(dir) {
+  const site = createServer((req, res) => {
+    const path = join(dir, decodeURIComponent(new URL(req.url, "http://x").pathname));
+    const file = path.endsWith("/") ? `${path}index.html` : path;
+    if (!file.startsWith(dir) || !existsSync(file)) return void res.writeHead(404).end();
+    res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
+  });
+  sites.push(site);
+  await new Promise((ok) => site.listen(0, "127.0.0.1", ok));
+  return `http://127.0.0.1:${site.address().port}/`;
 }
-const [WITH, WITHOUT] = await Promise.all([preview(`${OUT}with`), preview(`${OUT}without`)]);
+const [WITH, WITHOUT] = [await serve(`${OUT}with`), await serve(`${OUT}without`)];
 
 // The same client in Node plays the iPad, with sheets and notebooks, and the extension.
 await build({
@@ -387,7 +390,7 @@ test("Same note open in two places: untouched it follows, half written it is kep
   await a.context().setOffline(false);
   await other("again from the iPad", 4);
   await until("both are here", async () => (await texts(a)).length === 2);
-  assert.equal(await words.inputValue(), (await rows(a, "annotations")).find((n) => n.id === "n1").personalText);
+  await until("the open note shows what is stored", async () => (await words.inputValue()) === (await rows(a, "annotations")).find((n) => n.id === "n1").personalText);
   assert.deepEqual(await texts(a), ["again from the iPad", "my own words"]);
   clean(a);
 });
@@ -682,8 +685,10 @@ for (const { name, work, r2 } of tests.filter((t) => !only || t.name.includes(on
   contexts = [];
 }
 await browser.close();
-proxy.closeAllConnections();
-proxy.close();
+for (const s of [proxy, ...sites]) {
+  s.closeAllConnections();
+  s.close();
+}
 await Promise.all(Object.values(servers).map((s) => s.stop()));
 writeFileSync(`${OUT}sync-result.txt`, results.map(([ok, n]) => `${ok ? "ok  " : "FAIL"} ${n}`).join("\n") + "\n");
 const failed = results.filter(([ok]) => !ok).length;
