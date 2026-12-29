@@ -69,6 +69,13 @@ class FolioTestCase: XCTestCase {
         button.tap()
     }
 
+    /// Turns the device and goes on when the window has its new shape.
+    func turn(to orientation: UIDeviceOrientation, _ app: XCUIApplication, line: UInt = #line) {
+        XCUIDevice.shared.orientation = orientation
+        let turned = expectation(for: NSPredicate { _, _ in (app.windows.firstMatch.frame.height > app.windows.firstMatch.frame.width) == orientation.isPortrait }, evaluatedWith: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [turned], timeout: 15), .completed, "the window did not turn", line: line)
+    }
+
     func expect(_ element: XCUIElement, _ label: String, line: UInt = #line) {
         let match = expectation(for: NSPredicate(format: "label == %@", label), evaluatedWith: element)
         XCTAssertEqual(XCTWaiter.wait(for: [match], timeout: 20), .completed, "expected \(label), saw \(element.label)", line: line)

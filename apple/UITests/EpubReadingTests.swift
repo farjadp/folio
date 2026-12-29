@@ -245,9 +245,14 @@ final class EpubReadingTests: EpubTestCase {
         keep("e13-notebook")
         app.buttons["Go to page"].firstMatch.tap()
         page(app, "Part 1, page 1 of", timeout: 90)
+        let opened = Date.now
         app.buttons["Next page"].tap()
         page(app, "Part 1, page 2 of")
+        // Under five seconds is a glance, which the app does not count. A fast Mac gets here in four.
+        let read = expectation(for: NSPredicate { _, _ in Date.now.timeIntervalSince(opened) > 6 }, evaluatedWith: nil)
+        wait(for: [read], timeout: 15)
         app.buttons["Statistics"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Pages turned'")).firstMatch.waitForExistence(timeout: 10), "the page of statistics did not open")
         // Two pages lie open, so one turn is two pages. The first run may have saved its own turn before it was stopped.
         let turned = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Pages turned' AND (label CONTAINS '2' OR label CONTAINS '3' OR label CONTAINS '4')")).firstMatch
         let number = app.staticTexts.matching(NSPredicate(format: "label == '2' OR label == '4' OR label == '3'")).firstMatch

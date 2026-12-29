@@ -191,8 +191,8 @@ final class ItemTests: FolioTestCase {
             keep("i8-fa-\(theme)")
             if theme == "dark" {
                 // In portrait the margin opens over the book, with the same tools.
-                XCUIDevice.shared.orientation = .portrait
-                app.buttons["حاشیه"].firstMatch.tap()
+                turn(to: .portrait, app)
+                tapWhenStill(app.buttons["حاشیه"].firstMatch)
                 XCTAssertTrue(app.buttons["کادر متن"].waitForExistence(timeout: 8))
                 value(item(app, "text"), words)
                 item(app, "text").tap()
