@@ -53,7 +53,8 @@ public struct MarginSheet: Codable, Hashable, Identifiable, Sendable {
     /// By page; at one page the margin first, then the sheets in their order. In an EPUB by chapter file and place in its text.
     public static func byPlace(_ a: MarginSheet, _ b: MarginSheet) -> Bool {
         if case .epub(let p) = a.anchor, case .epub(let q) = b.anchor {
-            return (p.href, p.start, a.ordinal, a.createdAt, a.id) < (q.href, q.start, b.ordinal, b.createdAt, b.id)
+            guard p.href == q.href else { return p.href.compare(q.href, options: .numeric) == .orderedAscending }
+            return (p.start, a.ordinal, a.createdAt, a.id) < (q.start, b.ordinal, b.createdAt, b.id)
         }
         return (a.page, a.kind == .margin ? 0 : 1, a.ordinal, a.createdAt, a.id) < (b.page, b.kind == .margin ? 0 : 1, b.ordinal, b.createdAt, b.id)
     }

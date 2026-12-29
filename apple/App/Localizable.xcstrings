@@ -4309,6 +4309,83 @@
           }
         }
       }
+    },
+    "Write on a sheet": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نوشتن روی برگه"
+          }
+        }
+      }
+    },
+    "Open the sheet": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "باز کردن برگه"
+          }
+        }
+      }
+    },
+    "Close the sheet": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بستن برگه"
+          }
+        }
+      }
+    },
+    "More about this sheet": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "گزینه‌های این برگه"
+          }
+        }
+      }
+    },
+    "“%@”": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@»"
+          }
+        }
+      }
+    },
+    "The sheet needs more height. It opens there with everything you wrote.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برگه به ارتفاع بیشتری نیاز دارد. در حالت عمودی با همهٔ نوشته‌هایت باز می‌شود."
+          }
+        }
+      }
+    },
+    "While the pen is out, one finger draws on the sheet and two fingers move it. Tap Done to type again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تا وقتی قلم بیرون است، یک انگشت روی برگه می‌نویسد و دو انگشت آن را جابه‌جا می‌کند. برای تایپ، «تمام» را بزن."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

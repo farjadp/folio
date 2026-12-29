@@ -26,6 +26,7 @@ struct EpubReaderView: View {
     @State private var query = ""
     /// A note to open once the panel is away. Two sheets cannot be up together.
     @State private var next: Annotation?
+    @State private var offersFinger = false
 
     enum Panel { case contents, search, notes }
     private var prefs: Preferences { .shared }
@@ -35,7 +36,7 @@ struct EpubReaderView: View {
             // Something must be here while the book is being opened, or nothing below would run.
             Palette.desk
             if let reader {
-                VStack(spacing: 0) {
+                EpubSheetHost(book: book, reader: reader, takePen: { takePen(reader) }) { isBelow in VStack(spacing: 0) {
                     if !app.isFocused { topBar(reader) }
                     ZStack {
                         EpubPages(reader: reader, theme: prefs.theme, settings: EpubSettings.shared.values, singlePage: prefs.singlePage || room != .wide, isSmall: room != .wide)
@@ -46,17 +47,18 @@ struct EpubReaderView: View {
                     }
                     .overlay(alignment: .bottom) {
                         // On an upright small screen what a selection needs lies over the bar, never over the words.
-                        if room != .tall || app.isFocused || placing != nil || reader.footnote != nil { tools(reader).padding(.bottom, room == .wide ? 16 : 8) }
+                        if room != .tall || app.isFocused || isBelow || placing != nil || reader.footnote != nil { tools(reader).padding(.bottom, room == .wide ? 16 : 8) }
                     }
                     .overlay(alignment: .topTrailing) { if app.isFocused { leaveFocus } }
-                    if !app.isFocused {
+                    // A sheet under the text needs this room more. A swipe still turns the page.
+                    if !app.isFocused, !isBelow {
                         switch room {
                         case .wide: slider(reader)
                         case .tall: bottomBar(reader)
                         case .low: EmptyView()
                         }
                     }
-                }
+                } }
                 // The keyboard of the search field covers the page. Making the page smaller would set the whole chapter again.
                 .ignoresSafeArea(.keyboard)
                 // Beside the book where there is room, over it where there is not, as for a PDF.
@@ -74,6 +76,13 @@ struct EpubReaderView: View {
                         .presentationDragIndicator(.visible)
                         .tint(Palette.ink)
                 }
+                .alert("Draw with your finger?", isPresented: $offersFinger) {
+                    Button("Draw with a finger") {
+                        prefs.fingerDraws = true
+                        reader.ink.tool = .pen
+                    }
+                    Button("Cancel", role: .cancel) {}
+                } message: { Text("While the pen is out, one finger draws on the sheet and two fingers move it. Tap Done to type again.") }
                 .alert("Open this link?", isPresented: Binding { reader.link != nil } set: { if !$0 { reader.link = nil } }, presenting: reader.link) { url in
                     Button("Open in browser") { UIApplication.shared.open(url) }
                     Button("Stay in the book", role: .cancel) {}
@@ -81,7 +90,7 @@ struct EpubReaderView: View {
                 .sheet(item: $editing) { NoteEditor(note: $0) }
                 .onChange(of: reader.tapped) { _, id in
                     guard let id else { return }
-                    editing = app.annotations.first { $0.id == id }
+                    if let sheet = app.sheets.first(where: { $0.id == id }) { reader.openSheet(sheet.id) } else { editing = app.annotations.first { $0.id == id } }
                     reader.tapped = nil
                 }
                 .onChange(of: app.annotations) { reader.draw(app.notes(of: book)) }
@@ -116,6 +125,11 @@ struct EpubReaderView: View {
         }
     }
 
+    /// Without a Pencil the finger must draw. The reader decides that, once.
+    private func takePen(_ reader: EpubReader) {
+        if !Preferences.hasPencil, !prefs.fingerDraws { offersFinger = true } else { reader.ink.tool = .pen }
+    }
+
     private func load() async {
         guard reader == nil else { return }
         // Reading the list of files of a large book must not hold up the screen.
@@ -142,7 +156,17 @@ struct EpubReaderView: View {
         #endif
         reader.draw(app.notes(of: book))
         reader.setBookmarks(app.bookmarks(of: book))
+        reader.setSheets(app.sheets(of: book))
+        reader.ink.onChange = { [app, book] in app.changeInk(of: book, add: $0, remove: $1) }
+        reader.ink.onItems = { [app, book] in app.changeItems(of: book, add: $0, remove: $1) }
+        reader.ink.picture = { [app] in app.file(of: $0) }
+        reader.ink.loadItems(app.items(of: book))
+        if let id = app.wantsSheet {
+            app.wantsSheet = nil
+            reader.openSheet(id)
+        }
         self.reader = reader
+        Task { reader.ink.load(await app.ink(of: book)) }
         Sound.shared.setReading(true)
         UIApplication.shared.isIdleTimerDisabled = prefs.staysAwake
     }
@@ -199,6 +223,7 @@ struct EpubReaderView: View {
             place(reader, Text(verbatim: percent(reader)).font(.folio(14))).fixedSize().padding(.trailing, 8)
             bookmark(reader)
             panels
+            EpubSheetButton(book: book, reader: reader)
             appearance
             focus
         }
@@ -237,7 +262,11 @@ struct EpubReaderView: View {
             }
             .environment(\.layoutDirection, .leftToRight)
             .frame(height: 48)
-            HStack(spacing: 0) { panels }.frame(maxWidth: 420).frame(height: 48)
+            HStack(spacing: 0) {
+                panels
+                EpubSheetButton(book: book, reader: reader).frame(maxWidth: .infinity)
+            }
+            .frame(maxWidth: 420).frame(height: 48)
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 8).padding(.bottom, 4)
@@ -586,10 +615,11 @@ private struct EpubNotes: View {
 
     var body: some View {
         let notes = app.notes(of: book).sorted { reader.isBefore($0.locator, $1.locator) }
+        let sheets = app.sheets(of: book).filter { $0.kind == .sheet }.sorted { reader.isBefore($0.anchor, $1.anchor) }
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 Text("Notes").font(.folio(20, .semibold)).foregroundStyle(Palette.ink).padding(.bottom, 12)
-                if notes.isEmpty { Text("Hold a word on the page and drag to select. Then highlight it or write a note.").font(.folio(15)).foregroundStyle(Palette.muted) }
+                if notes.isEmpty, sheets.isEmpty { Text("Hold a word on the page and drag to select. Then highlight it or write a note.").font(.folio(15)).foregroundStyle(Palette.muted) }
                 ForEach(notes) { note in
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(alignment: .top) {
@@ -607,6 +637,15 @@ private struct EpubNotes: View {
                         }
                     }
                     .padding(.vertical, 12)
+                    Divider().overlay(Palette.line)
+                }
+                ForEach(sheets) { sheet in
+                    Button {
+                        if let at = sheet.anchor.passage { Task { await reader.show(at) } }
+                        reader.openSheet(sheet.id)
+                        chosen()
+                    } label: { SheetNote(sheet: sheet, all: sheets, lines: reader.ink.lines(on: .sheet(sheet.id)), items: reader.ink.items(on: sheet.id)) }
+                        .buttonStyle(.plain).padding(.vertical, 12).accessibilityIdentifier("sheet-note")
                     Divider().overlay(Palette.line)
                 }
             }

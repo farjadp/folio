@@ -86,9 +86,9 @@ final class MarginsTests: XCTestCase {
             let place = EpubLocator(editionId: "e", href: href, start: start, end: start + 4, quote: "word", prefix: "", suffix: "", progression: 0)
             return MarginSheet(id: id, editionId: "e", anchor: .epub(place), kind: .sheet, ordinal: ordinal, createdAt: "2026-12-28T0\(ordinal):00:00.000Z", updatedAt: "")
         }
-        let all = [sheet("d", "c2.xhtml", 3, 1), sheet("b", "c1.xhtml", 90, 2), sheet("a", "c1.xhtml", 5, 4), sheet("c", "c1.xhtml", 90, 3)]
-        XCTAssertEqual(all.sorted(by: MarginSheet.byPlace).map(\.id), ["a", "b", "c", "d"])
-        XCTAssertTrue(all[1].isBeside(all[3]), "two sheets at one place")
-        XCTAssertFalse(all[1].isBeside(all[2]), "not every sheet of the book")
+        let all = [sheet("e", "c10.xhtml", 1, 5), sheet("d", "c2.xhtml", 3, 1), sheet("b", "c1.xhtml", 90, 2), sheet("a", "c1.xhtml", 5, 4), sheet("c", "c1.xhtml", 90, 3)]
+        XCTAssertEqual(all.sorted(by: MarginSheet.byPlace).map(\.id), ["a", "b", "c", "d", "e"])
+        XCTAssertTrue(all[2].isBeside(all[4]), "two sheets at one place")
+        XCTAssertFalse(all[2].isBeside(all[3]), "not every sheet of the book")
     }
 }
