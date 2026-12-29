@@ -25,7 +25,7 @@ public enum Connection: Equatable, Sendable {
 
     public var text: String {
         switch self {
-        case .library(let url, let code): "\(url)/#\(grouped(code))"
+        case .library(let url, let code): "\(url)/#\(grouped(readCode(code) ?? code))"
         case .add(let url, let device, let token, let key): "\(url)/#add.\(device).\(token).\(key)"
         }
     }
