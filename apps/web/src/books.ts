@@ -3,7 +3,7 @@ import {
   type Book, type LibraryData, type Manifest,
 } from "@folio/core";
 import { unzipSync, Zip, ZipPassThrough } from "fflate";
-import { addBook, db, readAll, writeAll } from "./db";
+import { addBook, addFile, db, readAll, writeAll } from "./db";
 import { BookError, Epub } from "./epub";
 import { fa } from "./ui";
 
@@ -23,7 +23,12 @@ export async function importBook(file: File, keepSecondCopy = false): Promise<Im
   const data = new Uint8Array(await file.arrayBuffer());
   const hash = await sha256(data);
   const same = (await (await db()).getAll("books")).filter((b) => b.edition.sha256 === hash);
-  if (same[0] && !keepSecondCopy) return { kind: "duplicate", book: same[0] };
+  if (same[0] && !keepSecondCopy) {
+    if (await (await db()).getKey("files", hash)) return { kind: "duplicate", book: same[0] };
+    // Sync brought the book without its file, and this is that file. The hash covers every byte.
+    await addFile(hash, new Blob([data], { type: file.type }));
+    return { kind: "added", book: same[0] };
+  }
 
   const isPdf = new TextDecoder("latin1").decode(data.subarray(0, 1024)).includes("%PDF-");
   const isZip = data[0] === 0x50 && data[1] === 0x4b;
@@ -81,8 +86,11 @@ async function thumbnail(blob: Blob): Promise<string> {
   }
 }
 
-export async function createBackup(): Promise<Blob> {
+/** `fetchFile` brings the file of a book that sync brought here without it. A backup is complete or it is not made. */
+export async function createBackup(fetchFile?: (book: Book) => Promise<unknown>): Promise<Blob> {
   const data = await readAll();
+  const here = new Set(await (await db()).getAllKeys("files"));
+  for (const b of data.books) if (!here.has(b.edition.sha256)) await fetchFile?.(b);
   const encoder = new TextEncoder();
   const json = encoder.encode(JSON.stringify(data));
   const manifest: Manifest = {
