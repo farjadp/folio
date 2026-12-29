@@ -140,6 +140,18 @@ public func searchText(_ source: String, _ query: String, limit: Int = 200, prep
 
 /// Majority of letters, so one English title inside a Persian book does not flip it.
 public func guessDirection(_ sample: String) -> Direction {
+    let (letters, rtl) = countLetters(sample)
+    return letters > 0 && Double(rtl) / Double(letters) > 0.4 ? .rtl : .ltr
+}
+
+/// A scan has no words, or only a few that a scanner or a website left on its pages. Below 100 letters
+/// the title and the file name are asked too, and one of them in Persian is enough.
+public func guessPdfDirection(sample: String, title: String, fileName: String) -> Direction {
+    if countLetters(sample).letters >= 100 { return guessDirection(sample) }
+    return [sample, title, bookTitle("", fileName: fileName)].contains { guessDirection($0) == .rtl } ? .rtl : .ltr
+}
+
+private func countLetters(_ sample: String) -> (letters: Int, rtl: Int) {
     var letters = 0
     var rtl = 0
     for s in sample.unicodeScalars {
@@ -152,7 +164,7 @@ public func guessDirection(_ sample: String) -> Direction {
         default: break
         }
     }
-    return letters > 0 && Double(rtl) / Double(letters) > 0.4 ? .rtl : .ltr
+    return (letters, rtl)
 }
 
 /// What to call a new book. Printing a web page to PDF leaves its address, or "about:blank", as the title; the file name says more.
