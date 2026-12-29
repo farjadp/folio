@@ -52,6 +52,18 @@ enum Sort: String, CaseIterable, Identifiable {
     }
 }
 
+enum NotebookSort: String, CaseIterable, Identifiable {
+    case recent, title, mine
+    var id: String { rawValue }
+    var name: LocalizedStringKey {
+        switch self {
+        case .recent: "Last used"
+        case .title: "Title"
+        case .mine: "My order"
+        }
+    }
+}
+
 enum Ambience: String, CaseIterable, Identifiable {
     case off, rain, brown
     var id: String { rawValue }
@@ -102,6 +114,7 @@ final class Preferences {
     var textSize: TextSize { didSet { store.set(textSize.rawValue, forKey: "textSize") } }
     var singlePage: Bool { didSet { store.set(singlePage, forKey: "singlePage") } }
     var sort: Sort { didSet { store.set(sort.rawValue, forKey: "sort") } }
+    var notebookSort: NotebookSort { didSet { store.set(notebookSort.rawValue, forKey: "notebookSort") } }
     var markColor: AnnotationColor { didSet { store.set(markColor.rawValue, forKey: "markColor") } }
     var fingerDraws: Bool { didSet { store.set(fingerDraws, forKey: "fingerDraws") } }
     /// The margin beside the book: open, its part of the room, and whether it lies on the other side than usual.
@@ -134,6 +147,7 @@ final class Preferences {
         textSize = choice("textSize", .normal)
         singlePage = flag("singlePage", false)
         sort = choice("sort", .recent)
+        notebookSort = choice("notebookSort", .recent)
         markColor = choice("markColor", .sun)
         // Without a Pencil the reader says so first, see `ReaderView.takePen`.
         fingerDraws = flag("fingerDraws", Self.hasPencil && !UIPencilInteraction.prefersPencilOnlyDrawing)

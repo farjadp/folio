@@ -274,7 +274,7 @@ final class LibraryTests: XCTestCase {
         let book = try await add(try library(), try fixture("english"))
         do {
             let old = try Database(url: folder.appendingPathComponent("folio.sqlite"))
-            for table in ["sheetItems", "sheetInk", "sheets"] + Database.perBook { try old.execute("DROP TABLE \(table)") }
+            for table in ["notebookItems", "notebookInk", "notebookPlaces", "notebookPages", "notebooks", "sheetItems", "sheetInk", "sheets"] + Database.perBook { try old.execute("DROP TABLE \(table)") }
             try old.execute("PRAGMA user_version = 1")
         }
         let library = try library()
@@ -352,7 +352,7 @@ final class LibraryTests: XCTestCase {
 
         let empty = try Library(root: root.appendingPathComponent("other"))
         let result = try await empty.restore(from: file)
-        XCTAssertTrue(result == (1, 1))
+        XCTAssertTrue(result == (1, 1, 0))
         let books = try await empty.books(), notes = try await empty.annotations(), ink = try await empty.ink(of: book.edition.id), sessions = try await empty.sessions()
         XCTAssertEqual(books, [book])
         XCTAssertEqual(notes, [note(book)])
@@ -361,7 +361,7 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: empty.file(of: book.edition)), try Data(contentsOf: fixture("english")))
         // A second time adds nothing.
         let second = try await empty.restore(from: file)
-        XCTAssertTrue(second == (0, 0))
+        XCTAssertTrue(second == (0, 0, 0))
     }
 
     func testBackupMovesNotesToTheCopyAlreadyHere() async throws {

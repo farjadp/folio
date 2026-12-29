@@ -37,9 +37,11 @@ struct RootView: View {
                     } else if let book = model.openBook {
                         ReaderView(book: book, file: model.file(of: book), start: model.target ?? model.positions[book.edition.id]?.locator.pageIndex)
                             .id("\(book.id) \(book.direction.rawValue) \(model.target ?? -1)")
+                    } else if let open = model.shelf.open {
+                        NotebookView(open: open).id(open.id)
                     } else {
                         switch model.screen {
-                        case .library: LibraryView()
+                        case .library: LibraryRoom()
                         case .notes: NotesView()
                         case .statistics: StatisticsView()
                         case .settings: SettingsView()
@@ -48,8 +50,8 @@ struct RootView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            // An open book has bars of its own and needs all the height.
-            if room != .wide, model.openBook == nil, !isTyping { TabRow() }
+            // An open book or notebook has bars of its own and needs all the height.
+            if room != .wide, model.openBook == nil, model.shelf.open == nil, !isTyping { TabRow() }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in isTyping = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in isTyping = false }

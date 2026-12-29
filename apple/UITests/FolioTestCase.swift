@@ -56,6 +56,19 @@ class FolioTestCase: XCTestCase {
         add(shot)
     }
 
+    /// Taps once, when the button lies still. The simulator may change its keyboard after typing, and then a sheet moves.
+    func tapWhenStill(_ button: XCUIElement, line: UInt = #line) {
+        XCTAssertTrue(button.waitForExistence(timeout: 5), line: line)
+        var last = CGRect.null, since = Date.now
+        let end = Date.now + 10
+        while Date.now < end {
+            let now = button.frame
+            if now != last || !button.isEnabled { (last, since) = (now, .now) } else if Date.now.timeIntervalSince(since) > 1 { break }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        button.tap()
+    }
+
     func expect(_ element: XCUIElement, _ label: String, line: UInt = #line) {
         let match = expectation(for: NSPredicate(format: "label == %@", label), evaluatedWith: element)
         XCTAssertEqual(XCTWaiter.wait(for: [match], timeout: 20), .completed, "expected \(label), saw \(element.label)", line: line)

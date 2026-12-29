@@ -89,14 +89,10 @@ struct PaperPicker: View {
     let sheet: MarginSheet
 
     var body: some View {
-        Picker("Paper of the sheet", selection: Binding { sheet.paper } set: { style in
+        PaperChoice(name: "Paper of the sheet", paper: Binding { sheet.paper } set: { style in
             Preferences.shared.paperStyle = style
             app.change(sheet.id, of: book) { $0.paper = style }
-        }) {
-            Text("Ruled").tag(PaperStyle.ruled)
-            Text("Dotted").tag(PaperStyle.dotted)
-            Text("Blank").tag(PaperStyle.plain)
-        }
+        })
     }
 }
 

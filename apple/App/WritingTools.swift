@@ -33,9 +33,12 @@ struct AdvancedSwitch: View {
 /// Adds text boxes, pictures and stickers, and changes the chosen one.
 struct WritingTools: View {
     @Environment(AppModel.self) private var app
-    let book: Book
+    /// The edition or the notebook that the paper belongs to.
+    let owner: String
     let ink: InkBook
     let sheetId: String
+    /// Letters of a new text box, against those beside a book.
+    var scale = 1.0
     @State private var isAddingPicture = false
     @State private var isAddingSticker = false
     @State private var isPickingPhoto = false
@@ -141,7 +144,7 @@ struct WritingTools: View {
         var y = max(sheet == sheetId ? paper?.middle ?? 0.5 : 0.5, h / 2 + 0.05)
         // Never on top of what is already there.
         for other in ink.items(on: sheet).sorted(by: { $0.y < $1.y }) where abs(other.y - y) < other.bottom - other.y + h / 2 { y = other.bottom + h / 2 + 0.03 }
-        var item = SheetItem(id: newId(), editionId: book.edition.id, sheetId: sheet, kind: kind, x: 0.5, y: y, w: w, h: h, order: 0, createdAt: now, updatedAt: now)
+        var item = SheetItem(id: newId(), editionId: owner, sheetId: sheet, kind: kind, x: 0.5, y: y, w: w, h: h, order: 0, createdAt: now, updatedAt: now)
         fill(&item)
         ink.place(item)
         if sheet != sheetId { ink.chosen = nil }
@@ -150,7 +153,7 @@ struct WritingTools: View {
         put(.text, w: 0.7, h: 0.11) {
             $0.text = ""
             $0.font = Hand.isOn ? "hand" : "book"
-            $0.size = 0.05
+            $0.size = 0.05 * scale
             $0.color = ink.color
             $0.align = .start
         }

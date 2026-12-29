@@ -115,7 +115,7 @@ private struct EpubSheetPane: View {
         VStack(spacing: 0) {
             VStack(spacing: 0) {
                 head
-                if prefs.advancedWriting { WritingTools(book: book, ink: reader.ink, sheetId: sheet.id) }
+                if prefs.advancedWriting { WritingTools(owner: book.edition.id, ink: reader.ink, sheetId: sheet.id) }
                 WritingPaper(
                     ink: reader.ink, id: sheet.id, text: sheet.text, hint: String(localized: "Write a reflection with the Pencil, or tap to type…"),
                     look: .beside(sheet.paper), fingerDraws: prefs.fingerDraws && !reader.ink.isPencilOnly, isAdvanced: prefs.advancedWriting,

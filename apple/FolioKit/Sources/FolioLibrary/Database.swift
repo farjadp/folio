@@ -9,7 +9,7 @@ public struct DatabaseError: Error, CustomStringConvertible {
 /// A thin layer over the system SQLite. Not thread-safe: only the Library actor uses it.
 final class Database {
     /// Raise this and add a step in `migrate` for every change of a stored shape.
-    static let version: Int32 = 4
+    static let version: Int32 = 5
     /// Tables of records that belong to one book and go away with it, made in version 2.
     static let perBook = ["bookmarks", "annotations", "ink", "sessions"]
     private var db: OpaquePointer?
@@ -67,6 +67,26 @@ final class Database {
                 CREATE INDEX sheetItems_edition ON sheetItems (editionId);
                 CREATE INDEX sheetItems_sheet ON sheetItems (sheetId);
                 """)
+            }
+            if found < 5 {
+                // Notebooks belong to no book, so none of these tables points at one.
+                try execute("""
+                CREATE TABLE notebooks (id TEXT PRIMARY KEY, json TEXT NOT NULL) STRICT;
+                CREATE TABLE notebookPages (
+                  id TEXT PRIMARY KEY, notebookId TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE, json TEXT NOT NULL) STRICT;
+                CREATE INDEX notebookPages_notebook ON notebookPages (notebookId);
+                CREATE TABLE notebookPlaces (
+                  notebookId TEXT PRIMARY KEY REFERENCES notebooks (id) ON DELETE CASCADE, updatedAt TEXT NOT NULL, json TEXT NOT NULL) STRICT;
+                """)
+                for table in ["notebookInk", "notebookItems"] {
+                    try execute("""
+                    CREATE TABLE \(table) (
+                      id TEXT PRIMARY KEY, notebookId TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
+                      pageId TEXT NOT NULL REFERENCES notebookPages (id) ON DELETE CASCADE, json TEXT NOT NULL) STRICT;
+                    CREATE INDEX \(table)_notebook ON \(table) (notebookId);
+                    CREATE INDEX \(table)_page ON \(table) (pageId);
+                    """)
+                }
             }
             try execute("PRAGMA user_version = \(Self.version)")
         }
