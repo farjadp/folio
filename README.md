@@ -33,7 +33,7 @@ Start with the feasibility spikes, not the entire backlog. Read [AGENTS.md](AGEN
 | `apps/web` | Offline web reader for PDF and EPUB | Built, tested in Chromium only |
 | `apps/site` | Website in Persian and English, with the web reader under `/read/`. Screens for connecting your own sync server are interface only | Built, tested in Chromium only. Not deployed |
 | `packages/core/fixtures` | JSON cases that the Swift code must pass too | Ready |
-| `packages/sync` | Sync client for web and extension: connection, queue, merge, files, adding a book | Built, tested on one computer. No app uses it yet |
+| `packages/sync` | Sync client for web and extension: connection, queue, merge, files, adding a book | Built, tested on one computer. Used by the web reader |
 | `services/sync` | Optional sync server for one owner, in their own free Cloudflare account ([guide](services/sync/README.md)) | Built, tested locally and once on Cloudflare, without book files |
 | `apple/` | iPad app for PDF: reading, notes, handwriting, statistics, optional AI. iPhone and macOS come later | Built. Tested on an iPad simulator only |
 | Browser extension | One click adds the open PDF or EPUB to the library ([contract](docs/13-ACCOUNT-SYNC.md#6-browser-extension)) | Contract and client part built. Extension not started |
@@ -81,6 +81,8 @@ npm test
 npm run build      # reader, then the website with the reader inside: apps/site/dist
 npm run e2e        # needs a build; runs Chromium through Playwright, reader and website
 npm run test:browser -w @folio/sync       # sync on the web database, in Chromium
+npm run e2e:sync -w @folio/web            # two browsers and the sync server, all on this computer
+FOLIO_SYNC_SERVER=https://folio-sync.example.workers.dev npm start   # reader with sync, for your own server only
 ```
 
 Work is tracked on the Folio Build Board in Notion, a child of the master specification.
@@ -94,7 +96,7 @@ PDF reading in both directions, search, bookmarks, highlights, underline, notes,
 EPUB, arrows between the page and the margin, margins in the Markdown and JSON export, links from a notebook to a place in a book, music, sync, encrypted backups. A PDF with a password is refused. Nothing has been tested on a real iPad or with a real Apple Pencil.
 
 ### Not supported in the web reader
-Ink on EPUB (waits for spike S03), page curl, two PDF pages side by side, sound, dictionary, sync, encrypted backups, password-protected PDFs and any file with DRM. Real Apple Pencil, Safari and Firefox have not been tested.
+Ink on EPUB (waits for spike S03), page curl, two PDF pages side by side, sound, dictionary, encrypted backups, password-protected PDFs and any file with DRM. Sync works only in a reader that you build with the address of [your own server](services/sync/README.md); margins, sheets and notebooks from the iPad are kept and passed on, but not shown. Real Apple Pencil, Safari and Firefox have not been tested.
 
 ### Runtime dependency licences
 React, React DOM, Vite client code, fflate, perfect-freehand: MIT. idb: ISC. pdf.js: Apache-2.0. Vazirmatn, Crimson Pro, Amiri: OFL-1.1. Tailwind CSS (MIT) is used only to build the website. The handwriting fonts for notes and the Persian print font of the site are commercial and not in this repository: see `apps/web/src/hand/README.md` and `apps/site/src/fonts/README.md`. The iPad app adds no packages; it uses the system's PDFKit and SQLite. Sync adds no runtime packages. Its server is tested and deployed with Wrangler and workers-types (MIT or Apache-2.0) and Miniflare (MIT); they bring sharp, whose image library is LGPL-3.0, on the developer's computer only.

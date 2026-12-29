@@ -1,6 +1,6 @@
 # Your own sync server
 
-Version 0.2 | 2026-12-28 | Server and client built and tested on one computer, and once on Cloudflare without R2. No app uses it yet.
+Version 0.2 | 2026-12-28 | Server and client built and tested on one computer, and once on Cloudflare without R2. The web reader uses it since 2026-12-28; iPad and iPhone are built separately (section 8).
 
 Every Folio app works fully without a server and without a connection. Someone who reads on several devices can run one small server of their own, free, in their own Cloudflare account. There is no shared Folio service, no account with us, no email and no password. Nothing leaves a device until the reader connects it. AI keys, app settings and reading statistics never sync.
 
@@ -173,21 +173,27 @@ Manifest: `activeTab` (address of the current tab, only on click), `scripting`, 
 
 ## 8. How each app plugs in
 
-Nothing below is built. This branch does not touch `apps/` or `apple/`.
+The website is built. The iPad and iPhone part below is the work list for `apple/`.
 
 ### Website (`apps/web`)
 
-1. In `db.ts`, open the next version of the database and call `addSyncStores(db)` in the upgrade.
-2. In `remove`, `deleteBook` and `changeInk`, add `"syncDeletions"` to the transaction and call `markDeleted(tx, type, id)`; for a book, only for the book itself. **Without this, deletes come back.**
-3. Create one `FolioSync` with `idbLibrary`, `idbFiles`, `idbSecrets`, a `deviceName`, and `receive` set to the normal import. Call `start()` once, and `changed()` after each write.
-4. Refresh the open screen when `subscribe` reports the end of a sync. Read a row again before saving an edit.
-5. A book whose file is not here: offer `download(edition)`; say so when it is not complete (`notUploaded`).
-6. Show `conflictOf` copies beside the original.
-7. Call `acceptBooks` with the same import, for the extension without a server.
-8. When margins and notebooks get tables, add them to `TABLES` in `idb.ts`, and `pictures` to `idbFiles`. The waiting records then appear, and the pictures follow.
-9. **CSP:** each owner has another address, and the policy is fixed when the site is built. Either the policy allows `connect-src https:`, which weakens the protection against a hostile book, or each owner builds the reader with their own address. To be decided before the website uses this (section 11).
+Built on 2026-12-28 (ADR54). Tested in Chromium against the local server only.
 
-Screens: set up, enter or scan a code, show and change the code, devices with "remove", add an extension, turn off, delete everything.
+| Part | Where |
+|---|---|
+| Address and CSP | `src/server.ts`, used by `vite.config.ts`. `FOLIO_SYNC_SERVER` names one exact `https` origin when the reader is built (`http` only for this computer). It goes into `connect-src`, and nothing else does. A star, a path or a bare scheme stops the build. Without it the page says in one line how to get sync |
+| Database | `src/db.ts`, version 2: `addSyncStores`. `remove`, `changeInk` and `deleteBook` record deletes in the same transaction; a moved stroke is not a delete |
+| Client | `src/sync.ts`: one `FolioSync`. It syncs when the app opens, on return to the tab (at most every 15 s), 2 s after the last change, when the connection is back, and by hand |
+| Page | `src/ServerPage.tsx`, at Settings, Your own server. Words in `src/serverWords.ts`, Persian and English. The QR code is drawn by `src/qr.ts` |
+
+Rules that the reader keeps:
+
+- **Opening a book is not reading on.** While connected, the place is saved only when the reader moves. Otherwise a browser that opens a book would undo progress that the iPad has not sent yet. A newer place from another device is offered, never jumped to.
+- **A note that is open while another device changes it:** untouched, it follows; half written, both texts stay (`saveNote`, the same rule as the merge).
+- **Book files come when a book is opened,** or when a backup needs them. The same file picked by hand fills the book that is here without it.
+- **A deleted book's file waits 30 days** while sync is on, because the book can come back and without R2 this may be the only copy.
+- **The connection code** is shown after set-up and after a change until its last five characters are typed. The browser remembers only that this is still to do, not the code. Another device can show it again at any time; "shown once" would lock out nobody but the owner.
+- **Margins, inserted sheets, placed items and notebooks** are kept in `syncEntries` as they arrive, passed on untouched and counted on the page. When they get tables here, add them to `TABLES` in `idb.ts`, and `pictures` to `idbFiles`. Deleting a book here also deletes its sheets elsewhere, and the question says how many.
 
 ### iPad and iPhone (`apple/FolioKit`)
 
@@ -211,12 +217,17 @@ All on one Mac on 2026-12-28. The table needs no Cloudflare account.
 | Contract, merge, encryption, codes | `npm test -w @folio/core` | 188 passed |
 | Engine with two and three devices, margins, items, notebooks, random histories; client, pictures, extension and server together | `npm test -w @folio/sync` | 95 passed |
 | The web reader's own database in Chromium, with a reload | `npm run test:browser -w @folio/sync` | 4 passed |
-| Web reader, end to end | `npm run e2e` | 19 of 20. "Search inside EPUB and PDF" also fails on `main` |
+| Web reader and server together, real browsers | `npm run e2e:sync -w @folio/web` | 15 of 15 |
+| Address, CSP, typed codes, QR, words | `npm test -w @folio/web` | 26 passed |
+| Web reader, end to end | `npm run e2e -w @folio/web` | 19 of 21. "Search inside EPUB and PDF" fails on `main` too. "PRD 1, 4, 5, 6" and "INK-01" pass in some runs and fail in others, before this work too (4 and 5 of 10 runs failed on the build without it) |
 
 - The tests use the real Worker in `workerd`, Cloudflare's runtime, with its local D1 and R2. The folder was also copied out of the repository, installed alone, built with `wrangler deploy --dry-run`, and run with `wrangler dev`; two devices then connected, synced, exchanged a file and erased the server.
 - Among the client's tests: a claim by a stranger, wrong and old codes, a removed device, lost answers, a cut upload, a full server, a server without R2, and an extension token tried on 20 other requests.
 - Three random tests, for notes, sheets and notebooks, run 60 to 300 histories on three devices with failing requests. They were also run once with 2,000 to 3,000 each. That had found one lost word, and one stroke that stayed hidden after an undo; both are fixed.
 - The merge and order cases, with sheets, items and notebooks, were also run in Swift by a throwaway program: 101 of 101 comparisons. The encryption values passed there earlier. **The connection cases have not been run in Swift.**
+
+- The web test builds the reader twice, with the address of its own proxy and without one. Behind the proxy stands the real Worker; the proxy cuts connections, loses answers and writes down what is sent. It covers: set-up from the page, a second browser with the same library, a database of version 1, offline and back, edit against delete, a removed browser, wrong codes, three lost answers, a server without R2, books from the extension (good, damaged, hostile), sheets and notebooks from a Node client that plays the iPad, pause, a new code, disconnect, erase, and a build without an address. Codes, titles and file names were looked for in all traffic and in the server's database, and not found.
+- The QR code was read by Apple's own reader (CIDetector): 26 of 26 texts, 5 to 213 bytes. A snapshot keeps it.
 
 **On Cloudflare, 2026-12-28.** Deployed with Wrangler to the owner's account, without R2, and tried with made-up data from Ontario; the database was in eastern North America. The test script is not in the repository.
 
@@ -239,8 +250,10 @@ New packages, development only, pinned: `wrangler` 4.177.0 and `@cloudflare/work
 ## 10. Known limits
 
 - On Cloudflare itself, book files (R2), the extension's arrivals, the deploy button and the real limits are untested. Computing time per request there has not been read yet. The deploy button works only once this folder is on the public `main` branch.
-- No screens, no Swift, no extension. Notebooks were synced only between test libraries, never with the iPad's own tables.
-- Only Chromium was tested for the web database.
+- The web reader has not been connected to a server on Cloudflare yet, nor paired with the iPad app. No Swift and no extension in this branch. Notebooks were synced only between test libraries, never with the iPad's own tables.
+- Only Chromium was tested on the web, not Safari or Firefox. Safari may clear the storage of a site that is not visited for a week; what was synced comes back with the code.
+- The reader on the public site is built without an address, so it has no sync.
+- A backup made in the web reader does not hold margins, sheets and notebooks from other devices. The settings page says so.
 - A file is held in memory while it is checked, so a book of several hundred megabytes may fail on a phone.
 - The engine reads the whole library for each sync. With 20,000 strokes an idle sync took 0.4 to 1.6 s on a busy Mac; phones are slower.
 - A file imported separately on two devices becomes one book, unless both copies were already uploaded.
@@ -251,7 +264,7 @@ New packages, development only, pinned: `wrangler` 4.177.0 and `@cloudflare/work
 
 | # | Decision | Recommendation |
 |---|---|---|
-| 1 | CSP of the public web reader (section 8, step 9) | Keep it closed. Sync on the web for people who build the reader themselves with their server's address; the iPad app has no such limit |
+| 1 | CSP of the public web reader (section 8, step 9) | Keep it closed. Sync on the web for people who build the reader themselves with their server's address; the iPad app has no such limit. **Built this way (ADR54)** |
 | 2 | Turn on R2 in the owner's account and test book files there | Yes, before any app gets a screen for it. R2 may ask for a card |
 | 3 | Compress records before sealing | Yes, before the first real library, because the format is easier to change now |
 
@@ -271,4 +284,4 @@ New packages, development only, pinned: `wrangler` 4.177.0 and `@cloudflare/work
 | optional; Folio works without it | |
 | free within Cloudflare's limits; R2 may ask for a payment card | "free forever", "unlimited" |
 
-Not to be said yet: that sync is available. No app has it.
+Not to be said yet: that sync is available. The web reader has it only for people who build it with their own address, and nothing is released.
