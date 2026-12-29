@@ -27,6 +27,7 @@ interface Command {
   type: SyncType;
   data: RowData;
   base64: string;
+  value: string;
   picture?: boolean;
   /** Of an extension or a sent book. */
   title: string;
@@ -54,8 +55,10 @@ const STATUS: Record<string, number> = { full: 507, filesFull: 507, busy: 429, d
 
 export async function startHost({ files = true, vars = {} as Record<string, string>, port = 0 } = {}) {
   const code = newRecoveryCode();
-  const server = await startServer(await setupValue(code), { files, vars });
-  const target = new URL(server.url);
+  const owner = await setupValue(code);
+  let server = await startServer(owner, { files, vars });
+  let isOwn = true;
+  const notes = new Map<string, string>();
   let faults: Fault[] = [];
   let log: string[] = [];
   const devices = new Map<string, TsDevice>();
@@ -78,14 +81,43 @@ export async function startHost({ files = true, vars = {} as Record<string, stri
     return d;
   }
 
+  async function deploy(value: string) {
+    await server.stop();
+    server = await startServer(value, { files, vars });
+    isOwn = value === owner;
+  }
+
   const control: Record<string, (c: Command) => unknown> = {
     /** The recovery code whose setup value this server holds. */
     code: () => code,
-    async reset() {
-      await server.reset();
+    /** `files: false` is a server whose owner has not turned on R2. */
+    async reset(c) {
+      const wanted = c.files ?? true;
+      if (isOwn && wanted === files) await server.reset();
+      else {
+        files = wanted;
+        await deploy(owner);
+      }
+      notes.clear();
       [faults, log] = [[], []];
       devices.clear();
     },
+    /** `wrangler secret put OWNER` on a new server. */
+    owner: ({ value }) => deploy(value),
+    /** The same on a server that already holds a library. */
+    async ownerInUse({ value }) {
+      const all = async (sql: string) => (await server.db.prepare(sql).all<Record<string, string | number | null>>()).results;
+      const tables = await all("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name IN ('owner', 'devices', 'library', 'records', 'arrivals')");
+      const kept = await Promise.all(tables.map(async (t) => ({ ...t, rows: await all(`SELECT * FROM ${t.name}`) })));
+      await deploy(value);
+      for (const t of kept) {
+        await server.db.prepare(String((t as { sql?: string }).sql)).run();
+        for (const row of t.rows) await server.db.prepare(`INSERT INTO ${(t as { name?: string }).name} VALUES (${Object.keys(row).map(() => "?").join()})`).bind(...Object.values(row)).run();
+      }
+    },
+    /** For two test programs that wait for each other. */
+    leave: ({ name, value }) => void notes.set(name, value),
+    read: ({ name }) => notes.get(name) ?? null,
     fault: ({ match, times = 1, how = "before" }) => void faults.push({ match, times, how }),
     heal: () => void (faults = []),
     log: () => log.splice(0),
@@ -150,6 +182,7 @@ export async function startHost({ files = true, vars = {} as Record<string, stri
       return res.writeHead(STATUS[fault.how] ?? 500, { "content-type": "application/json" }).end(JSON.stringify({ error: fault.how }));
     }
     const sent = await body(req);
+    const target = new URL(server.url);
     const up = ask({ host: target.hostname, port: target.port, method: req.method, path: req.url, headers: { ...req.headers, host: target.host } }, async (answer) => {
       const out = await body(answer);
       if (fault) return req.socket.destroy();
