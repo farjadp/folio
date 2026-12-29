@@ -19,7 +19,7 @@ How to set one up: [services/sync/README.md](../services/sync/README.md).
 | `packages/core/src/sync.ts` | Record shape, version 1, and the merge rules |
 | `packages/core/src/seal.ts` | Encryption, code, hidden names |
 | `packages/core/src/connect.ts` | Connection code, extension code, the arriving book |
-| `packages/core/fixtures/sync-v1.json`, `seal-v1.json`, `connect-v1.json` | The same cases for TypeScript and Swift |
+| `packages/core/fixtures/sync-v1.json`, `seal-v1.json`, `seal-v2.json`, `connect-v1.json` | The same cases for TypeScript and Swift |
 | `services/sync` | The server: one file, no runtime dependencies, deployable by itself |
 | `packages/sync` | Client for web and extension |
 
@@ -124,7 +124,7 @@ The table with sources is in the [guide](../services/sync/README.md#free-limits)
 | Case | Measured on this computer | Limit |
 |---|---|---|
 | Computing per request | About 1.2 ms for a full push, 1.1 ms for a full page; worst 7.9 ms. Measured in Node with the database replaced by a stub | 10 ms |
-| 20,000 strokes of 40 points, first sync | 101 pushes, 8.9 s, about 40,000 rows written, database 83 MB | 100,000 rows a day, 500 MB |
+| 20,000 strokes of 40 points, first sync | 101 pushes, 8.9 s, about 40,000 rows written, database 83 MB. Measured before packing, see below | 100,000 rows a day, 500 MB |
 | New device with that library | 86 pages, 7.7 s | 100,000 requests a day |
 | Nothing changed | 2 requests | |
 | Book of 200 MB | 50 parts, up in 10 s, down in 2.5 s, identical | 100 MB per request; a part is 4 MB |

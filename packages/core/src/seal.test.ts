@@ -2,8 +2,8 @@ import { expect, it } from "vitest";
 import v from "../fixtures/seal-v1.json";
 import v2 from "../fixtures/seal-v2.json";
 import {
-  fileKey, fromBase64, libraryKeys, newRecoveryCode, openPart, openRecord, partCount, readRecoveryCode, RECORD_MAX, recordKey, SealError, sealPart,
-  sealRecord, toBase64, toHex, unwrapLibraryKey, wrapLibraryKey,
+  fileKey, fromBase64, libraryKeys, NewerSealError, newRecoveryCode, openPart, openRecord, partCount, readRecoveryCode, RECORD_MAX, recordKey, SealError, sealPart,
+  sealRecord, sealSmall, toBase64, toHex, unwrapLibraryKey, wrapLibraryKey,
 } from "./index";
 
 const hex = (s: string) => Uint8Array.from(s.match(/../g)!, (b) => parseInt(b, 16));
@@ -65,5 +65,8 @@ it("refuses a packed record that is damaged, endless or posing as another versio
   const keys = await libraryKeys(v2.keyId, hex(v2.libraryKeyHex));
   for (const c of v2.refused) await expect(openRecord(keys, v2.key, c.body), c.why).rejects.toThrow(SealError);
   await expect(openRecord(keys, v2.key, v2.opens[0]!.body.replace(/^2/, "1"))).rejects.toThrow(SealError);
-  await expect(openRecord(keys, v2.key, v2.opens[0]!.body.replace(/^2/, "3"))).rejects.toThrow(SealError);
+  await expect(openRecord(keys, v2.key, v2.opens[0]!.body.replace(/^2/, "3"))).rejects.toThrow(NewerSealError);
+  for (const c of [...v2.refused.map((r) => r.body), "x.y.z", `03.${v2.keyId}.AAAA`, `3.other.AAAA`]) await expect(openRecord(keys, v2.key, c)).rejects.not.toThrow(NewerSealError);
+  // What an app from before version 2 has to open stays as it was.
+  expect(await sealSmall(keys, v2.key, v2.json)).toMatch(/^1\./);
 });

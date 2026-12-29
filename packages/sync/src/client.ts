@@ -1,5 +1,5 @@
 import {
-  fileKey, fromHex, joinProof, libraryKeys, newRecoveryCode, newSenderKey, newToken, openRecord, parseArrival, readConnection, SealError, sealRecord,
+  fileKey, fromHex, joinProof, libraryKeys, newRecoveryCode, newSenderKey, NewerSealError, newToken, openRecord, parseArrival, readConnection, SealError, sealSmall,
   serverAddress, setupValue, toHex, tokenHash, unwrapLibraryKey, wrapLibraryKey, writeConnection, type Arrival, type Book, type Edition, type LibraryKeys,
 } from "@folio/core";
 import { SyncEngine, waitingRows, type Report } from "./engine";
@@ -185,7 +185,7 @@ export class FolioSync {
     await secrets.set(TRYING, undefined);
     await secrets.set(SETUP, undefined);
     if (before) await this.remote(before).removeDevice("me").catch(() => undefined);
-    await this.remote(c).label("me", await sealRecord(keys, c.device, JSON.stringify({ name: this.options.deviceName }))).catch(() => undefined);
+    await this.remote(c).label("me", await sealSmall(keys, c.device, JSON.stringify({ name: this.options.deviceName }))).catch(() => undefined);
     await this.refresh();
     this.plan(0);
     return this.status;
@@ -247,7 +247,7 @@ export class FolioSync {
   async addExtension(name: string): Promise<string> {
     const { c, keys, remote } = await this.open();
     const [device, token, key] = [crypto.randomUUID(), newToken(), newSenderKey()];
-    await remote.addSender({ id: device, tokenHash: await tokenHash(token), label: await sealRecord(keys, device, JSON.stringify({ name, key })) });
+    await remote.addSender({ id: device, tokenHash: await tokenHash(token), label: await sealSmall(keys, device, JSON.stringify({ name, key })) });
     return writeConnection({ kind: "add", url: c.url, device, token, key });
   }
 
@@ -400,7 +400,8 @@ export class FolioSync {
         await done();
       } catch (e) {
         // What does not fit together never will. Anything else may work next time.
-        if (e instanceof SealError || (e instanceof RemoteError && e.problem === "damaged")) await done();
+        if (e instanceof NewerSealError) waiting++;
+        else if (e instanceof SealError || (e instanceof RemoteError && e.problem === "damaged")) await done();
         else if (e instanceof RemoteError && e.problem !== "notUploaded") throw e;
         else waiting++;
       }

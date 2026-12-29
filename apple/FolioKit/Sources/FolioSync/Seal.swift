@@ -7,6 +7,8 @@ import Foundation
 
 /// Wrong key, changed data, or sealed in a way this version does not know. Says nothing about the contents.
 public struct SealError: Error {}
+/// Not damaged: an update of this app may open it, so it must not be thrown away.
+struct NewerSealError: Error {}
 
 /// Never printed: a description would show nothing of the keys.
 public struct LibraryKeys: Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
@@ -34,14 +36,22 @@ public struct LibraryKeys: Sendable, CustomStringConvertible, CustomDebugStringC
     /// "<version>.<key id>.<base64>". Bound to its name, so the server cannot swap two records. Version 2 is packed, version 1 is not: for the
     /// few that packing does not make smaller, and for those over `recordMax`, which are too large to send anyway.
     func seal(_ json: String, as name: String, iv: Data? = nil) throws -> String {
-        let plain = Data(json.utf8), packed = plain.count > recordMax ? nil : pack(plain), version = packed == nil ? 1 : 2
-        return "\(version).\(keyId).\(try sealBox(records, packed ?? plain, "folio/record/\(version)/\(name)", iv).base64EncodedString())"
+        let plain = Data(json.utf8), packed = plain.count > recordMax ? nil : pack(plain)
+        return try seal(packed == nil ? 1 : 2, packed ?? plain, name, iv)
+    }
+    /// Always version 1: names of devices. They are tiny, and an app from before version 2 can still show them.
+    func sealSmall(_ json: String, as name: String) throws -> String { try seal(1, Data(json.utf8), name, nil) }
+    private func seal(_ version: Int, _ inside: Data, _ name: String, _ iv: Data?) throws -> String {
+        "\(version).\(keyId).\(try sealBox(records, inside, "folio/record/\(version)/\(name)", iv).base64EncodedString())"
     }
     func open(_ body: String, as name: String) throws -> String {
         let parts = body.split(separator: ".", omittingEmptySubsequences: false)
-        guard parts.count == 3, parts[0] == "1" || parts[0] == "2", parts[1] == keyId, !parts[2].isEmpty, let box = Data(base64Encoded: String(parts[2])) else { throw SealError() }
-        let inside = try openBox(records, box, "folio/record/\(parts[0])/\(name)")
-        return String(decoding: parts[0] == "2" ? try unpack(inside) : inside, as: UTF8.self)
+        guard parts.count == 3, (1 ... 4).contains(parts[0].utf8.count), parts[0].utf8.allSatisfy({ (48 ... 57).contains($0) }), parts[0].first != "0",
+              let version = Int(parts[0]), parts[1] == keyId, !parts[2].isEmpty else { throw SealError() }
+        guard version <= sealVersion else { throw NewerSealError() }
+        guard let box = Data(base64Encoded: String(parts[2])) else { throw SealError() }
+        let inside = try openBox(records, box, "folio/record/\(version)/\(name)")
+        return String(decoding: version == 2 ? try unpack(inside) : inside, as: UTF8.self)
     }
     func sealPart(_ plain: Data, of name: String, _ index: Int, _ parts: Int, iv: Data? = nil) throws -> Data {
         try sealBox(files, plain, "folio/file/1/\(name)/\(index)/\(parts)", iv)
@@ -69,6 +79,8 @@ private func openBox(_ key: SymmetricKey, _ box: Data, _ about: String) throws -
 
 // MARK: Packing, raw DEFLATE
 
+/// The newest seal of a record that this code opens.
+let sealVersion = 2
 /// The most a record may open to. A sender holds a key of its own and could pack endless zeros.
 let recordMax = 4 * 1024 * 1024
 

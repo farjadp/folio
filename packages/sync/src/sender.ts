@@ -1,5 +1,5 @@
 import {
-  bookFormat, cleanSource, fileKey, FILE_PART, fromHex, libraryKeys, partCount, readConnection, sealPart, sealRecord, type Arrival, type Connection,
+  bookFormat, cleanSource, fileKey, FILE_PART, fromHex, libraryKeys, partCount, readConnection, sealPart, sealSmall, type Arrival, type Connection,
 } from "@folio/core";
 import { senderKeyId } from "./client";
 import { hashFile } from "./files";
@@ -88,7 +88,7 @@ export class Sender {
             if (there.parts.includes(String(i))) continue;
             await sender.put(key, i, await sealPart(keys, key, i, parts, new Uint8Array(await file.slice(i * FILE_PART, (i + 1) * FILE_PART).arrayBuffer())));
           }
-          await sender.finish(key, await sealRecord(keys, key, JSON.stringify(arrival)), parts);
+          await sender.finish(key, await sealSmall(keys, key, JSON.stringify(arrival)), parts);
         }
         await this.change((q) => q.filter((w) => w.arrival.sha256 !== arrival.sha256));
       }

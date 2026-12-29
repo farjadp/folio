@@ -706,6 +706,21 @@ describe("a server or an app of another time", () => {
     await web.sync();
     expect(web.texts()).toEqual(["edited in the old app"]);
   });
+  it("reads after an update what was sealed in a way the old app did not know, and sends what waited behind it", async () => {
+    const { ipad, web } = await pair();
+    web.library.put("annotation", makeNote("n1", "e-b1", "a long thought ".repeat(20), 5));
+    await web.sync();
+    const name = await recordKey(keys, "annotation", "n1");
+    const r = server.records.get(name)!;
+    expect(r.body).toMatch(/^2\./);
+    // What the old app left behind: the record set aside, the cursor past it, and its own name for itself.
+    ipad.library.current = { ...ipad.library.current!, unread: { [name]: r.version }, cursor: r.version, reader: ipad.library.current!.reader.replace("1.2:", "1:") };
+    ipad.library.put("annotation", makeNote("n2", "e-b1", "written meanwhile", 6));
+    expect(await ipad.sync()).toMatchObject({ unread: 0, pending: 0 });
+    await web.sync();
+    expect(ipad.texts()).toEqual(["a long thought ".repeat(20), "written meanwhile"]);
+    expect(web.library.picture()).toBe(ipad.library.picture());
+  });
   it("is not stopped by one damaged record", async () => {
     const { ipad, web } = await pair();
     server.records.set("f".repeat(64), { version: ++server.info!.version, body: "1.x.y" });

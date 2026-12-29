@@ -1,5 +1,5 @@
 import {
-  canonical, editionOf, editRecord, holdsOthers, joinMarginText, mergeRecords, moveToEdition, openRecord, paperOf, parseSyncRecord, recordKey, rootOf, sealRecord, sheetOf,
+  canonical, editionOf, editRecord, holdsOthers, joinMarginText, mergeRecords, moveToEdition, openRecord, paperOf, parseSyncRecord, recordKey, rootOf, SEAL_VERSION, sealRecord, sheetOf,
   SYNC_TYPES, SYNC_VERSION, type Book, type LibraryKeys, type MarginSheet, type Notebook, type Shared, type SyncRecord, type SyncType,
 } from "@folio/core";
 import { RemoteError, type LibraryInfo, type RecordRemote } from "./remote";
@@ -203,7 +203,7 @@ export class SyncEngine {
     private now: () => number = Date.now,
   ) {}
   private kinds = () => this.store.kinds ?? SYNC_TYPES;
-  private reader = () => `${SYNC_VERSION}:${SYNC_TYPES.join()}:${this.kinds().join()}`;
+  private reader = () => `${SYNC_VERSION}.${SEAL_VERSION}:${SYNC_TYPES.join()}:${this.kinds().join()}`;
   private time = () => new Date(this.now()).toISOString();
 
   async sync(info: LibraryInfo, keys: LibraryKeys): Promise<Report> {

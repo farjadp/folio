@@ -306,6 +306,27 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(texts, ["edited in the old app"])
     }
 
+    /// An app from before version 2 set such a record aside, and moved past it.
+    func testAnUpdatedAppReadsWhatWasSealedInANewerWay() async throws {
+        let (ipad, web) = try await pair(), long = String(repeating: "a long thought ", count: 20)
+        try await web.library.put(.annotation, makeNote("n1", "e-b1", long, at: 5))
+        _ = try await web.sync()
+        let name = keys.name(ofRecord: "annotation", "n1"), r = server.records[name]!
+        XCTAssertTrue(r.body.hasPrefix("2."))
+        var batch = SyncBatch(), state = try await ipad.library.syncState()!
+        XCTAssertTrue(state.reader.hasPrefix("1.2:"))
+        (state.unread, state.cursor, state.reader) = ([name: r.version], r.version, "1:" + state.reader.dropFirst(4))
+        batch.state = state
+        _ = try await ipad.library.commit(batch)
+        try await ipad.library.put(.annotation, makeNote("n2", "e-b1", "written meanwhile", at: 6))
+        let report = try await ipad.sync()
+        XCTAssertEqual([report.unread, report.pending], [0, 0])
+        _ = try await web.sync()
+        let texts = try await web.texts(), mine = try await ipad.texts()
+        XCTAssertEqual(texts.sorted(), [long, "written meanwhile"])
+        XCTAssertEqual(mine.sorted(), texts.sorted())
+    }
+
     func testAServerFromAnOldBackup() async throws {
         let (ipad, web) = try await pair()
         let old = (server.records, server.version)

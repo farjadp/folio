@@ -261,7 +261,7 @@ public actor FolioSync {
         return status
     }
     private func seal(_ label: Label, _ keys: LibraryKeys, _ device: String) throws -> String {
-        try keys.seal(String(decoding: JSONEncoder().encode(label), as: UTF8.self), as: device)
+        try keys.sealSmall(String(decoding: JSONEncoder().encode(label), as: UTF8.self), as: device)
     }
 
     /// The name under which this device edits. A library that came from a backup or another device must not go on under its old one: that device,
@@ -517,7 +517,9 @@ public actor FolioSync {
             } catch {
                 // What does not fit together never will. Anything else may work next time.
                 let problem = (error as? RemoteError)?.problem
-                if error is SealError || problem == .damaged {
+                if error is NewerSealError {
+                    waiting += 1
+                } else if error is SealError || problem == .damaged {
                     try await remote.takeArrival(item.sender, item.key)
                 } else if error is CancellationError || (problem != nil && problem != .notUploaded && problem != .noSpace) {
                     throw error

@@ -160,7 +160,7 @@ struct SyncEngine: Sendable {
     let remote: RecordRemote
     var now: @Sendable () -> Date = { Date() }
 
-    private var reader: String { "\(syncVersion):\(SyncType.allCases.map(\.rawValue).joined(separator: ",")):\(store.kinds.map(\.rawValue).joined(separator: ",")):\(store.shapes)" }
+    private var reader: String { "\(syncVersion).\(sealVersion):\(SyncType.allCases.map(\.rawValue).joined(separator: ",")):\(store.kinds.map(\.rawValue).joined(separator: ",")):\(store.shapes)" }
     private func time() -> String { isoStamp(now()) }
 
     func sync(_ info: LibraryInfo, _ keys: LibraryKeys) async throws -> Report {

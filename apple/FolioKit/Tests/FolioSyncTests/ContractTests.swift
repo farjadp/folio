@@ -70,7 +70,10 @@ final class SyncContractTests: XCTestCase {
         XCTAssertEqual(v["refused"]!.list!.count, 4)
         for c in v["refused"]!.list! { XCTAssertThrowsError(try keys.open(c["body"]!.string!, as: name), c["why"]!.string!) { XCTAssertTrue($0 is SealError) } }
         let body = v["opens"]!.list![0]["body"]!.string!
-        for other in ["1", "3"] { XCTAssertThrowsError(try keys.open(other + body.dropFirst(), as: name)) }
+        XCTAssertThrowsError(try keys.open("1" + body.dropFirst(), as: name)) { XCTAssertTrue($0 is SealError) }
+        XCTAssertThrowsError(try keys.open("3" + body.dropFirst(), as: name)) { XCTAssertTrue($0 is NewerSealError) }
+        for bad in ["x.y.z", "03.\(keys.keyId).AAAA", "3.other.AAAA", ""] { XCTAssertThrowsError(try keys.open(bad, as: name)) { XCTAssertTrue($0 is SealError) } }
+        XCTAssertTrue(try keys.sealSmall(json, as: name).hasPrefix("1."))
 
         let mine = try keys.seal(json, as: name)
         XCTAssertTrue(mine.hasPrefix("2."))

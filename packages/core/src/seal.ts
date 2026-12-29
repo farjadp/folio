@@ -21,6 +21,8 @@ export interface LibraryKeys {
 }
 
 export class SealError extends Error {}
+/** Not damaged: an update of this app may open it, so it must not be thrown away. */
+export class NewerSealError extends SealError {}
 
 const utf8 = new TextEncoder();
 const bytes = (s: string) => utf8.encode(s) as Bytes;
@@ -117,6 +119,8 @@ export const recordKey = (keys: LibraryKeys, type: string, id: string) => hidden
 /** The name of a book file on the server. A plain hash would show which book it is. */
 export const fileKey = (keys: LibraryKeys, sha256: string) => hidden(keys, `file/${sha256}`);
 
+/** The newest seal of a record that this code opens. */
+export const SEAL_VERSION = 2;
 /** The most a record may open to. A sender holds a key of its own and could pack endless zeros. */
 export const RECORD_MAX = 4 * 1024 * 1024;
 const pack = async (plain: Bytes) =>
@@ -147,6 +151,8 @@ async function unpack(packed: Bytes): Promise<Bytes> {
   return all;
 }
 
+const sealAs = async (version: 1 | 2, keys: LibraryKeys, key: string, inside: Bytes, iv?: Bytes) =>
+  `${version}.${keys.keyId}.${toBase64(await seal(keys.records, inside, `folio/record/${version}/${key}`, iv))}`;
 /**
  * "<version>.<key id>.<base64>". Bound to its name, so the server cannot swap two records. Version 2 is packed, version 1
  * is not: for the few that packing does not make smaller, and for those over RECORD_MAX, which are too large to send anyway.
@@ -154,12 +160,14 @@ async function unpack(packed: Bytes): Promise<Bytes> {
 export async function sealRecord(keys: LibraryKeys, key: string, json: string, iv?: Bytes): Promise<string> {
   const plain = bytes(json);
   const packed = plain.length > RECORD_MAX ? plain : await pack(plain);
-  const [version, inside] = packed.length < plain.length ? [2, packed] : [1, plain];
-  return `${version}.${keys.keyId}.${toBase64(await seal(keys.records, inside, `folio/record/${version}/${key}`, iv))}`;
+  return packed.length < plain.length ? sealAs(2, keys, key, packed, iv) : sealAs(1, keys, key, plain, iv);
 }
+/** Always version 1: names of devices and arrivals. They are tiny, and an app from before version 2 throws away an arrival it cannot open. */
+export const sealSmall = (keys: LibraryKeys, key: string, json: string, iv?: Bytes) => sealAs(1, keys, key, bytes(json), iv);
 export async function openRecord(keys: LibraryKeys, key: string, body: string): Promise<string> {
   const [version, keyId, box, ...rest] = body.split(".");
-  if ((version !== "1" && version !== "2") || keyId !== keys.keyId || !box || rest.length) throw new SealError("sealed in another way or with another key");
+  if (!version || !/^[1-9]\d{0,3}$/.test(version) || keyId !== keys.keyId || !box || rest.length) throw new SealError("damaged or sealed with another key");
+  if (Number(version) > SEAL_VERSION) throw new NewerSealError("sealed by a newer Folio");
   const inside = await open(keys.records, fromBase64(box), `folio/record/${version}/${key}`);
   return new TextDecoder().decode(version === "2" ? await unpack(inside) : inside);
 }
