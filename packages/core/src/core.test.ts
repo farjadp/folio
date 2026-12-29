@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import contract from "../fixtures/contract-v1.json";
 import {
   plainArabic, readingOrder,
-  BackupError, bookTitle, fromDisplay, guessDirection, makeTextAnchor, notesToMarkdown, parseLibraryData, parseManifest, rectFromDisplay,
+  BackupError, bookTitle, fromDisplay, guessDirection, guessPdfDirection, makeTextAnchor, notesToMarkdown, parseLibraryData, parseManifest, rectFromDisplay,
   rectToDisplay, resolveTextAnchor, safeFileName, searchText, toDisplay, type Annotation, type Book, type NormPoint, type Rotation,
 } from "./index";
 
@@ -62,6 +62,21 @@ it("guesses direction by majority", () => {
   expect(guessDirection("نقد کتاب Being and Time از هایدگر، فیلسوف آلمانی قرن بیستم")).toBe("rtl");
   expect(guessDirection("The word کتاب means book in Persian")).toBe("ltr");
   expect(guessDirection("123")).toBe("ltr");
+});
+
+// The same cases as testPdfDirection in FolioKit.
+it.each([
+  ["", "تاریخ یک شهر", "scan0001.pdf", "rtl"],
+  ["", "", "تاریخ یک شهر.pdf", "rtl"],
+  ["", "Untitled scan by Some Scanner 2000", "تاریخ شهر.pdf", "rtl"],
+  ["- 1 -", "تاریخ یک شهر", "scan.pdf", "rtl"],
+  ["www.example.com www.example.com www.example.com www.example.com www.example.com ", "", "تاریخ.pdf", "rtl"],
+  ["تاریخ", "History", "history.pdf", "rtl"],
+  ["- 1 -", "A History", "a history.pdf", "ltr"],
+  ["", "", "tarikh_shahr.pdf", "ltr"],
+  ["Reading is a slow conversation. Reading is a slow conversation. Reading is a slow conversation. Reading is a slow conversation. Reading is a slow conversation. ", "کتاب", "کتاب.pdf", "ltr"],
+])("guesses the direction of a PDF from %j, %j, %j: %s", (sample, title, fileName, expected) => {
+  expect(guessPdfDirection(sample, title, fileName)).toBe(expected);
 });
 
 const book: Book = {

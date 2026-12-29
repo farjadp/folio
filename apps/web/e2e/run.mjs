@@ -39,6 +39,7 @@ const F = {
   drm: { name: "drm.epub", mimeType: "application/epub+zip", buffer: fx.drmEpub() },
   pdfEn: { name: "margins.pdf", mimeType: "application/pdf", buffer: pdf.english },
   pdfFa: { name: "hashiye.pdf", mimeType: "application/pdf", buffer: pdf.persian },
+  ligature: { name: "ligature.pdf", mimeType: "application/pdf", buffer: fx.ligaturePdf() },
   scan: { name: "scan.pdf", mimeType: "application/pdf", buffer: pdf.scanned },
   broken: { name: "broken.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7 not really") },
   brokenEpub: { name: "broken.epub", mimeType: "application/epub+zip", buffer: Buffer.from("PK\x03\x04 nope") },
@@ -264,7 +265,7 @@ test("Notes: search, jump to source, delete with undo, export", async () => {
 
 test("Search inside EPUB and PDF, honest message for a scan", async () => {
   const page = await open();
-  await add(page, F.fa, F.pdfEn, F.pdfFa, F.scan);
+  await add(page, F.fa, F.pdfEn, F.pdfFa, F.ligature, F.scan);
   await read(page, "آیین خواندن");
   await button(page, "جستجو در کتاب").click();
   await page.getByLabel("عبارت").fill("کتابهای تاریخی");
@@ -310,6 +311,12 @@ test("Search inside EPUB and PDF, honest message for a scan", async () => {
   const [quoted] = await rows(page, "annotations");
   assert.match(quoted.quote, /^کتاب خواندن فقط جمع کردن اطلاعات نیست/, "quote must be real Persian words");
   await page.keyboard.press("Escape");
+  // One glyph can stand for two letters. They must come back in the order they are written.
+  await read(page, "ligature");
+  assert.equal(await page.locator(".textLayer").textContent(), "سلام کلاس");
+  await button(page, "جستجو در کتاب").click();
+  await page.getByLabel("عبارت").fill("سلام");
+  await page.locator(".links mark").first().waitFor();
   await read(page, "scan");
   await button(page, "جستجو در کتاب").click();
   await page.getByLabel("عبارت").fill("scanned");
@@ -410,6 +417,14 @@ test("Ink: pen writes without a tool, finger never does, undo, erase, reload", a
   await page.waitForTimeout(400);
   const [x2, y2] = await where();
   assert.ok(Math.abs(x2 - (1 - y)) < 0.02 && Math.abs(y2 - x) < 0.02, `ink did not turn with the page: ${x2}, ${y2}`);
+  clean(page);
+});
+
+test("a scan takes its direction from its file name", async () => {
+  const page = await open();
+  await add(page, F.scan, { ...F.scan, name: "تاریخ یک شهر.pdf", buffer: Buffer.concat([F.scan.buffer, Buffer.from("\n%2\n")]) });
+  const books = await rows(page, "books");
+  assert.deepEqual(Object.fromEntries(books.map((b) => [b.edition.fileName, b.direction])), { "scan.pdf": "ltr", "تاریخ یک شهر.pdf": "rtl" });
   clean(page);
 });
 

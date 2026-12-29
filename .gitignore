@@ -1,6 +1,7 @@
 node_modules
 dist
 apps/web/public/pdfjs
+apps/web/src/pdf.worker.gen.mjs
 .DS_Store
 *.log
 apps/web/e2e/out

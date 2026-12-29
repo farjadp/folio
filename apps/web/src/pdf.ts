@@ -3,7 +3,8 @@ import { readingOrder } from "@folio/core";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import type { TextItem } from "pdfjs-dist/types/src/display/api";
-import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+// Written by scripts/copy-pdf-assets.mjs: the legacy worker with one fix for Persian and Arabic ligatures.
+import workerUrl from "./pdf.worker.gen.mjs?url";
 import { BookError, type TocItem } from "./epub";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;

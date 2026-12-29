@@ -68,11 +68,11 @@ public actor Library {
         }
         // Looks at the bytes, not at the name.
         let format: BookFormat = try Self.isArchive(temporary) ? .epub : .pdf
-        let meta = try format == .epub ? readEpub(at: temporary) : readPdf(at: temporary)
+        let name = name ?? source.lastPathComponent
+        let meta = try format == .epub ? readEpub(at: temporary) : readPdf(at: temporary, fileName: name)
         try Task.checkCancellation()
 
         let at = stamp()
-        let name = name ?? source.lastPathComponent
         let edition = Edition(id: UUID().uuidString.lowercased(), format: format, fileName: name, sha256: hash, sizeBytes: size, importedAt: at)
         let book = Book(
             id: UUID().uuidString.lowercased(), title: bookTitle(meta.title, fileName: name),

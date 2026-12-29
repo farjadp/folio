@@ -95,6 +95,15 @@ export function guessDirection(sample: string): "rtl" | "ltr" {
   return letters > 0 && rtl / letters > 0.4 ? "rtl" : "ltr";
 }
 
+/**
+ * A scan has no words, or only a few that a scanner or a website left on its pages. Below 100 letters
+ * the title and the file name are asked too, and one of them in Persian is enough.
+ */
+export function guessPdfDirection(sample: string, title: string, fileName: string): "rtl" | "ltr" {
+  if ((sample.match(LETTER)?.length ?? 0) >= 100) return guessDirection(sample);
+  return [sample, title, bookTitle("", fileName)].some((s) => guessDirection(s) === "rtl") ? "rtl" : "ltr";
+}
+
 export interface PlacedText {
   str: string;
   x: number;
