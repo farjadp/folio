@@ -9,11 +9,7 @@ struct AdvancedSwitch: View {
 
     var body: some View {
         let on = Preferences.shared.advancedWriting
-        Button {
-            for paper in ink.papers.allObjects { paper.finishItems() }
-            ink.chosen = nil
-            Preferences.shared.advancedWriting = !on
-        } label: {
+        Button { Self.turn(ink) } label: {
             HStack(spacing: 8) {
                 Image(systemName: "square.on.circle").font(.system(size: 14))
                 Text("Advanced tools").font(.folio(13, .medium))
@@ -25,6 +21,12 @@ struct AdvancedSwitch: View {
         .buttonStyle(.plain).foregroundStyle(on ? Palette.ink : Palette.muted)
         .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 1) }
         .accessibilityIdentifier("advanced").accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    static func turn(_ ink: InkBook) {
+        for paper in ink.papers.allObjects { paper.finishItems() }
+        ink.chosen = nil
+        Preferences.shared.advancedWriting.toggle()
     }
 }
 

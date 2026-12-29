@@ -54,7 +54,11 @@ struct SheetNote: View {
             // The first page of a book is a cover and has a margin of its own.
             return "\(String(localized: "Margin")) · \(pagesLabel(sheet.page ... (sheet.page == 0 ? 0 : sheet.page + 1)))"
         }
-        let mates = all.filter { $0.kind == .sheet && $0.page == sheet.page }, n = (mates.firstIndex { $0.id == sheet.id } ?? 0) + 1
+        let mates = all.filter { $0.kind == .sheet && $0.isBeside(sheet) }, n = (mates.firstIndex { $0.id == sheet.id } ?? 0) + 1
+        if let at = sheet.anchor.passage {
+            // An EPUB has no page numbers. Its own words say where the sheet lies.
+            return [String(localized: "Inserted sheet"), at.shortQuote, mates.count > 1 ? String(localized: "\(n) of \(mates.count)") : ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        }
         return "\(String(localized: "Inserted sheet")) · \(pagesLabel(sheet.page ... sheet.page)) · \(String(localized: "\(n) of \(mates.count)"))"
     }
 }
@@ -79,6 +83,11 @@ struct SheetNotes: View {
     }
 
     private func open(_ sheet: MarginSheet) {
+        if let at = sheet.anchor.passage {
+            app.wantsSheet = sheet.id
+            app.open(book, passage: at)
+            return
+        }
         if sheet.kind == .sheet { app.unfold(sheet.id, of: book) } else {
             // A sheet that lies over the margin would hide it.
             for other in app.sheets(of: book) where other.kind == .sheet && !other.folded && Margin.page(of: other.page) == sheet.page { app.change(other.id, of: book) { $0.folded = true } }

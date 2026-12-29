@@ -16,6 +16,9 @@ body { margin: 0; position: fixed; inset: 0; overflow: clip; background: var(--p
 #folio-move { position: absolute; inset: 0 var(--pad); }
 #folio-marks { position: absolute; inset: 0; pointer-events: none; }
 #folio-marks div { position: absolute; }
+/* A small written paper with a turned corner. */
+#folio-marks .sheet { width: 16px; height: 20px; clip-path: polygon(0 0, 62% 0, 100% 30%, 100% 100%, 0 100%);
+  background: linear-gradient(var(--paper), var(--paper)) 3px 9px / 10px 1.5px no-repeat, linear-gradient(var(--paper), var(--paper)) 3px 13px / 10px 1.5px no-repeat, var(--mark); }
 #folio-pages { position: absolute; inset: 0; column-count: var(--cols); column-gap: calc(2 * var(--pad)); column-fill: auto; }
 
 /* A layer of its own: these defaults are weaker than anything the book says, and what is important here is stronger than anything important there. */

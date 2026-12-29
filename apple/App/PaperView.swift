@@ -331,6 +331,7 @@ final class PaperView: UIView, UITextViewDelegate, UIScrollViewDelegate, UIGestu
         if keyboard > 0 { showCaret() }
     }
 
+    var isTyping: Bool { typing != nil }
     private var typing: UITextView? { words.isFirstResponder ? words : placed.typing }
 
     private func showCaret() {

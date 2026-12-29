@@ -44,6 +44,8 @@ final class AppModel {
     private(set) var passage: EpubLocator?
     /// The book was opened to read what is beside it.
     var wantsMargin = false
+    /// The same for an EPUB: the sheet to open.
+    var wantsSheet: String?
     private(set) var bookmarks: [Bookmark] = []
     private(set) var annotations: [Annotation] = []
     /// Margins and inserted sheets of every book.
@@ -224,16 +226,16 @@ final class AppModel {
         }
     }
     func insertSheet(in book: Book, page: Int, paper: PaperStyle) -> MarginSheet {
-        let now = isoStamp(.now), last = sheets.filter { $0.editionId == book.edition.id && $0.kind == .sheet && $0.page == page }.map(\.ordinal).max() ?? 0
-        let sheet = MarginSheet(
-            id: newId(), editionId: book.edition.id, anchor: .pdf(PdfLocator(editionId: book.edition.id, pageIndex: page)), kind: .sheet, ordinal: last + 1, paper: paper,
-            folded: true, createdAt: now, updatedAt: now
-        )
+        insertSheet(in: book, at: .pdf(PdfLocator(editionId: book.edition.id, pageIndex: page)), paper: paper)
+    }
+    func insertSheet(in book: Book, at place: Locator, paper: PaperStyle) -> MarginSheet {
+        let now = isoStamp(.now)
+        var sheet = MarginSheet(id: newId(), editionId: book.edition.id, anchor: place, kind: .sheet, paper: paper, folded: true, createdAt: now, updatedAt: now)
+        sheet.ordinal = (sheets.filter { $0.editionId == book.edition.id && $0.kind == .sheet && $0.isBeside(sheet) }.map(\.ordinal).max() ?? 0) + 1
         sheets.append(sheet)
-        write { try await $0.save(sheet) }
+        write { [sheet] in try await $0.save(sheet) }
         return sheet
     }
-    /// With the ink on it.
     func delete(_ sheet: MarginSheet) {
         sheets.removeAll { $0.id == sheet.id }
         items.removeAll { $0.sheetId == sheet.id }

@@ -33,7 +33,7 @@ public struct EpubLook: Hashable, Sendable {
 @MainActor
 public final class EpubPage: NSObject, WKNavigationDelegate, WKURLSchemeHandler {
     public struct Mark: Hashable, Sendable {
-        public enum Kind: String, Sendable { case highlight, underline }
+        public enum Kind: String, Sendable { case highlight, underline, sheet }
         public var id: String?
         public var range: Range<Int>
         public var kind: Kind

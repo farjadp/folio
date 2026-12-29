@@ -256,7 +256,6 @@ struct MarginPane: View {
     let atRight: Bool
     var isPanel = false
     var takePen: () -> Void = {}
-    @State private var isRemoving = false
     private var prefs: Preferences { .shared }
 
     var body: some View {
@@ -273,7 +272,7 @@ struct MarginPane: View {
                 WritingPaper(
                     ink: reader.ink, id: sheet?.id ?? marginId, text: (sheet ?? margin)?.text ?? "",
                     hint: String(localized: sheet == nil ? "Write a reflection with the Pencil, or tap to type…" : "Continue writing on this sheet…"),
-                    look: look(sheet?.paper ?? margin?.paper ?? .plain), fingerDraws: prefs.fingerDraws && !reader.ink.isPencilOnly, isAdvanced: prefs.advancedWriting,
+                    look: .beside(sheet?.paper ?? margin?.paper ?? .plain), fingerDraws: prefs.fingerDraws && !reader.ink.isPencilOnly, isAdvanced: prefs.advancedWriting,
                     save: { [app, book] id, text in app.change(id, of: book) { $0.text = text } }, onSign: { [reader] in reader.onSign() }
                 )
                 .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 1) }
@@ -292,14 +291,6 @@ struct MarginPane: View {
     }
 
     @Environment(\.layoutDirection) private var direction
-
-    private func look(_ style: PaperStyle) -> WritingPaper.Look {
-        let night = prefs.theme == .dark
-        return WritingPaper.Look(
-            style: style, night: night, rule: UIColor(night ? Palette.line : Color(hex: 0xD9D2C3)), text: UIColor(Color(hex: night ? 0xA9C4EE : 0x254778)),
-            hint: UIColor(Palette.muted).withAlphaComponent(0.8), byHand: Hand.isOn
-        )
-    }
 
     // MARK: Margin
 
@@ -351,51 +342,21 @@ struct MarginPane: View {
     }
 
     private func sheetHead(_ sheet: MarginSheet, among all: [MarginSheet]) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 4) {
-                title("Inserted sheet", place(sheet), written: sheet.id, date: sheet.createdAt)
-                if all.count > 1, let i = all.firstIndex(where: { $0.id == sheet.id }) {
-                    small("Previous sheet", "chevron.backward") { app.unfold(all[i - 1].id, of: book) }.disabled(i == 0)
-                    small("Next sheet", "chevron.forward") { app.unfold(all[i + 1].id, of: book) }.disabled(i == all.count - 1)
-                }
-                if isPanel {
-                    pen
-                    small("Close the margin", "xmark") { reader.margin.show(false) }
-                }
+        SheetHead(book: book, sheet: sheet, ink: reader.ink, place: place(sheet), all: all, open: { app.unfold($0, of: book) }) {
+            if isPanel {
+                pen
+                small("Close the margin", "xmark") { reader.margin.show(false) }
             }
-            Picker("Paper of the sheet", selection: Binding { sheet.paper } set: { style in
-                prefs.paperStyle = style
-                app.change(sheet.id, of: book) { $0.paper = style }
-            }) {
-                Text("Ruled").tag(PaperStyle.ruled)
-                Text("Dotted").tag(PaperStyle.dotted)
-                Text("Blank").tag(PaperStyle.plain)
-            }
-            .pickerStyle(.segmented).padding(.trailing, 8)
         }
-        .padding(.leading, 18).padding(.trailing, 8).padding(.vertical, 10)
     }
 
     private func sheetFoot(_ sheet: MarginSheet) -> some View {
-        HStack(spacing: 4) {
-            InsertSheetButton(book: book, reader: reader) { foot("Insert sheet", "doc.badge.plus") }
-            Spacer(minLength: 0)
-            Button { app.change(sheet.id, of: book) { $0.folded = true } } label: { foot("Fold sheet", "arrow.down.right.and.arrow.up.left") }
-            Button { isRemoving = true } label: { foot("Remove", "trash").foregroundStyle(Palette.danger) }
-                .confirmationDialog("Remove this sheet?", isPresented: $isRemoving, titleVisibility: .visible) {
-                    Button("Remove the sheet", role: .destructive) {
-                        reader.ink.forget(.sheet(sheet.id))
-                        app.delete(sheet)
-                    }
-                } message: { Text("Everything written on it goes too. This cannot be undone.") }
+        SheetFoot(remove: {
+            reader.ink.forget(.sheet(sheet.id))
+            app.delete(sheet)
+        }, fold: { app.change(sheet.id, of: book) { $0.folded = true } }) {
+            InsertSheetButton(book: book, reader: reader) { SheetFootLabel("Insert sheet", "doc.badge.plus") }
         }
-        .buttonStyle(.plain).foregroundStyle(Palette.ink)
-        .padding(.horizontal, 10).padding(.vertical, 6)
-        .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 1) }
-    }
-
-    private func foot(_ label: LocalizedStringKey, _ symbol: String) -> some View {
-        Label(label, systemImage: symbol).font(.folio(13, .medium)).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 6).frame(minHeight: 44).contentShape(.rect)
     }
 
     // MARK: Pieces
@@ -406,26 +367,12 @@ struct MarginPane: View {
     }
 
     private func title(_ name: LocalizedStringKey, _ place: String, written id: String, date: String?) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(name).font(.folio(16, .semibold)).foregroundStyle(Palette.ink).lineLimit(1).minimumScaleFactor(0.8).accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("margin-title")
-                .accessibilityValue("Handwriting: \(reader.ink.lines(on: .sheet(id)).count) strokes")
-            Text(verbatim: [place, date.flatMap(Self.day)].compactMap { $0 }.joined(separator: " · ")).font(.folio(13)).foregroundStyle(Palette.muted).lineLimit(2)
-                .accessibilityIdentifier("margin-place")
-        }
-        .padding(.top, 2)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        PaperTitle(name: name, place: place, ink: reader.ink, sheetId: id, date: date)
     }
 
     static func day(_ stamp: String) -> String? {
         (try? Date(stamp, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)))?.formatted(.dateTime.day().month(.wide).year())
     }
 
-    private func small(_ label: LocalizedStringKey, _ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 15, weight: .medium)).frame(width: 34, height: 34)
-                .background(Palette.sheet, in: .circle).overlay(Circle().strokeBorder(Palette.line)).frame(width: 44, height: 44).contentShape(.rect)
-        }
-        .buttonStyle(.plain).foregroundStyle(Palette.ink).accessibilityLabel(label)
-    }
+    private func small(_ label: LocalizedStringKey, _ symbol: String, action: @escaping () -> Void) -> some View { PaperButton(label, symbol, action: action) }
 }

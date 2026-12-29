@@ -302,10 +302,31 @@
     pages = Math.max(1, Math.ceil(all / (look.two ? 2 : 1)));
   }
 
+  /** Where the mark of a sheet lies: beside the line, in the outer margin of its page. That is the side a hand turns; with two pages the outer side of each. */
+  function edgeAt(offset) {
+    const w = 16, h = 20, box = $("pages").getBoundingClientRect(), cols = look.two ? 2 : 1;
+    const each = (box.width + 2 * look.pad) / cols, column = each - 2 * look.pad;
+    const r = rectAt(offset);
+    // A page with a picture only has no line. Its mark lies at the top.
+    const n = r ? Math.max(0, Math.floor(((look.rtl ? box.right - r.right : r.left - box.left) + 4) / each)) : offset > 0 ? pages * cols - 1 : 0;
+    const left = look.rtl ? box.width - n * each - column : n * each, gap = (look.pad - w) / 2;
+    const atRight = (look.two && n % 2 === 0) === look.rtl;
+    return { x: atRight ? left + column + gap : left - gap - w, y: r ? r.top - box.top + (r.height - h) / 2 : 0, w, h };
+  }
+
   function paint() {
     const box = $("marks").getBoundingClientRect(), out = document.createDocumentFragment();
     for (const m of marks) {
       m.rects = [];
+      if (m.kind === "sheet") {
+        const at = edgeAt(m.start), el = document.createElement("div");
+        m.rects.push(at);
+        el.className = "sheet";
+        el.style.cssText = `left:${at.x}px;top:${at.y}px`;
+        el.style.setProperty("--mark", m.color);
+        out.append(el);
+        continue;
+      }
       for (const r of index.rects(m.start, m.end)) {
         const at = { x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height };
         m.rects.push(at);
@@ -427,6 +448,10 @@
     hit(x, y) {
       // The number of a note is much smaller than a finger, so the nearest link within reach counts. A direct hit wins.
       let link = document.elementFromPoint(x, y)?.closest("[data-internal],[data-external]"), near = 18;
+      const box = $("marks").getBoundingClientRect(), at = { x: x - box.left, y: y - box.top };
+      const under = (reach, isSheet) => marks.findLast((m) => m.id && (m.kind === "sheet") === isSheet && m.rects?.some((r) => at.x >= r.x - reach && at.x <= r.x + r.w + reach && at.y >= r.y - reach && at.y <= r.y + r.h + reach));
+      const sheet = !link && under(12, true);
+      if (sheet) return { mark: sheet.id };
       if (!link || !doc.contains(link)) {
         link = null;
         for (const a of doc.querySelectorAll("[data-internal],[data-external]")) for (const r of a.getClientRects()) {
@@ -435,8 +460,7 @@
         }
       }
       if (link) return { internal: link.dataset.internal ?? null, external: link.dataset.external ?? null, note: link.dataset.note !== undefined };
-      const box = $("marks").getBoundingClientRect(), at = { x: x - box.left, y: y - box.top };
-      const m = marks.findLast((m) => m.id && m.rects?.some((r) => at.x >= r.x - 4 && at.x <= r.x + r.w + 4 && at.y >= r.y - 4 && at.y <= r.y + r.h + 4));
+      const m = under(4, false);
       return m ? { mark: m.id } : {};
     },
     /** The words of one element, for a footnote that opens beside the text. */
