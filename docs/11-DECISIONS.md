@@ -193,7 +193,7 @@ Evidence, Xcode 27.3, simulators with iOS and iPadOS 27.2:
 - Update: the app of 69bc1bd with two books, a bookmark, a highlight, ink, a position and a session was replaced by the merged app. The database went from 2 to 4 with all of it and the book files unchanged. Done before the two fixes above, which do not touch storage. A test also takes a 0.1.0 library with an EPUB, a margin and a picture through a backup.
 - Web end-to-end: 19 of 20. "Search inside EPUB and PDF, honest message for a scan" also fails on 69bc1bd. Fixed later the same day, see "Swapped letters in Persian PDFs on the web" above.
 - Not tested: a real iPad or iPhone, a real Apple Pencil, the Hilda font in this build.
-- Known: scanned Persian PDFs without a text layer are taken as left to right (seen with real books on 9cf3b6a).
+- Fixed after this merge: scanned Persian PDFs opened left to right (ADR53), and the web read lam-alef in Persian PDFs in the wrong order. With both merged: FolioKit 94, `packages/core` 58 and web end-to-end 21 of 21 (Chromium build 1234, not the pinned 1243), import and phone UI tests on iPhone 17 15, Release build. Not tried again on the real scanned books.
 
 ### ADR45, sound and adding books, 2026-12-28
 
