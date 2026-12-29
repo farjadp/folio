@@ -899,13 +899,13 @@
         }
       }
     },
-    "Counted and kept only on this device.": {
+    "Counted on your device, for nobody but you.": {
       "extractionState": "manual",
       "localizations": {
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "فقط روی همین دستگاه شمرده و نگه داشته می‌شود."
+            "value": "روی دستگاه خودت شمرده می‌شود و فقط برای خودت است."
           }
         }
       }
@@ -1251,13 +1251,13 @@
         }
       }
     },
-    "Folio has no account, no server, no ads and no tracking. Books and notes stay on this device. The only thing that can leave it is text you send to an AI provider yourself, after you add a key and agree.": {
+    "Folio has no account, no ads and no tracking. Books and notes stay on this device. Two things can leave it, and only if you want: your library, sealed, to a server of your own, and text that you send to an AI provider yourself.": {
       "extractionState": "manual",
       "localizations": {
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "فولیو حساب کاربری، سرور، تبلیغ و ردیابی ندارد. کتاب‌ها و یادداشت‌ها روی همین دستگاه می‌مانند. تنها چیزی که می‌تواند از آن بیرون برود متنی است که خودت، بعد از افزودن کلید و موافقت، برای سرویس هوش مصنوعی می‌فرستی."
+            "value": "فولیو حساب کاربری، تبلیغ و ردیابی ندارد. کتاب‌ها و یادداشت‌ها روی همین دستگاه می‌مانند. فقط دو چیز می‌تواند از آن بیرون برود، آن هم اگر خودت بخواهی: کتابخانه‌ات، رمزشده، به سرور خودت؛ و متنی که خودت برای یک سرویس هوش مصنوعی می‌فرستی."
           }
         }
       }
@@ -4306,6 +4306,1513 @@
           "stringUnit": {
             "state": "translated",
             "value": "حاشیه به ارتفاع بیشتری نیاز دارد. در حالت عمودی با همهٔ نوشته‌هایت باز می‌شود."
+          }
+        }
+      }
+    },
+    "This book was removed": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این کتاب حذف شد"
+          }
+        }
+      }
+    },
+    "It was removed on another of your devices.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "روی دستگاه دیگری از دستگاه‌هایت حذف شده است."
+          }
+        }
+      }
+    },
+    "A book from the extension was not added": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کتابی که از افزونه آمد اضافه نشد"
+          }
+        }
+      }
+    },
+    "A book from the extension was added": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کتابی از افزونه اضافه شد"
+          }
+        }
+      }
+    },
+    "Books whose file is not on this device: %lld. Open each of them once while you are online, then try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعداد کتاب‌هایی که فایلشان روی این دستگاه نیست: %lld. وقتی به اینترنت وصل هستی هر کدام را یک بار باز کن و دوباره تلاش کن."
+          }
+        }
+      }
+    },
+    "Another version": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسخهٔ دیگر"
+          }
+        }
+      }
+    },
+    "Not downloaded yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هنوز دانلود نشده"
+          }
+        }
+      }
+    },
+    "It is removed from your other devices too.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "از دستگاه‌های دیگرت هم حذف می‌شود."
+          }
+        }
+      }
+    },
+    "The file of this book is not on this device. Add the same file again, and your notes are back in it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فایل این کتاب روی این دستگاه نیست. همان فایل را دوباره اضافه کن تا با یادداشت‌هایت باز شود."
+          }
+        }
+      }
+    },
+    "Fetching the book from your server…": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "در حال گرفتن کتاب از سرورت…"
+          }
+        }
+      }
+    },
+    "Several devices": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "چند دستگاه"
+          }
+        }
+      }
+    },
+    "Your own server": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سرور خودت"
+          }
+        }
+      }
+    },
+    "Optional. A small server that you run yourself can keep your books and notes the same on all your devices.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختیاری. سرور کوچکی که خودت اجرا می‌کنی می‌تواند کتاب‌ها و یادداشت‌هایت را روی همهٔ دستگاه‌ها یکی نگه دارد."
+          }
+        }
+      }
+    },
+    "Not connected": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وصل نیست"
+          }
+        }
+      }
+    },
+    "Paused": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متوقف"
+          }
+        }
+      }
+    },
+    "In sync": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "همگام"
+          }
+        }
+      }
+    },
+    "Syncing…": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "در حال همگام‌سازی…"
+          }
+        }
+      }
+    },
+    "Waiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "منتظر"
+          }
+        }
+      }
+    },
+    "If you read on several devices, a small server that you run yourself keeps your books, notes and reading places the same on all of them. It is optional, and Folio is complete without it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اگر روی چند دستگاه می‌خوانی، سرور کوچکی که خودت اجرا می‌کنی کتاب‌ها، یادداشت‌ها و جای خواندن را یکی نگه می‌دارد. اختیاری است و فولیو بدون آن هم کامل کار می‌کند."
+          }
+        }
+      }
+    },
+    "Everything is sealed on this device before it is sent; the server cannot read it. The connection code is kept in the Keychain of this device only, not in backups and not in iCloud. Sync is not a backup: a note that you delete is deleted on every device.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "همه چیز پیش از فرستادن روی همین دستگاه رمز می‌شود و سرور نمی‌تواند آن را بخواند. کد اتصال فقط در Keychain همین دستگاه می‌ماند، نه در پشتیبان و نه در iCloud. همگام‌سازی پشتیبان نیست: یادداشتی که پاک کنی، از همهٔ دستگاه‌ها پاک می‌شود."
+          }
+        }
+      }
+    },
+    "Connection code": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کد اتصال"
+          }
+        }
+      }
+    },
+    "Scan the QR code": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسکن کد QR"
+          }
+        }
+      }
+    },
+    "Connect": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وصل شو"
+          }
+        }
+      }
+    },
+    "Connect this device": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وصل کردن این دستگاه"
+          }
+        }
+      }
+    },
+    "A connected device shows the code under “Add a device”. The camera is used only while you scan.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دستگاه وصل‌شده کد را در بخش «افزودن دستگاه» نشان می‌دهد. دوربین فقط هنگام اسکن استفاده می‌شود."
+          }
+        }
+      }
+    },
+    "This server holds another library": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کتابخانهٔ دیگری روی این سرور هست"
+          }
+        }
+      }
+    },
+    "Erase it and start again": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پاک کن و از نو شروع کن"
+          }
+        }
+      }
+    },
+    "It was made with another code. If you go on, everything on the server is erased for good and the library on this device takes its place.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "با کد دیگری ساخته شده است. اگر ادامه بدهی، هر چه روی سرور است برای همیشه پاک می‌شود و کتابخانهٔ این دستگاه جایش را می‌گیرد."
+          }
+        }
+      }
+    },
+    "Erase the library on the server?": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کتابخانهٔ روی سرور پاک شود؟"
+          }
+        }
+      }
+    },
+    "Erase it": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پاک کن"
+          }
+        }
+      }
+    },
+    "This cannot be undone. Notes that are only on the server are lost.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برگشتی ندارد. یادداشت‌هایی که فقط روی سرور هستند از دست می‌روند."
+          }
+        }
+      }
+    },
+    "1. Copy this value to the computer where you set up the server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "۱. این مقدار را به کامپیوتری ببر که سرور را با آن راه می‌اندازی."
+          }
+        }
+      }
+    },
+    "Setup value": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مقدار راه‌اندازی"
+          }
+        }
+      }
+    },
+    "2. In Cloudflare, give it to your server under the name OWNER.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "۲. در Cloudflare، آن را به نام OWNER به سرورت بده."
+          }
+        }
+      }
+    },
+    "Set-up guide": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "راهنمای راه‌اندازی"
+          }
+        }
+      }
+    },
+    "3. Enter the address of your server and connect. Then you see your connection code.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "۳. نشانی سرورت را بنویس و وصل شو. بعد کد اتصالت را می‌بینی."
+          }
+        }
+      }
+    },
+    "Server address": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نشانی سرور"
+          }
+        }
+      }
+    },
+    "Done, connect": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انجام شد، وصل شو"
+          }
+        }
+      }
+    },
+    "Set up a new server": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "راه‌اندازی سرور تازه"
+          }
+        }
+      }
+    },
+    "Is the server new?": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سرور تازه است؟"
+          }
+        }
+      }
+    },
+    "If no device is connected yet, start here. The server runs in your own free Cloudflare account. Book files need R2, for which Cloudflare may ask for a payment card; notes work without it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اگر هنوز هیچ دستگاهی وصل نیست، از این‌جا شروع کن. سرور در حساب رایگان خودت در Cloudflare اجرا می‌شود. فایل کتاب‌ها به R2 نیاز دارد که Cloudflare شاید برایش کارت بانکی بخواهد؛ یادداشت‌ها بدون آن هم کار می‌کنند."
+          }
+        }
+      }
+    },
+    "This code is for a browser extension and does not open the library.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این کد افزونهٔ مرورگر است و کتابخانه را باز نمی‌کند."
+          }
+        }
+      }
+    },
+    "This is not a connection code. It begins with the address of the server and ends with five groups of five characters.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این کد اتصال نیست. کد با نشانی سرور شروع می‌شود و با پنج دستهٔ پنج‌حرفی تمام می‌شود."
+          }
+        }
+      }
+    },
+    "This is not the address of a server. It looks like folio-sync.example.workers.dev.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این نشانی سرور نیست. نشانی شبیه folio-sync.example.workers.dev است."
+          }
+        }
+      }
+    },
+    "OWNER on the server does not fit this device. Copy the value again and enter it in Cloudflare.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مقدار OWNER روی سرور با این دستگاه جور نیست. مقدار را دوباره کپی کن و در Cloudflare بگذار."
+          }
+        }
+      }
+    },
+    "This device was connected before Folio was removed. You can connect it again without a code. Your books and notes then come back from the server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این دستگاه پیش از حذف فولیو وصل بود. می‌توانی بدون کد دوباره وصلش کنی. کتاب‌ها و یادداشت‌هایت از سرور برمی‌گردند."
+          }
+        }
+      }
+    },
+    "Connect again": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دوباره وصل شو"
+          }
+        }
+      }
+    },
+    "Forget this server": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این سرور را فراموش کن"
+          }
+        }
+      }
+    },
+    "This library was in sync with another server before. If you go on, it is joined with the library on this server. Nothing is removed from this device.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این کتابخانه پیش‌تر با سرور دیگری همگام بوده است. اگر ادامه بدهی، با کتابخانهٔ این سرور یکی می‌شود. چیزی از این دستگاه پاک نمی‌شود."
+          }
+        }
+      }
+    },
+    "Join with this server": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "با این سرور یکی کن"
+          }
+        }
+      }
+    },
+    "No, go back": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نه، برگرد"
+          }
+        }
+      }
+    },
+    "Another server": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سرور دیگر"
+          }
+        }
+      }
+    },
+    "State": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وضعیت"
+          }
+        }
+      }
+    },
+    "Last sync": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آخرین همگام‌سازی"
+          }
+        }
+      }
+    },
+    "Not yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هنوز نه"
+          }
+        }
+      }
+    },
+    "Waiting to be sent": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "در انتظار فرستادن"
+          }
+        }
+      }
+    },
+    "Nothing": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هیچ"
+          }
+        }
+      }
+    },
+    "%lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld"
+          }
+        }
+      }
+    },
+    "Resume sync": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ادامهٔ همگام‌سازی"
+          }
+        }
+      }
+    },
+    "Sync now": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "همین حالا همگام کن"
+          }
+        }
+      }
+    },
+    "Pause sync": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "توقف همگام‌سازی"
+          }
+        }
+      }
+    },
+    "Tries again at %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ساعت %@ دوباره تلاش می‌شود."
+          }
+        }
+      }
+    },
+    "No name": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بی‌نام"
+          }
+        }
+      }
+    },
+    "This device": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "همین دستگاه"
+          }
+        }
+      }
+    },
+    "Browser extension, can only add books": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افزونهٔ مرورگر، فقط کتاب اضافه می‌کند"
+          }
+        }
+      }
+    },
+    "Last seen %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آخرین بار %@"
+          }
+        }
+      }
+    },
+    "Loading…": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "در حال گرفتن…"
+          }
+        }
+      }
+    },
+    "Devices": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دستگاه‌ها"
+          }
+        }
+      }
+    },
+    "Remove this device?": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این دستگاه حذف شود؟"
+          }
+        }
+      }
+    },
+    "Remove this device": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف این دستگاه"
+          }
+        }
+      }
+    },
+    "Device removed. If it was lost or stolen, change the connection code too.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دستگاه حذف شد. اگر گم یا دزدیده شده، کد اتصال را هم عوض کن."
+          }
+        }
+      }
+    },
+    "It will no longer reach the server. What it already has stays on it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دیگر به سرور دسترسی نخواهد داشت. هر چه از قبل روی آن است، همان‌جا می‌ماند."
+          }
+        }
+      }
+    },
+    "Enter this code in the extension. It can only add books and sees nothing. The code is not shown again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این کد را در افزونه وارد کن. افزونه فقط می‌تواند کتاب اضافه کند و چیزی نمی‌بیند. کد دیگر نشان داده نمی‌شود."
+          }
+        }
+      }
+    },
+    "Enter or scan this code on the next device. Whoever has it can see the whole library.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این کد را روی دستگاه بعدی وارد یا اسکن کن. هر کس آن را داشته باشد همهٔ کتابخانه را می‌بیند."
+          }
+        }
+      }
+    },
+    "Add code": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کد افزودن"
+          }
+        }
+      }
+    },
+    "The code was changed on another device. Get the new one there.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کد روی دستگاه دیگری عوض شده است. کد تازه را از همان دستگاه بردار."
+          }
+        }
+      }
+    },
+    "Show the connection code": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نشان دادن کد اتصال"
+          }
+        }
+      }
+    },
+    "Add a browser extension": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افزودن افزونهٔ مرورگر"
+          }
+        }
+      }
+    },
+    "Browser extension": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افزونهٔ مرورگر"
+          }
+        }
+      }
+    },
+    "Change the connection code": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عوض کردن کد اتصال"
+          }
+        }
+      }
+    },
+    "Add a device": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افزودن دستگاه"
+          }
+        }
+      }
+    },
+    "The extension cannot send books until R2 is turned on for your server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تا وقتی R2 روی سرورت روشن نیست، افزونه نمی‌تواند کتاب بفرستد."
+          }
+        }
+      }
+    },
+    "Change the connection code?": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کد اتصال عوض شود؟"
+          }
+        }
+      }
+    },
+    "Make a new code": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کد تازه بساز"
+          }
+        }
+      }
+    },
+    "The present code will connect no new device. Connected devices stay connected.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کد فعلی دیگر دستگاه تازه‌ای را وصل نمی‌کند. دستگاه‌های وصل‌شده وصل می‌مانند."
+          }
+        }
+      }
+    },
+    "Disconnect": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قطع اتصال"
+          }
+        }
+      }
+    },
+    "Delete everything on my server": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پاک کردن همه چیز از سرورم"
+          }
+        }
+      }
+    },
+    "Disconnect and delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قطع و پاک کردن"
+          }
+        }
+      }
+    },
+    "Books and notes on this device stay in both cases.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "در هر دو حالت کتاب‌ها و یادداشت‌های این دستگاه می‌مانند."
+          }
+        }
+      }
+    },
+    "Disconnect this device?": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اتصال این دستگاه قطع شود؟"
+          }
+        }
+      }
+    },
+    "Disconnected. Your library is still here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اتصال قطع شد. کتابخانه‌ات همین‌جاست."
+          }
+        }
+      }
+    },
+    "Books and notes stay on this device and no longer sync. The copy on the server stays too.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کتاب‌ها و یادداشت‌ها روی این دستگاه می‌مانند و دیگر همگام نمی‌شوند. نسخهٔ روی سرور هم می‌ماند."
+          }
+        }
+      }
+    },
+    "Delete everything on your server?": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "همه چیز از سرورت پاک شود؟"
+          }
+        }
+      }
+    },
+    "Delete everything": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پاک کردن همه چیز"
+          }
+        }
+      }
+    },
+    "All notes, files and devices are deleted from the server. Every device keeps its own library.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "همهٔ یادداشت‌ها، فایل‌ها و دستگاه‌ها از سرور پاک می‌شوند. هر دستگاه کتابخانهٔ خودش را نگه می‌دارد."
+          }
+        }
+      }
+    },
+    "Are you sure?": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مطمئنی؟"
+          }
+        }
+      }
+    },
+    "Delete it all from the server": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "همه را از سرور پاک کن"
+          }
+        }
+      }
+    },
+    "The server is empty. The library on this device is untouched.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سرور خالی شد. کتابخانهٔ این دستگاه سر جایش است."
+          }
+        }
+      }
+    },
+    "This cannot be undone. All your devices stop syncing.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برگشتی ندارد. همگام‌سازی همهٔ دستگاه‌هایت می‌ایستد."
+          }
+        }
+      }
+    },
+    "Books whose file is not on this device will not open after that: %lld.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعداد کتاب‌هایی که فایلشان روی این دستگاه نیست و بعد از آن باز نمی‌شوند: %lld."
+          }
+        }
+      }
+    },
+    "Paused. Nothing is sent or fetched.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متوقف است. چیزی فرستاده یا گرفته نمی‌شود."
+          }
+        }
+      }
+    },
+    "Everything is in sync": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "همه چیز همگام است"
+          }
+        }
+      }
+    },
+    "Some files are still to be sent.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بعضی فایل‌ها هنوز فرستاده نشده‌اند."
+          }
+        }
+      }
+    },
+    "Books whose file is not on this device yet: %lld. Each one is downloaded when you open it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعداد کتاب‌هایی که فایلشان هنوز روی این دستگاه نیست: %lld. هر کدام وقتی بازش کنی دانلود می‌شود."
+          }
+        }
+      }
+    },
+    "Books from the extension that are not added yet: %lld.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعداد کتاب‌هایی که از افزونه رسیده و هنوز اضافه نشده: %lld."
+          }
+        }
+      }
+    },
+    "Records on the server that this version cannot read and leaves alone: %lld. Folio may need an update.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعداد موردهایی روی سرور که این نسخه نمی‌تواند بخواند و به آن‌ها دست نمی‌زند: %lld. شاید فولیو باید به‌روز شود."
+          }
+        }
+      }
+    },
+    "Too large for the server, kept only here: %lld.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعداد موردهایی که برای سرور خیلی بزرگ‌اند و فقط همین‌جا می‌مانند: %lld."
+          }
+        }
+      }
+    },
+    "It is the only way to open the library on your next device. If the code and every device are lost, nobody can open what is on the server. Keep it on paper or in your password manager.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این تنها راه بازکردن کتابخانه روی دستگاه بعدی است. اگر کد و همهٔ دستگاه‌ها گم شوند، هیچ‌کس نمی‌تواند داده‌های روی سرور را باز کند. آن را روی کاغذ یا در برنامهٔ رمزهایت نگه دار."
+          }
+        }
+      }
+    },
+    "To be sure, type the last five characters of the code you kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برای اطمینان، پنج حرف آخر کدی را که نگه داشتی بنویس."
+          }
+        }
+      }
+    },
+    "Last five characters": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پنج حرف آخر"
+          }
+        }
+      }
+    },
+    "That is not the same as the code. Look again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "با کد یکی نیست. دوباره نگاه کن."
+          }
+        }
+      }
+    },
+    "I have kept it": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نگه داشتم"
+          }
+        }
+      }
+    },
+    "Keep your connection code": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کد اتصالت را نگه دار"
+          }
+        }
+      }
+    },
+    "Copied for two minutes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برای دو دقیقه کپی شد."
+          }
+        }
+      }
+    },
+    "Hidden": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پنهان"
+          }
+        }
+      }
+    },
+    "QR code for the next device": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کد QR برای دستگاه بعدی"
+          }
+        }
+      }
+    },
+    "Camera": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دوربین"
+          }
+        }
+      }
+    },
+    "Scan the code": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسکن کد"
+          }
+        }
+      }
+    },
+    "Folio may not use the camera. You can allow it in the device's settings, or type the code instead.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فولیو اجازهٔ دوربین ندارد. می‌توانی در تنظیمات دستگاه اجازه بدهی، یا کد را تایپ کنی."
+          }
+        }
+      }
+    },
+    "Open the device's settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بازکردن تنظیمات دستگاه"
+          }
+        }
+      }
+    },
+    "There is no camera here that Folio can use. Type or paste the code instead.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این‌جا دوربینی نیست که فولیو بتواند استفاده کند. کد را تایپ یا جای‌گذاری کن."
+          }
+        }
+      }
+    },
+    "The server could not be reached. Your changes stay here until the connection is back.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "به سرور نرسیدیم. تغییرها همین‌جا می‌مانند تا اتصال برگردد."
+          }
+        }
+      }
+    },
+    "The server is not answering now. Folio tries again shortly.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سرور الان جواب نمی‌دهد. کمی بعد دوباره تلاش می‌شود."
+          }
+        }
+      }
+    },
+    "The server's free share for today is used up. It goes on after midnight UTC, and nothing is lost.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سهم رایگان امروز سرور تمام شده است. بعد از نیمه‌شب به وقت UTC ادامه پیدا می‌کند و چیزی گم نمی‌شود."
+          }
+        }
+      }
+    },
+    "This device is no longer connected: it was removed on another device, or the server was emptied. The library here is safe.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این دستگاه دیگر به سرور وصل نیست: از دستگاه دیگری حذف شده یا سرور خالی شده است. کتابخانهٔ این‌جا سالم است."
+          }
+        }
+      }
+    },
+    "This code does not fit the server. It may have been changed; get the new one from a connected device.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این کد با سرور جور نیست. شاید عوض شده باشد؛ کد تازه را از دستگاهی وصل‌شده بردار."
+          }
+        }
+      }
+    },
+    "The server has no setup value yet. First enter it in Cloudflare under the name OWNER.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سرور هنوز مقدار راه‌اندازی ندارد. اول آن را به نام OWNER در Cloudflare بگذار."
+          }
+        }
+      }
+    },
+    "This server holds another library.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "روی این سرور کتابخانهٔ دیگری هست."
+          }
+        }
+      }
+    },
+    "The library on the server was replaced. Sync again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کتابخانهٔ روی سرور عوض شده است. دوباره همگام کن."
+          }
+        }
+      }
+    },
+    "The server is full. Everything stays on your devices, but new notes are not sent.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سرور پر است. همه چیز روی دستگاه‌هایت می‌ماند، ولی یادداشت تازه فرستاده نمی‌شود."
+          }
+        }
+      }
+    },
+    "The server has no room for more book files. Notes go on syncing.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جای فایل کتاب‌ها روی سرور پر است. یادداشت‌ها همگام می‌شوند."
+          }
+        }
+      }
+    },
+    "This server keeps no files (R2 is off). Notes, reading places and book details sync; the files themselves do not.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این سرور جای فایل ندارد (R2 روشن نیست). یادداشت‌ها، جای خواندن و مشخصات کتاب‌ها همگام می‌شوند، خود فایل‌ها نه."
+          }
+        }
+      }
+    },
+    "The file of this book is not on the server yet. Open Folio on the device that has it, so that it is sent.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فایل این کتاب هنوز روی سرور نیست. فولیو را روی دستگاهی که کتاب را دارد باز کن تا فرستاده شود."
+          }
+        }
+      }
+    },
+    "The server did not allow this.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سرور این کار را اجازه نداد."
+          }
+        }
+      }
+    },
+    "Something arrived damaged and was put aside. Folio tries again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "داده‌ای که رسید سالم نبود و کنار گذاشته شد. دوباره تلاش می‌شود."
+          }
+        }
+      }
+    },
+    "The Keychain of this device could not be opened. Unlock the device and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keychain این دستگاه باز نشد. قفل دستگاه را باز کن و دوباره تلاش کن."
+          }
+        }
+      }
+    },
+    "That did not work. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انجام نشد. دوباره تلاش کن."
           }
         }
       }

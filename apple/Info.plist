@@ -22,6 +22,8 @@
 	<false/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>Folio uses the camera only while you scan the connection code of your own server. No picture is kept or sent.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Vazirmatn.ttf</string>

@@ -59,6 +59,8 @@ struct SettingsView: View {
                         if let sample { Text(sample).font(.folio(14)).foregroundStyle(Palette.muted).accessibilityIdentifier("sample-result") }
                     } header: { head("Sound") } footer: { foot("The page sounds once, when it really turns. Silent Mode mutes Folio; it is the bell in Control Center. The background plays only while a book is open.") }
 
+                    ServerSection()
+
                     AssistantSection()
 
                     Section {
@@ -69,7 +71,7 @@ struct SettingsView: View {
                         }
                         Button("See statistics") { model.show(.statistics) }
                         Button("Erase statistics", role: .destructive) { isErasing = true }.disabled(model.sessions.isEmpty)
-                    } header: { head("Statistics") } footer: { foot("Counted and kept only on this device.") }
+                    } header: { head("Statistics") } footer: { foot("Counted on your device, for nobody but you.") }
 
                     Section {
                         Button { makeBackup() } label: {
@@ -86,7 +88,7 @@ struct SettingsView: View {
                     Section {
                         LabeledContent("Version") { Text(verbatim: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") }
                     } header: { head("Privacy") } footer: {
-                        foot("Folio has no account, no server, no ads and no tracking. Books and notes stay on this device. The only thing that can leave it is text you send to an AI provider yourself, after you add a key and agree.")
+                        foot("Folio has no account, no ads and no tracking. Books and notes stay on this device. Two things can leave it, and only if you want: your library, sealed, to a server of your own, and text that you send to an AI provider yourself.")
                     }
                 }
                 .listRowBackground(Palette.sheet)
@@ -141,8 +143,8 @@ struct SettingsView: View {
     }
 }
 
-@MainActor private func head(_ text: LocalizedStringKey) -> some View { Text(text).font(.folio(17, .semibold)).foregroundStyle(Palette.ink).textCase(nil) }
-@MainActor private func foot(_ text: LocalizedStringKey) -> some View { Text(text).font(.folio(13)).foregroundStyle(Palette.muted) }
+@MainActor func head(_ text: LocalizedStringKey) -> some View { Text(text).font(.folio(17, .semibold)).foregroundStyle(Palette.ink).textCase(nil) }
+@MainActor func foot(_ text: LocalizedStringKey) -> some View { Text(text).font(.folio(13)).foregroundStyle(Palette.muted) }
 
 private struct ThemePicker: View {
     @Binding var theme: Theme

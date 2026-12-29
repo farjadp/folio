@@ -92,6 +92,7 @@ struct LibraryView: View {
             Button("Cancel", role: .cancel) {}
         } message: { book in
             Text("“\(book.title)” goes away with its \(model.notes(of: book).count) notes, its bookmarks and its handwriting. The file you added it from is not touched. This cannot be undone.")
+                + Text(verbatim: model.server.isConnected ? " " + String(localized: "It is removed from your other devices too.") : "")
         }
         // With one file, a tap adds it. With several, a tap only marks a file and "Open" must follow, which is easy to miss.
         .fileImporter(isPresented: $picking, allowedContentTypes: BookFiles.selectable, allowsMultipleSelection: severalFiles, onCompletion: model.picked)
@@ -232,6 +233,9 @@ private struct BookTile: View {
                     .overlay(alignment: .topTrailing) {
                         if book.favorite { Image(systemName: "star.fill").font(.system(size: 14)).foregroundStyle(Palette.brass).padding(7).background(Palette.navy, in: .circle).padding(8).accessibilityLabel("Favorite") }
                     }
+                    .overlay(alignment: .bottomTrailing) {
+                        if model.missing.contains(book.id) { Image(systemName: "arrow.down").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.onNavy).padding(7).background(Palette.navy, in: .circle).overlay(Circle().strokeBorder(Palette.onNavy.opacity(0.5))).padding(8).accessibilityLabel("Not downloaded yet") }
+                    }
                 Rectangle().fill(Palette.line).frame(height: 3)
                 Text(verbatim: book.title).font(.title(18, for: book.title)).foregroundStyle(Palette.text).lineLimit(2).multilineTextAlignment(.center)
                 if !book.author.isEmpty { Text(verbatim: book.author).font(.folio(13)).foregroundStyle(Palette.muted).lineLimit(1) }
@@ -328,5 +332,6 @@ struct BookDetails: View {
             }
         }
         .tint(Palette.ink)
+        .holdsSync(model)
     }
 }

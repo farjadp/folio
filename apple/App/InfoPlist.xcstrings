@@ -1,0 +1,23 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSCameraUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folio uses the camera only while you scan the connection code of your own server. No picture is kept or sent."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فولیو دوربین را فقط وقتی به کار می‌برد که کد اتصال سرور خودت را اسکن می‌کنی. هیچ عکسی نگه داشته یا فرستاده نمی‌شود."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
