@@ -149,6 +149,28 @@ final class ServerTests: FolioTestCase {
         XCTAssertTrue(app.buttons["note"].firstMatch.waitForNonExistence(timeout: 30))
     }
 
+    /// Page 3 is the second page of an open pair on an iPad, so the pair begins one page earlier. That is no reading.
+    func testOpeningABookDoesNotMoveThePlaceOfAnotherDevice() throws {
+        try needsHost()
+        let code = try library()
+        try put("position", ["editionId": "e1", "locator": ["v": 1, "kind": "pdf", "editionId": "e1", "pageIndex": 2], "progress": 0.66, "label": "Page 3 of 4", "updatedAt": then])
+        try ask("sync", ["name": "web"])
+        let app = try connected(code)
+        until("in sync") { isInSync(app) }
+        leave(for: "Library", app)
+        app.buttons["book"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["page"].waitForExistence(timeout: 20))
+        rest()
+        XCTAssertFalse(app.staticTexts["page"].label.hasPrefix("Page 1 "), app.staticTexts["page"].label)
+        // The bookmark is made later than a place saved by opening would be, so both would arrive together.
+        app.buttons["Bookmark this page"].firstMatch.tap()
+        try until("the bookmark on the web") {
+            try ask("sync", ["name": "web"])
+            return try rows("web", "bookmark").count == 1
+        }
+        XCTAssertEqual(try rows("web", "position").first?["updatedAt"] as? String, then)
+    }
+
     func testTheCodeCanBeScanned() throws {
         try needsHost()
         let app = try launch(language: "en", extra: ["FOLIO_TEST_SCAN": try library()])

@@ -87,7 +87,7 @@ final class PdfReader {
     func opening(forward: Bool) -> Opening? { target(forward: forward).map { Opening(at: $0, count: count, twoUp: twoUp) } }
     var opening: Opening { Opening(at: page, count: count, twoUp: twoUp) }
 
-    func go(to wanted: Int, show: ((@escaping () -> Void) -> Void)? = nil) {
+    func go(to wanted: Int, isMove: Bool = true, show: ((@escaping () -> Void) -> Void)? = nil) {
         ink.end()
         let to = Spread.start(of: min(max(wanted, 0), count - 1), twoUp: twoUp)
         if show == nil { turner?.stop() }
@@ -101,7 +101,7 @@ final class PdfReader {
         guard to != page else { return }
         page = to
         view?.clearSelection()
-        onMove(page, count)
+        if isMove { onMove(page, count) }
         onSign()
     }
 
@@ -114,11 +114,12 @@ final class PdfReader {
         turner?.reveal(found)
     }
 
-    /// Turning the device changes how many pages lie open, never the place in the book.
+    /// Turning the device changes how many pages lie open, never the place in the book. So nothing is saved: a place written because a book
+    /// was opened would also replace the one that another device has reached.
     func layout(twoUp now: Bool) {
         guard now != twoUp else { return }
         twoUp = now
-        go(to: page)
+        go(to: page, isMove: false)
     }
 
     /// PDFKit moved on its own, for example through a link inside the book.
@@ -638,7 +639,8 @@ final class PagesView: UIView, PDFViewDelegate, UIGestureRecognizerDelegate, PDF
     }
 
     @objc private func moved() {
-        guard laidOut != .zero, let page = pdf.currentPage else { return }
+        // While this view lays itself out, or the reader has not heard yet how many pages lie open, nobody has moved.
+        guard laidOut != .zero, !settling, (pdf.displayMode == .twoUp) == reader.twoUp, let page = pdf.currentPage else { return }
         reader.viewMoved(to: reader.document.index(for: page))
     }
 
