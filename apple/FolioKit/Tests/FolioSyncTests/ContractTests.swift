@@ -3,10 +3,10 @@ import FolioCore
 import XCTest
 
 /// The same cases the TypeScript tests read. If one side changes, the other fails.
-func shared(_ name: String) throws -> Json {
+func shared(_ name: String, v version: Int = 1) throws -> Json {
     var root = URL(fileURLWithPath: #filePath)
     for _ in 0 ..< 5 { root.deleteLastPathComponent() }
-    return try Json(parsing: Data(contentsOf: root.appendingPathComponent("packages/core/fixtures/\(name)-v1.json")))
+    return try Json(parsing: Data(contentsOf: root.appendingPathComponent("packages/core/fixtures/\(name)-v\(version).json")))
 }
 private func parsed(_ json: Json) throws -> SyncRecord { try parseSyncRecord(json.canonical) }
 
@@ -62,6 +62,25 @@ final class SyncContractTests: XCTestCase {
         }
     }
 
+    func testPackedRecords() throws {
+        let v = try shared("seal", v: 2), keys = LibraryKeys(keyId: v["keyId"]!.string!, raw: unhex(v["libraryKeyHex"]!.string!)), name = v["key"]!.string!, json = v["json"]!.string!
+        XCTAssertEqual(keys.name(ofRecord: v["type"]!.string!, v["id"]!.string!), name)
+        XCTAssertEqual(v["opens"]!.list!.count, 2)
+        for c in v["opens"]!.list! { XCTAssertEqual(try keys.open(c["body"]!.string!, as: name), json, c["by"]!.string!) }
+        XCTAssertEqual(v["refused"]!.list!.count, 4)
+        for c in v["refused"]!.list! { XCTAssertThrowsError(try keys.open(c["body"]!.string!, as: name), c["why"]!.string!) { XCTAssertTrue($0 is SealError) } }
+        let body = v["opens"]!.list![0]["body"]!.string!
+        for other in ["1", "3"] { XCTAssertThrowsError(try keys.open(other + body.dropFirst(), as: name)) }
+
+        let mine = try keys.seal(json, as: name)
+        XCTAssertTrue(mine.hasPrefix("2."))
+        XCTAssertLessThan(mine.utf8.count, (json.utf8.count + 28) * 4 / 3)
+        for text in ["", "{}", "é", json, String(repeating: "x", count: recordMax)] { XCTAssertEqual(try keys.open(try keys.seal(text, as: name), as: name), text) }
+        // Too large to send. It must not look small enough to go, because nobody would open it.
+        let large = try keys.seal(String(repeating: "x", count: recordMax + 1), as: name)
+        XCTAssertTrue(large.hasPrefix("1."))
+        XCTAssertGreaterThan(large.utf8.count, 1_500_000)
+    }
     func testNumbersAndTextAsJavaScriptWritesThem() throws {
         // From JSON.stringify in Node.
         let cases = [

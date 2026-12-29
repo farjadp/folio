@@ -274,8 +274,8 @@ All on one Mac on 2026-12-28, with Xcode 27.3 and simulators with iOS 27.2: iPad
 
 | What | Command | Result |
 |---|---|---|
-| Swift: the three shared fixtures, engine, migration, interrupted steps, client | `node packages/sync/test/with-host.mjs swift test --package-path apple/FolioKit` | 149 passed. 25 of them use the server, with the TypeScript client as the other device, both ways |
-| Contract in TypeScript | `npm test -w @folio/core` | 198 passed |
+| Swift: the three shared fixtures, engine, migration, interrupted steps, client | `node packages/sync/test/with-host.mjs swift test --package-path apple/FolioKit` | 150 passed. 25 of them use the server, with the TypeScript client as the other device, both ways |
+| Contract in TypeScript | `npm test -w @folio/core` | 200 passed |
 | Client and server in TypeScript | `npm test -w @folio/sync -- --testTimeout=60000` | 97 passed. With the usual limit of 5 s, 4 failed once on the busy Mac: one took too long and spoiled the three after it |
 | Two apps at once on one server: edits offline on both, one note changed on both, delete against edit, margin, picture, ink | `packages/sync/test/pair.sh` | Passed on iPad and iPhone; run again on the final code |
 | All other UI tests on iPhone, 13 of them for the server | `with-host.mjs xcodebuild test` | 50 passed, 23 skipped, all for the other layout |

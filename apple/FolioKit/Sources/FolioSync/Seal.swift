@@ -1,8 +1,9 @@
+import Compression
 import CryptoKit
 import Foundation
 
-// The Swift side of packages/core/src/seal.ts: end-to-end encryption, version 1. The keys and what each is for are described there.
-// Shared vectors: packages/core/fixtures/seal-v1.json.
+// The Swift side of packages/core/src/seal.ts: end-to-end encryption. The keys and what each is for are described there.
+// Shared vectors: packages/core/fixtures/seal-v1.json, and seal-v2.json for packed records.
 
 /// Wrong key, changed data, or sealed in a way this version does not know. Says nothing about the contents.
 public struct SealError: Error {}
@@ -30,14 +31,17 @@ public struct LibraryKeys: Sendable, CustomStringConvertible, CustomDebugStringC
     /// The name of a file on the server. A plain hash would show which book it is.
     func name(ofFile sha256: String) -> String { hidden("file/\(sha256)") }
 
-    /// "1.<key id>.<base64>". Bound to its name, so the server cannot swap two records.
+    /// "<version>.<key id>.<base64>". Bound to its name, so the server cannot swap two records. Version 2 is packed, version 1 is not: for the
+    /// few that packing does not make smaller, and for those over `recordMax`, which are too large to send anyway.
     func seal(_ json: String, as name: String, iv: Data? = nil) throws -> String {
-        "1.\(keyId).\(try sealBox(records, Data(json.utf8), "folio/record/1/\(name)", iv).base64EncodedString())"
+        let plain = Data(json.utf8), packed = plain.count > recordMax ? nil : pack(plain), version = packed == nil ? 1 : 2
+        return "\(version).\(keyId).\(try sealBox(records, packed ?? plain, "folio/record/\(version)/\(name)", iv).base64EncodedString())"
     }
     func open(_ body: String, as name: String) throws -> String {
         let parts = body.split(separator: ".", omittingEmptySubsequences: false)
-        guard parts.count == 3, parts[0] == "1", parts[1] == keyId, !parts[2].isEmpty, let box = Data(base64Encoded: String(parts[2])) else { throw SealError() }
-        return String(decoding: try openBox(records, box, "folio/record/1/\(name)"), as: UTF8.self)
+        guard parts.count == 3, parts[0] == "1" || parts[0] == "2", parts[1] == keyId, !parts[2].isEmpty, let box = Data(base64Encoded: String(parts[2])) else { throw SealError() }
+        let inside = try openBox(records, box, "folio/record/\(parts[0])/\(name)")
+        return String(decoding: parts[0] == "2" ? try unpack(inside) : inside, as: UTF8.self)
     }
     func sealPart(_ plain: Data, of name: String, _ index: Int, _ parts: Int, iv: Data? = nil) throws -> Data {
         try sealBox(files, plain, "folio/file/1/\(name)/\(index)/\(parts)", iv)
@@ -61,6 +65,45 @@ private func sealBox(_ key: SymmetricKey, _ plain: Data, _ about: String, _ iv: 
 }
 private func openBox(_ key: SymmetricKey, _ box: Data, _ about: String) throws -> Data {
     do { return try AES.GCM.open(AES.GCM.SealedBox(combined: box), using: key, authenticating: Data(about.utf8)) } catch { throw SealError() }
+}
+
+// MARK: Packing, raw DEFLATE
+
+/// The most a record may open to. A sender holds a key of its own and could pack endless zeros.
+let recordMax = 4 * 1024 * 1024
+
+/// nil when it would not be smaller.
+private func pack(_ plain: Data) -> Data? {
+    guard plain.count > 1 else { return nil }
+    var out = Data(count: plain.count - 1)
+    let size = out.withUnsafeMutableBytes { to in
+        plain.withUnsafeBytes { from in
+            compression_encode_buffer(to.bindMemory(to: UInt8.self).baseAddress!, to.count, from.bindMemory(to: UInt8.self).baseAddress!, from.count, nil, COMPRESSION_ZLIB)
+        }
+    }
+    return size > 0 ? out.prefix(size) : nil
+}
+/// Refuses what is cut off or grows beyond `recordMax`.
+private func unpack(_ packed: Data) throws -> Data {
+    guard !packed.isEmpty else { throw SealError() }
+    let room = 64 * 1024, buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: room)
+    defer { buffer.deallocate() }
+    return try packed.withUnsafeBytes { from in
+        let source = from.bindMemory(to: UInt8.self).baseAddress!
+        var stream = compression_stream(dst_ptr: buffer, dst_size: room, src_ptr: source, src_size: from.count, state: nil)
+        guard compression_stream_init(&stream, COMPRESSION_STREAM_DECODE, COMPRESSION_ZLIB) == COMPRESSION_STATUS_OK else { throw SealError() }
+        defer { compression_stream_destroy(&stream) }
+        (stream.src_ptr, stream.src_size) = (source, from.count)
+        var out = Data()
+        while true {
+            (stream.dst_ptr, stream.dst_size) = (buffer, room)
+            let status = compression_stream_process(&stream, Int32(COMPRESSION_STREAM_FINALIZE.rawValue)), written = room - stream.dst_size
+            guard status != COMPRESSION_STATUS_ERROR, out.count + written <= recordMax else { throw SealError() }
+            out.append(buffer, count: written)
+            if status == COMPRESSION_STATUS_END { return out }
+            guard written > 0 else { throw SealError() }
+        }
+    }
 }
 
 // MARK: The owner's code

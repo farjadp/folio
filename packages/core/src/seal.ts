@@ -1,6 +1,7 @@
 /**
- * End-to-end encryption of what sync uploads, version 1. Only standard parts that WebCrypto and Apple's CryptoKit both
- * have: HKDF-SHA256, AES-256-GCM, HMAC-SHA256. Test vectors: fixtures/seal-v1.json.
+ * End-to-end encryption of what sync uploads. Only standard parts that WebCrypto and Apple's CryptoKit both have:
+ * HKDF-SHA256, AES-256-GCM, HMAC-SHA256. Records are packed first with raw DEFLATE, which browsers and Apple's systems
+ * have too. Test vectors: fixtures/seal-v1.json, and seal-v2.json for packed records.
  *
  * library key (32 random bytes, never uploaded in the clear)
  *   HKDF "folio/records/1" -> seals records       HKDF "folio/files/1" -> seals book files
@@ -116,13 +117,51 @@ export const recordKey = (keys: LibraryKeys, type: string, id: string) => hidden
 /** The name of a book file on the server. A plain hash would show which book it is. */
 export const fileKey = (keys: LibraryKeys, sha256: string) => hidden(keys, `file/${sha256}`);
 
-/** "1.<key id>.<base64>". Bound to its name, so the server cannot swap two records. */
-export const sealRecord = async (keys: LibraryKeys, key: string, json: string, iv?: Bytes) =>
-  `1.${keys.keyId}.${toBase64(await seal(keys.records, bytes(json), `folio/record/1/${key}`, iv))}`;
+/** The most a record may open to. A sender holds a key of its own and could pack endless zeros. */
+export const RECORD_MAX = 4 * 1024 * 1024;
+const pack = async (plain: Bytes) =>
+  new Uint8Array(await new Response(new Blob([plain]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());
+async function unpack(packed: Bytes): Promise<Bytes> {
+  const out: Uint8Array[] = [];
+  let size = 0;
+  try {
+    const reader = new Blob([packed]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+    for (let next = await reader.read(); !next.done; next = await reader.read()) {
+      size += next.value.length;
+      if (size > RECORD_MAX) {
+        void reader.cancel().catch(() => undefined);
+        break;
+      }
+      out.push(next.value);
+    }
+  } catch {
+    throw new SealError("damaged");
+  }
+  if (size > RECORD_MAX) throw new SealError("too large");
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const part of out) {
+    all.set(part, at);
+    at += part.length;
+  }
+  return all;
+}
+
+/**
+ * "<version>.<key id>.<base64>". Bound to its name, so the server cannot swap two records. Version 2 is packed, version 1
+ * is not: for the few that packing does not make smaller, and for those over RECORD_MAX, which are too large to send anyway.
+ */
+export async function sealRecord(keys: LibraryKeys, key: string, json: string, iv?: Bytes): Promise<string> {
+  const plain = bytes(json);
+  const packed = plain.length > RECORD_MAX ? plain : await pack(plain);
+  const [version, inside] = packed.length < plain.length ? [2, packed] : [1, plain];
+  return `${version}.${keys.keyId}.${toBase64(await seal(keys.records, inside, `folio/record/${version}/${key}`, iv))}`;
+}
 export async function openRecord(keys: LibraryKeys, key: string, body: string): Promise<string> {
   const [version, keyId, box, ...rest] = body.split(".");
-  if (version !== "1" || keyId !== keys.keyId || !box || rest.length) throw new SealError("sealed in another way or with another key");
-  return new TextDecoder().decode(await open(keys.records, fromBase64(box), `folio/record/1/${key}`));
+  if ((version !== "1" && version !== "2") || keyId !== keys.keyId || !box || rest.length) throw new SealError("sealed in another way or with another key");
+  const inside = await open(keys.records, fromBase64(box), `folio/record/${version}/${key}`);
+  return new TextDecoder().decode(version === "2" ? await unpack(inside) : inside);
 }
 
 /** Book files travel in parts, so an interrupted upload continues where it stopped. */

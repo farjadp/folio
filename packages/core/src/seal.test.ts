@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import v from "../fixtures/seal-v1.json";
+import v2 from "../fixtures/seal-v2.json";
 import {
-  fileKey, fromBase64, libraryKeys, newRecoveryCode, openPart, openRecord, partCount, readRecoveryCode, recordKey, SealError, sealPart,
+  fileKey, fromBase64, libraryKeys, newRecoveryCode, openPart, openRecord, partCount, readRecoveryCode, RECORD_MAX, recordKey, SealError, sealPart,
   sealRecord, toBase64, toHex, unwrapLibraryKey, wrapLibraryKey,
 } from "./index";
 
@@ -42,4 +43,27 @@ it("never seals the same text the same way twice, and the keys cannot be read ou
   expect(await sealRecord(keys, v.record.key, "{}")).not.toBe(await sealRecord(keys, v.record.key, "{}"));
   await expect(crypto.subtle.exportKey("raw", keys.records)).rejects.toThrow();
   expect(newRecoveryCode()).toMatch(/^([0-9A-HJKMNP-TV-Z]{5}-){4}[0-9A-HJKMNP-TV-Z]{5}$/);
+});
+
+it("packs a record when that makes it smaller, and opens what either side packed", async () => {
+  const keys = await libraryKeys(v2.keyId, hex(v2.libraryKeyHex));
+  expect(await recordKey(keys, v2.type, v2.id)).toBe(v2.key);
+  for (const c of v2.opens) expect(await openRecord(keys, v2.key, c.body), c.by).toBe(v2.json);
+  const mine = await sealRecord(keys, v2.key, v2.json);
+  expect(mine).toMatch(/^2\./);
+  const unpacked = await sealPart(keys, v2.key, 0, 1, new TextEncoder().encode(v2.json)); // The same box around the text as it is.
+  expect(mine.length).toBeLessThan(toBase64(unpacked).length);
+  expect(await openRecord(keys, v2.key, mine)).toBe(v2.json);
+  for (const text of ["", "{}", "é", "x".repeat(RECORD_MAX)]) expect(await openRecord(keys, v2.key, await sealRecord(keys, v2.key, text))).toBe(text);
+  // Too large to send. It must not look small enough to go, because nobody would open it.
+  const large = await sealRecord(keys, v2.key, "x".repeat(RECORD_MAX + 1));
+  expect(large).toMatch(/^1\./);
+  expect(large.length).toBeGreaterThan(1_500_000);
+});
+
+it("refuses a packed record that is damaged, endless or posing as another version", async () => {
+  const keys = await libraryKeys(v2.keyId, hex(v2.libraryKeyHex));
+  for (const c of v2.refused) await expect(openRecord(keys, v2.key, c.body), c.why).rejects.toThrow(SealError);
+  await expect(openRecord(keys, v2.key, v2.opens[0]!.body.replace(/^2/, "1"))).rejects.toThrow(SealError);
+  await expect(openRecord(keys, v2.key, v2.opens[0]!.body.replace(/^2/, "3"))).rejects.toThrow(SealError);
 });

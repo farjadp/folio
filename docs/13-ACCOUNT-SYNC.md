@@ -52,6 +52,8 @@ Changing the code does not change the library key. Someone with a stolen device 
 
 Titles, authors, notes, ink, margins, reading places, book files and device names (HKDF-SHA256, AES-256-GCM). Record ids and file hashes become HMAC names, because a plain hash would show which book it is.
 
+Records are packed before they are sealed (raw DEFLATE), because sealed text cannot be packed any more. The seal is `<version>.<key id>.<base64>`: version 2 is packed, version 1 is not and stays for records that packing would not make smaller. A device opens both. A record opens to 4 MB at most, so a stolen add code cannot send one that grows without end. Book files are not packed: PDF and EPUB already are.
+
 **The server still sees** how many records, files and devices there are, their sizes, when they change, which device is an extension, and, while it answers, the network address. Folio's code logs nothing and Cloudflare's request log is off in the configuration. Cloudflare itself sees the traffic, as any host does.
 
 The weak point is the **website**. Whoever controls the server that delivers the page could deliver code that reads the library after it is opened. The library key is stored so that a script cannot copy it, but the connection code is readable, because a connected device must be able to show it. Folio must not claim more than this.
@@ -129,7 +131,7 @@ The table with sources is in the [guide](../services/sync/README.md#free-limits)
 | Interrupted upload | Continues with the missing part | |
 
 - A first sync of more than about 49,000 records takes more than a day. It stops with `dayLimit`, waits until 00:00 UTC and continues. Another device sees a part of the library until then.
-- D1 stores a sealed stroke of 40 points in a 4 KB page by itself, so 41 MB of records take 83 MB. Compressing before sealing would make room; it needs a second seal version (`2.`) and is not built.
+- Packing halves the database. 20,000 made-up strokes of 40 points took 84 MB before and take 43 MB now; with coordinates of four digits, 43 and 22 MB. Packing and sealing them takes 2.2 s instead of 1.1 s on this Mac. A phone was not measured.
 - Cloudflare's limits were not reached for real. The error texts come from its documentation and are tested as words only.
 
 ## 6. Browser extension
@@ -206,7 +208,7 @@ All on one Mac on 2026-12-28. The table needs no Cloudflare account.
 
 | What | Command | Result |
 |---|---|---|
-| Contract, merge, encryption, codes | `npm test -w @folio/core` | 188 passed |
+| Contract, merge, encryption, codes | `npm test -w @folio/core` | 200 passed |
 | Engine with two and three devices, margins, items, notebooks, random histories; client, pictures, extension and server together | `npm test -w @folio/sync` | 97 passed |
 | The web reader's own database in Chromium, with a reload | `npm run test:browser -w @folio/sync` | 4 passed |
 | Web reader, end to end | `npm run e2e` | 19 of 20. "Search inside EPUB and PDF" also fails on `main` |
@@ -251,7 +253,7 @@ New packages, development only, pinned: `wrangler` 4.177.0 and `@cloudflare/work
 |---|---|---|
 | 1 | CSP of the public web reader (section 8, step 9) | Keep it closed. Sync on the web for people who build the reader themselves with their server's address; the iPad app has no such limit |
 | 2 | Turn on R2 in the owner's account and test book files there | Yes, before any app gets a screen for it. R2 may ask for a card |
-| 3 | Compress records before sealing | Yes, before the first real library, because the format is easier to change now |
+| 3 | Compress records before sealing | Decided by the owner on 2026-12-28 and built: seal version 2, section 3 |
 
 ## 12. Words for the website
 
