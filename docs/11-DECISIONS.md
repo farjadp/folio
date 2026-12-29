@@ -79,7 +79,7 @@ Xcode 27.3, simulators only. The suite has 21 UI tests; those written for the ot
 
 - pdf.js has fixed it (issue 16880, pull request 22521), but no release has the fix yet. `apps/web/scripts/pdf-worker.mjs` makes the same changes to the worker when the app is built. The build stops if they no longer fit. Delete the script when a release has the fix.
 - The test now also reads a small hand-written PDF with such a glyph, so it does not depend on the fonts of the machine.
-- 20 of 20 pass with Chromium 151 (Playwright build 1234). Not run with the build that Playwright 1.63.0 asks for (1243), which was not installed.
+- 20 of 20 pass with Chromium 153, the build Playwright 1.63.0 asks for (1243), and with Chromium 151 (1234). Without the fix the test fails on both.
 - Quotes saved from such a PDF before the fix keep the swapped letters. Their place on the page is right.
 
 ### S01 result, PDF part, 2026-12-28
