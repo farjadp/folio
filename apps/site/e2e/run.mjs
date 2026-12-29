@@ -24,7 +24,8 @@ const URL_ = `http://localhost:${server.address().port}`;
 const vite = await createVite({ root, logLevel: "error", server: { port: 0, host: "localhost" } });
 await vite.listen();
 const DEV = `http://localhost:${vite.httpServer.address().port}`;
-const browser = await chromium.launch();
+// FOLIO_CHROMIUM: a Chromium that is already here, instead of the build Playwright would download.
+const browser = await chromium.launch({ executablePath: process.env.FOLIO_CHROMIUM });
 console.log("Chromium", browser.version());
 
 const files = readdirSync(DIST, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name));
