@@ -217,7 +217,7 @@ All on one Mac on 2026-12-28. The table needs no Cloudflare account.
 | Contract, merge, encryption, codes | `npm test -w @folio/core` | 188 passed |
 | Engine with two and three devices, margins, items, notebooks, random histories; client, pictures, extension and server together | `npm test -w @folio/sync` | 97 passed |
 | The web reader's own database in Chromium, with a reload | `npm run test:browser -w @folio/sync` | 4 passed |
-| Web reader and server together, real browsers | `npm run e2e:sync -w @folio/web` | 15 of 15 |
+| Web reader and server together, real browsers | `npm run e2e:sync -w @folio/web` | 17 of 17 |
 | Address, CSP, typed codes, QR, words | `npm test -w @folio/web` | 26 passed |
 | Web reader, end to end | `npm run e2e -w @folio/web` | 19 of 21. "Search inside EPUB and PDF" fails on `main` too. "PRD 1, 4, 5, 6" and "INK-01" pass in some runs and fail in others, before this work too (4 and 5 of 10 runs failed on the build without it) |
 
@@ -226,7 +226,7 @@ All on one Mac on 2026-12-28. The table needs no Cloudflare account.
 - Three random tests, for notes, sheets and notebooks, run 60 to 300 histories on three devices with failing requests. They were also run once with 2,000 to 3,000 each. That had found one lost word, and one stroke that stayed hidden after an undo; both are fixed.
 - The merge and order cases, with sheets, items and notebooks, were also run in Swift by a throwaway program: 101 of 101 comparisons. The encryption values passed there earlier. **The connection cases have not been run in Swift.**
 
-- The web test builds the reader twice, with the address of its own proxy and without one. Behind the proxy stands the real Worker; the proxy cuts connections, loses answers and writes down what is sent. It covers: set-up from the page, a second browser with the same library, a database of version 1, offline and back, edit against delete, a removed browser, wrong codes, three lost answers, a server without R2, books from the extension (good, damaged, hostile), sheets and notebooks from a Node client that plays the iPad, pause, a new code, disconnect, erase, and a build without an address. Codes, titles and file names were looked for in all traffic and in the server's database, and not found.
+- The web test builds the reader twice, with the address of its own proxy and without one. Behind the proxy stands the real Worker; the proxy cuts connections, loses answers and writes down what is sent. It covers: set-up from the page, a second browser with the same library, a database of version 1, offline and back, edit against delete, a removed browser, wrong codes, three lost answers, a server without R2, books from the extension (good, damaged, hostile), sheets and notebooks from a Node client that plays the iPad, pause, a new code, disconnect, erase, a move to another server and back, and a build without an address. The two tests of the move failed before the fix: a note written at the other server was lost on the return, and sheets and notebooks stayed behind. Codes, titles and file names were looked for in all traffic and in the server's database, and not found.
 - The QR code was read by Apple's own reader (CIDetector): 26 of 26 texts, 5 to 213 bytes. A snapshot keeps it.
 
 **On Cloudflare, 2026-12-28.** Deployed with Wrangler to the owner's account, without R2, and tried with made-up data from Ontario; the database was in eastern North America. The test script is not in the repository.
@@ -253,6 +253,7 @@ New packages, development only, pinned: `wrangler` 4.177.0 and `@cloudflare/work
 - The web reader has not been connected to a server on Cloudflare yet, nor paired with the iPad app. No Swift and no extension in this branch. Notebooks were synced only between test libraries, never with the iPad's own tables.
 - Only Chromium was tested on the web, not Safari or Firefox. Safari may clear the storage of a site that is not visited for a week; what was synced comes back with the code.
 - The reader on the public site is built without an address, so it has no sync.
+- A library that moves to another server from the web takes sheets, items and notebooks along, but not the pictures in them: the web reader does not keep those files. They follow when the iPad connects there too. The same holds for books whose file was never opened in this browser.
 - A backup made in the web reader does not hold margins, sheets and notebooks from other devices. The settings page says so.
 - A file is held in memory while it is checked, so a book of several hundred megabytes may fail on a phone.
 - The engine reads the whole library for each sync. With 20,000 strokes an idle sync took 0.4 to 1.6 s on a busy Mac; phones are slower.
