@@ -1,5 +1,5 @@
 import {
-  FILE_PART, fileKey, joinProof, libraryKeys, newRecoveryCode, newToken, partCount, readConnection, sealRecord, setupValue, tokenHash, writeConnection, type Arrival,
+  FILE_PART, fileKey, joinProof, libraryKeys, newRecoveryCode, newToken, partCount, readConnection, sealRecord, setupValue, tokenHash, writeConnection, type Annotation, type Arrival,
   type LibraryKeys, type SheetAsset,
 } from "@folio/core";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -161,6 +161,58 @@ describe("connecting", () => {
       expect((await other.db.prepare("SELECT count(*) AS n FROM records").first())!.n).toBe(2);
       expect(d.library.picture()).toBe(picture);
       expect(await other.partNames()).toHaveLength(2);
+    } finally {
+      await other.stop();
+    }
+  });
+  it("takes along what this app cannot show, but nothing that the reader deleted", async () => {
+    const { d, code } = await first();
+    d.library.put("sheet", makeSheet("s1", "e-b1", "words on a sheet"));
+    d.library.put("sheetItem", makeItem("i1", "e-b1", "s1", { text: "in a box" }));
+    d.library.put("notebook", makeNotebook("n1"));
+    d.library.put("notebookPage", makePage("q1", "n1", "words in a notebook"));
+    d.library.put("book", makeBook("b2", {}, "cd".repeat(32)));
+    d.library.put("sheet", makeSheet("s2", "e-b2", "goes with its book"));
+    await d.sync.syncNow();
+    const web = await second(code, device("web", new MemoryLibrary(WITHOUT_SHEETS)));
+    const next = newRecoveryCode();
+    const other = await startServer(await setupValue(next));
+    try {
+      const line = writeConnection({ kind: "library", url: other.url, code: next });
+      await web.sync.disconnect();
+      web.library.remove("book", "b2"); // Not sent anywhere yet.
+      await web.sync.connect(line, { takeOver: true });
+      // The app may be closed right here.
+      expect((await web.make().syncNow()).phase).toBe("idle");
+      const phone = await second(line, device("iPhone"));
+      expect([...phone.library.rows.keys()].sort()).toEqual(["annotation/n1", "book/b1", "notebook/n1", "notebookPage/q1", "sheet/s1", "sheetItem/i1"]);
+      expect([...phone.library.entries.keys()]).toHaveLength(6);
+    } finally {
+      await other.stop();
+    }
+  });
+  it("keeps what was written elsewhere when it returns to the earlier server", async () => {
+    const { d, code } = await first();
+    d.library.put("annotation", makeNote("n2", "e-b1", "same everywhere"));
+    for (const text of ["second", "third"]) {
+      d.library.put("annotation", makeNote("n1", "e-b1", text, 1));
+      await d.sync.syncNow();
+    }
+    const next = newRecoveryCode();
+    const other = await startServer(await setupValue(next));
+    try {
+      await d.sync.disconnect();
+      await d.sync.connect(writeConnection({ kind: "library", url: other.url, code: next }), { takeOver: true });
+      d.library.put("annotation", makeNote("n1", "e-b1", "written at the other server", 5));
+      await d.sync.syncNow();
+      await d.sync.disconnect();
+      await d.sync.connect(code, { takeOver: true });
+      await d.sync.syncNow();
+      const notes = () => d.library.all<Annotation>("annotation").map((a) => a.personalText).sort();
+      // What did not change is not doubled.
+      expect([notes(), d.library.all("book").length]).toEqual([["same everywhere", "third", "written at the other server"], 1]);
+      const phone = await second(code, device("iPhone"));
+      expect(phone.library.picture()).toBe(d.library.picture());
     } finally {
       await other.stop();
     }

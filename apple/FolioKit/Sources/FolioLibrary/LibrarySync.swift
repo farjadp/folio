@@ -87,8 +87,7 @@ extension Library: LibraryStore, FileStore {
         }
 
         if batch.startOver {
-            try database.execute("DELETE FROM syncDeletions; DELETE FROM syncUploaded;")
-            for (key, entry) in try load(only: nil).entries where entry.deleted || entry.data == nil { try database.rows("DELETE FROM syncEntries WHERE key = ?", [key]) }
+            try database.execute("DELETE FROM syncEntries; DELETE FROM syncDeletions; DELETE FROM syncUploaded;")
         }
         for (key, entry) in batch.entries {
             if let e = entry {

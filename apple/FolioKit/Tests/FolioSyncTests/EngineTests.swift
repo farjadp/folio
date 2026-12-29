@@ -268,7 +268,9 @@ final class EngineTests: XCTestCase {
         server = MemoryServer()
         var batch = SyncBatch()
         batch.startOver = true
-        batch.state = SyncState(server: "t", library: "", device: "ipad")
+        let snapshot = try await ipad.library.load(only: nil)
+        batch.entries = waitingRows(snapshot, snapshot.state!, ipad.library, keys, "ipad again")
+        batch.state = SyncState(server: "t", library: "", device: "ipad again")
         _ = try await ipad.library.commit(batch)
         _ = try await ipad.sync()
         let third = try await unit("third", MemoryLibrary())

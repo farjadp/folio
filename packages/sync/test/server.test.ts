@@ -43,11 +43,12 @@ describe("records", () => {
   });
   it("sent by many devices at once end in one order without gaps", async () => {
     const { api, library } = await join();
-    await Promise.all(Array.from({ length: 12 }, (_, d) => api.push(library, Array.from({ length: 20 }, (_, i) => change(d * 20 + i)))));
+    const sent = await Promise.all(Array.from({ length: 12 }, (_, d) => api.push(library, Array.from({ length: 20 }, (_, i) => change(d * 20 + i)))));
     const versions = (await api.pull(library, 0)).items.map((r) => r.version);
     expect(versions).toEqual(Array.from({ length: 240 }, (_, i) => i + 1));
     // One record, twelve writers: exactly one wins.
-    const wins = (await Promise.all(Array.from({ length: 12 }, (_, d) => api.push(library, [change(0, 1, `from ${d}`)])))).filter(([r]) => r!.ok);
+    const { version } = sent[0]![0]!; // Not always 1: any of the devices can be first.
+    const wins = (await Promise.all(Array.from({ length: 12 }, (_, d) => api.push(library, [change(0, version, `from ${d}`)])))).filter(([r]) => r!.ok);
     expect(wins).toHaveLength(1);
   });
   it("come in pages, large ones too", async () => {

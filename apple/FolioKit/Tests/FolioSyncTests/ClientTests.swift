@@ -189,6 +189,56 @@ final class ClientTests: XCTestCase {
         try await same(d, other)
     }
 
+    /// Rows that wait beside the library may be nowhere else. But what the reader deleted must not appear on the new server.
+    func testWhatThisAppCannotShowGoesAlongToAnotherServer() async throws {
+        let (d, code, _) = try await first()
+        _ = try await ts("connect", ["code": code])
+        try await tsPut(.notebook, makeNotebook("nb"))
+        try await tsPut(.notebookPage, makePage("p1", "nb", "words in a notebook", at: minute(1)))
+        try await tsPut(.ink, makeStroke("future", "e-b1").with("tool", .string("brush")))
+        try await tsPut(.book, makeBook("b2", sha256: String(repeating: "cd", count: 32)))
+        try await tsPut(.ink, makeStroke("gone", "e-b2").with("tool", .string("brush")))
+        try await tsSync()
+        _ = await d.run()
+        let host2 = Host(url: try await host.text("another"))
+        let code2 = Connection.library(url: host2.url, code: try await host2.text("code")).text
+        try await d.sync.disconnect()
+        try await d.library.remove(.book, "b2") // Not sent anywhere yet.
+        try await d.sync.connect(code2, takeOver: true)
+        try await d.restart() // The app may be closed right here.
+        _ = await d.run()
+        _ = try await host2.ask("connect", ["name": "web", "code": code2])
+        _ = try await host2.ask("sync", ["name": "web"])
+        let there = (try await host2.ask("rows", ["name": "web"]) as! [[String: Any]]).map { $0["key"] as! String }.sorted()
+        XCTAssertEqual(there, ["annotation/n1", "book/b1", "ink/future", "notebook/nb", "notebookPage/p1"])
+        let waiting = try await d.library.load(only: nil).entries.keys.filter { $0 == "ink/gone" }
+        XCTAssertEqual(waiting, [])
+    }
+    func testReturningToAnEarlierServerKeepsWhatWasWrittenElsewhere() async throws {
+        let (d, code, _) = try await first()
+        try await d.library.put(.annotation, makeNote("n2", "e-b1", "same everywhere"))
+        for text in ["second", "third"] {
+            try await d.library.put(.annotation, makeNote("n1", "e-b1", text, at: 1))
+            _ = await d.run()
+        }
+        let old = try await d.library.syncState()!.device
+        let host2 = Host(url: try await host.text("another"))
+        try await d.sync.disconnect()
+        try await d.sync.connect(Connection.library(url: host2.url, code: try await host2.text("code")).text, takeOver: true)
+        let new = try await d.library.syncState()!.device
+        XCTAssertNotEqual(new, old)
+        try await d.library.put(.annotation, makeNote("n1", "e-b1", "written at the other server", at: 5))
+        _ = await d.run()
+        try await d.sync.disconnect()
+        try await d.sync.connect(code, takeOver: true)
+        _ = await d.run()
+        let texts = try await d.library.annotations().map(\.personalText).sorted(), books = try await d.library.books().count
+        XCTAssertEqual(texts, ["same everywhere", "third", "written at the other server"])
+        XCTAssertEqual(books, 1)
+        let phone = try await second(code)
+        try await same(d, phone)
+    }
+
     // MARK: Devices and codes
 
     func testARemovedDeviceStopsAndKeepsItsLibrary() async throws {

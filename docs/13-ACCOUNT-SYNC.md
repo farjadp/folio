@@ -44,7 +44,7 @@ From the code each device derives, by HKDF, two unrelated values: one opens the 
 | Code and all devices lost | What is on the server cannot be opened by anyone. A new setup value in `OWNER` lets the owner start again; Folio asks before the old data goes (`inUse`, then `replace`) |
 | Device lost or stolen | Remove it from the list, then change the code. Its token stops at once and the old code connects nobody. What it had already downloaded stays readable on it |
 | Code changed on another device | Connected devices stay connected. They say that the code has changed instead of showing the old one |
-| Library meets another server | Folio asks first (`otherServer`, then `takeOver`) |
+| Library meets another server | Folio asks first (`otherServer`, then `takeOver`). Rows that wait beside the library, because this app cannot show them or their book is missing, go along. The device gets a new id: with the old one, a server used before would take new edits for old ones |
 
 Changing the code does not change the library key. Someone with a stolen device *and* access to the Cloudflare account could read new data. For a new key: delete everything on the server and connect again.
 
@@ -207,7 +207,7 @@ All on one Mac on 2026-12-28. The table needs no Cloudflare account.
 | What | Command | Result |
 |---|---|---|
 | Contract, merge, encryption, codes | `npm test -w @folio/core` | 188 passed |
-| Engine with two and three devices, margins, items, notebooks, random histories; client, pictures, extension and server together | `npm test -w @folio/sync` | 95 passed |
+| Engine with two and three devices, margins, items, notebooks, random histories; client, pictures, extension and server together | `npm test -w @folio/sync` | 97 passed |
 | The web reader's own database in Chromium, with a reload | `npm run test:browser -w @folio/sync` | 4 passed |
 | Web reader, end to end | `npm run e2e` | 19 of 20. "Search inside EPUB and PDF" also fails on `main` |
 

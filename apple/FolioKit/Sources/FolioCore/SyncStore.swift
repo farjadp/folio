@@ -118,8 +118,7 @@ public struct RowChange: Sendable {
 }
 
 public struct SyncBatch: Sendable {
-    /// Clears entries, deletions and the uploaded list first: another server. Rows that wait beside the library exist nowhere else on this
-    /// device, so their entries stay and are offered to the new server.
+    /// Another server: clears all entries, deletions and the uploaded list first, then writes `entries`.
     public var startOver = false
     public var state: SyncState?
     public var entries: [(key: LocalKey, entry: Entry?)] = []

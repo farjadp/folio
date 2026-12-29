@@ -233,9 +233,11 @@ public actor FolioSync {
         do { c.key = try unwrapLibraryKey(answer.info.wrappedKey, code: code, keyId: answer.info.keyId) } catch { throw RemoteError(.damaged, "key") }
         let keys = c.keys!
 
-        let device = try await ownName(state)
+        // Counting starts again on another server. Under the old name, one used before would take new edits for old ones.
+        let device = isOther ? UUID().uuidString.lowercased() : try await ownName(state)
         var batch = SyncBatch()
         batch.startOver = isOther
+        if isOther, let state { batch.entries = waitingRows(try await library.load(only: nil), state, library, keys, device) }
         if var state, !isOther {
             (state.on, state.device) = (true, device)
             batch.state = state
@@ -244,6 +246,8 @@ public actor FolioSync {
             batch.state = SyncState(server: answer.server, library: "", device: device)
         }
         _ = try await library.commit(batch)
+        // Stopped before this, the next connection finds a name without its mark and makes one more.
+        if isOther { try keepName(device) }
         // Replaced only now, so that a failure leaves the earlier connection as it was.
         let before = try saved()
         try setSecret(connection, c)
@@ -279,9 +283,12 @@ public actor FolioSync {
             _ = try await options.library.commit(batch)
         }
         // Last: stopped before this, the next start makes one more name, and nothing is lost.
-        try setSecret(deviceName, new)
-        try options.library.setDeviceMark(new)
+        try keepName(new)
         return new
+    }
+    private func keepName(_ device: String) throws {
+        try setSecret(deviceName, device)
+        try options.library.setDeviceMark(device)
     }
 
     // MARK: Codes and devices

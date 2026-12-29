@@ -129,6 +129,18 @@ private final class Work {
     }
 }
 
+/// For a library that moves to another server: the rows that only wait beside it, for their book or for an app that can show them. They may be
+/// nowhere else, so they are offered there like the rows of the library itself. Not those that the reader deleted, alone or with their book.
+func waitingRows(_ snapshot: Snapshot, _ state: SyncState, _ store: LibraryStore, _ keys: LibraryKeys, _ device: String) -> [(LocalKey, Entry?)] {
+    let work = Work(snapshot, state, store)
+    return work.entries.compactMap { k, e in
+        guard !e.deleted, let data = e.data, work.rows[k] == nil, !work.deletions.contains(k), work.deletedAround(e) == nil else { return nil }
+        var next = Entry(type: e.type, id: e.id, name: keys.name(ofRecord: e.type.rawValue, e.id), edition: e.edition, sheet: e.sheet, clock: [device: 1], rev: 1, at: e.at, by: device)
+        (next.dirty, next.data) = (true, data)
+        return (k, next)
+    }
+}
+
 struct Report: Equatable, Sendable {
     var pulled = 0
     var pushed = 0
