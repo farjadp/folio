@@ -80,12 +80,28 @@ final class NotebookLibraryTests: XCTestCase {
             let none = try await library.notebooks()
             XCTAssertEqual(none, [])
             try await fill(library)
-            XCTAssertEqual(try RawDatabase(file).rows("PRAGMA user_version"), [["5"]])
+            XCTAssertEqual(try RawDatabase(file).rows("PRAGMA user_version"), [["6"]])
             XCTAssertEqual(try RawDatabase(file).rows("PRAGMA integrity_check"), [["ok"]])
             XCTAssertEqual(try RawDatabase(file).rows("PRAGMA foreign_key_check"), [])
             XCTAssertEqual(try dump(file, has), before, name)
             for asset in try await library.sheetItems().compactMap(\.asset) { XCTAssertTrue(FileManager.default.fileExists(atPath: library.file(of: asset).path)) }
         }
+    }
+
+    /// Version 5 had the notebooks and no server yet.
+    func testVersionFiveKeepsItsNotebooks() async throws {
+        try await fill(library())
+        let file = root.appendingPathComponent("library/folio.sqlite"), before = try dump()
+        do {
+            let old = try Database(url: file)
+            for table in ["syncEntries", "syncDeletions", "syncUploaded", "syncMeta"] { try old.execute("DROP TABLE \(table)") }
+            try old.execute("PRAGMA user_version = 5")
+        }
+        let pages = try await library().notebookPages()
+        XCTAssertEqual(pages.count, 2)
+        XCTAssertEqual(try RawDatabase(file).rows("PRAGMA user_version"), [["6"]])
+        XCTAssertEqual(try RawDatabase(file).rows("PRAGMA integrity_check"), [["ok"]])
+        XCTAssertEqual(try dump(), before)
     }
 
     func testABackupOfVersionFourComesBackWhole() async throws {

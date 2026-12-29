@@ -1,9 +1,9 @@
 name: ipad
 on:
   push:
-    paths: ["apple/**", "packages/core/fixtures/**", ".github/workflows/ipad.yml"]
+    paths: ["apple/**", "packages/core/**", "packages/sync/**", "services/sync/**", ".github/workflows/ipad.yml"]
   pull_request:
-    paths: ["apple/**", "packages/core/fixtures/**", ".github/workflows/ipad.yml"]
+    paths: ["apple/**", "packages/core/**", "packages/sync/**", "services/sync/**", ".github/workflows/ipad.yml"]
 permissions:
   contents: read
 jobs:
@@ -12,7 +12,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: swift test --package-path apple/FolioKit
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # With the server of services/sync beside it, so that the client tests run too.
+      - run: node packages/sync/test/with-host.mjs swift test --package-path apple/FolioKit
   app:
     runs-on: macos-26
     timeout-minutes: 40
@@ -29,7 +35,8 @@ jobs:
           set -o pipefail
           xcodebuild -version
           id=$(xcrun simctl list devices available | grep -m1 "$DEVICE" | grep -oE "[0-9A-F-]{36}")
-          xcodebuild test -project apple/Folio.xcodeproj -scheme Folio -destination "id=$id" -resultBundlePath result.xcresult | grep -E "error:|warning:|Test Case|\*\*|failed|XCTAssert" 
+          npm ci
+          node packages/sync/test/with-host.mjs xcodebuild test -project apple/Folio.xcodeproj -scheme Folio -destination "id=$id" -resultBundlePath result.xcresult | grep -E "error:|warning:|Test Case|\*\*|failed|XCTAssert" 
       - name: Collect screenshots
         if: always()
         run: xcrun xcresulttool export attachments --path result.xcresult --output-path shots

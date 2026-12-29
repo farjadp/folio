@@ -712,6 +712,24 @@ describe("the browser extension", () => {
     expect((await server.db.prepare("SELECT count(*) AS n FROM arrivals").first())!.n).toBe(0);
     await expect(api.finish("5".repeat(64), "1.a.b", 1)).rejects.toEqual(problem("notUploaded"));
   });
+  it("keeps a book that a newer extension sealed, until an update can open it", async () => {
+    const { d } = await first();
+    const c = readConnection(await d.sync.addExtension("Chrome"));
+    if (c?.kind !== "add") throw new Error("not an add code");
+    const keys = await libraryKeys(c.device.replaceAll("-", "").slice(0, 16), Uint8Array.from(c.key.match(/../g)!, (x) => parseInt(x, 16)));
+    const key = await fileKey(keys, "12".repeat(32));
+    const api = remote(server.url, c.token).sender;
+    await api.put(key, 0, new Uint8Array(37));
+    await api.finish(key, `3.${keys.keyId}.AAAA`, 1);
+    expect(await d.sync.syncNow()).toMatchObject({ phase: "idle", arrivalsWaiting: 1 });
+    const kept = async () => (await server.db.prepare("SELECT body FROM arrivals").all()).results.map((r) => String(r.body));
+    expect(await kept()).toHaveLength(1);
+    // And today's extension seals so that yesterday's app can open it.
+    const ext = sender();
+    await ext.connect(await d.sync.addExtension("Edge"));
+    await ext.add(pdf("one"), about);
+    expect((await kept()).map((b) => b[0]).sort()).toEqual(["1", "3"]);
+  });
   it("hands a book to the web reader on this computer without any server", async () => {
     const page = Object.assign(new EventTarget(), {
       location: { origin: "https://reader.example" },

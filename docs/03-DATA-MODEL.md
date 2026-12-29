@@ -54,13 +54,21 @@ Built on the iPad (ADR50). The types are in `packages/core/src/types.ts`, the ru
 - A page is the paper of a sheet: the same units, and it grows downwards when it is full. Its ink is a `SheetStroke` and its items are `SheetItem`, with the notebook as `editionId` and the page as `sheetId`. They have tables of their own.
 - `order` may be a fraction. Putting a page between two others changes one record. When no number fits between two neighbours, the row is numbered again.
 - `cover` and `paperStyle` are any string. An unknown one is kept, and shown as navy and as plain paper.
-- A deleted notebook has `deletedAt`. It can be brought back for 30 days; then it goes with its pages when the library opens. A page that was put away has `folded`, and stays until the reader erases it.
+- A deleted notebook has `deletedAt`. It can be brought back for 30 days; then it goes with its pages when the library opens, or, while a server is connected, after a complete sync, so that a device that brought it back is heard first. A page that was put away has `folded`, and stays until the reader erases it.
 - `NotebookPlace` is the last page and the last use. It is apart from the notebook, so opening one never looks newer than a new name.
 - Database version 5 adds the tables `notebooks`, `notebookPages`, `notebookPlaces`, `notebookInk` and `notebookItems` and changes no old table. A backup carries them as optional keys of the same names, and its version stays 1. Older code opens such a backup and leaves the notebooks out. A backup that this older code writes again has no notebooks.
 
 ### Notebooks and sync
 
-The contract and the client in `packages/` carry all five tables, one record per row. No app is connected yet. Rules, and what the iPad has to do: [13](13-ACCOUNT-SYNC.md), sections 4 and 8. They go further than "the newest `updatedAt` wins": fields are joined, and two texts of one page both stay.
+The contract, both clients and the iPad carry all five tables, one record per row. The web reader has no notebooks yet: it keeps the rows and passes them on. Rules: [13](13-ACCOUNT-SYNC.md), sections 4 and 8. They go further than "the newest `updatedAt` wins": fields are joined, and two texts of one page both stay.
+
+## Sync
+
+Built on the iPad and iPhone (ADR56), described in [13-ACCOUNT-SYNC](13-ACCOUNT-SYNC.md).
+
+- Database version 6 adds tables for sync and changes no old table. They stay empty until a server is connected.
+- A row that sync writes keeps the fields this version does not know. `Annotation.conflictOf` and `Book.source` are optional and new.
+- Sync state and keys are not in a backup. A restored library compares itself with the server as a new device does.
 
 ## Locator examples
 

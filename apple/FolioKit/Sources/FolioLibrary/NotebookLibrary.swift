@@ -23,41 +23,41 @@ extension Library {
         try database.rows("""
         INSERT INTO notebookPlaces (notebookId, updatedAt, json) VALUES (?, ?, ?)
         ON CONFLICT (notebookId) DO UPDATE SET updatedAt = excluded.updatedAt, json = excluded.json WHERE excluded.updatedAt >= updatedAt
-        """, [place.notebookId, place.updatedAt, encode(place)])
+        """, [place.notebookId, place.updatedAt, text(of: place, over: "SELECT json FROM notebookPlaces WHERE notebookId = ?", place.notebookId)])
     }
 
     /// For good, with every page. The app first only marks a notebook as deleted.
-    public func deleteNotebook(_ id: String) throws { try database.rows("DELETE FROM notebooks WHERE id = ?", [id]) }
+    public func deleteNotebook(_ id: String) throws { try remove(.notebook, "notebooks", [id]) }
     /// For good, with its ink and what was placed on it.
-    public func deleteNotebookPage(_ id: String) throws { try database.rows("DELETE FROM notebookPages WHERE id = ?", [id]) }
+    public func deleteNotebookPage(_ id: String) throws { try remove(.notebookPage, "notebookPages", [id]) }
 
     public func changeNotebookInk(add: [SheetStroke], remove: [String]) throws {
         try database.transaction {
-            for id in remove { try database.rows("DELETE FROM notebookInk WHERE id = ?", [id]) }
+            try removeRows(.notebookInk, "notebookInk", remove)
             for stroke in add { try putOnPage("notebookInk", stroke.id, stroke.editionId, stroke.sheetId, stroke) }
         }
     }
     public func changeNotebookItems(add: [SheetItem], remove: [String]) throws {
         try database.transaction {
-            for id in remove { try database.rows("DELETE FROM notebookItems WHERE id = ?", [id]) }
+            try removeRows(.notebookItem, "notebookItems", remove)
             for item in add { try putOnPage("notebookItems", item.id, item.editionId, item.sheetId, item) }
         }
     }
 
     private func put(_ notebook: Notebook) throws {
-        try database.rows("INSERT INTO notebooks (id, json) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET json = excluded.json", [notebook.id, encode(notebook)])
+        try database.rows("INSERT INTO notebooks (id, json) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET json = excluded.json", [notebook.id, text(of: notebook, over: "SELECT json FROM notebooks WHERE id = ?", notebook.id)])
     }
     private func put(_ page: NotebookPage) throws {
         try database.rows("""
         INSERT INTO notebookPages (id, notebookId, json) VALUES (?, ?, ?)
         ON CONFLICT (id) DO UPDATE SET notebookId = excluded.notebookId, json = excluded.json
-        """, [page.id, page.notebookId, encode(page)])
+        """, [page.id, page.notebookId, text(of: page, over: "SELECT json FROM notebookPages WHERE id = ?", page.id)])
     }
-    private func putOnPage(_ table: String, _ id: String, _ notebookId: String, _ pageId: String, _ value: some Encodable) throws {
+    private func putOnPage(_ table: String, _ id: String, _ notebookId: String, _ pageId: String, _ value: some Codable) throws {
         try database.rows("""
         INSERT INTO \(table) (id, notebookId, pageId, json) VALUES (?, ?, ?, ?)
         ON CONFLICT (id) DO UPDATE SET notebookId = excluded.notebookId, pageId = excluded.pageId, json = excluded.json
-        """, [id, notebookId, pageId, encode(value)])
+        """, [id, notebookId, pageId, text(of: value, over: "SELECT json FROM \(table) WHERE id = ?", id)])
     }
 
     // MARK: Backup

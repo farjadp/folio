@@ -21,11 +21,42 @@ final class NotebookShelf {
 
     init(app: AppModel) { self.app = app }
 
-    func load(from library: Library) async throws {
-        notebooks = try await library.notebooks()
-        pages = Dictionary(try await library.notebookPages().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        places = Dictionary(try await library.notebookPlaces().map { ($0.notebookId, $0) }, uniquingKeysWith: { a, _ in a })
-        items = Dictionary(grouping: try await library.notebookItems(), by: \.sheetId)
+    /// Everything the library has of notebooks, read before anything of it is shown.
+    struct Content {
+        let notebooks: [Notebook], pages: [NotebookPage], places: [NotebookPlace], items: [SheetItem]
+        init(_ library: Library) async throws {
+            notebooks = try await library.notebooks()
+            pages = try await library.notebookPages()
+            places = try await library.notebookPlaces()
+            items = try await library.notebookItems()
+        }
+    }
+    func show(_ new: Content) {
+        let old = open.flatMap { pages[$0.pageId] }
+        notebooks = new.notebooks
+        pages = Dictionary(new.pages.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        places = Dictionary(new.places.map { ($0.notebookId, $0) }, uniquingKeysWith: { a, _ in a })
+        items = Dictionary(grouping: new.items, by: \.sheetId)
+        guard let open else { return }
+        // Another device may have deleted the open notebook, or put its open page away. Nothing is written here: nobody has moved.
+        let row = pages(of: open.id)
+        guard let notebook = notebook(open.id), notebook.deletedAt == nil, let first = row.first else {
+            self.open = nil
+            return app.say("This notebook was removed", "It was removed on another of your devices.")
+        }
+        if !row.contains(where: { $0.id == open.pageId }) { open.follow(to: (row.last { $0.order <= old?.order ?? 0 } ?? first).id) }
+    }
+    /// After sync brought ink or items into the open notebook.
+    func redrawInk() async {
+        while let open {
+            let now = app.edits
+            guard let lines = try? await app.settled()?.notebookInk(of: open.id), self.open === open else { return }
+            if now == app.edits, !open.ink.isWriting {
+                open.ink.load(lines.map(Line.init))
+                return open.ink.loadItems(items(of: open.id))
+            }
+            await app.waitForHand()
+        }
     }
 
     // MARK: Looking
@@ -248,6 +279,12 @@ final class OpenNotebook {
         ink.chosen = nil
         pageId = page
         shelf.keepPlace(self)
+    }
+    /// The page that was open is gone.
+    func follow(to page: String) {
+        ink.end()
+        ink.chosen = nil
+        pageId = page
     }
     func neighbour(forward: Bool) -> NotebookPage? {
         let row = pages, i = index + (forward ? 1 : -1)

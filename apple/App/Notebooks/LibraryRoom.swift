@@ -140,7 +140,10 @@ struct NotebookShelfView: View {
         .confirmationDialog("Erase this notebook?", isPresented: Binding { erasing != nil } set: { if !$0 { erasing = nil } }, titleVisibility: .visible, presenting: erasing) { notebook in
             Button("Erase for good", role: .destructive) { shelf.erase(notebook) }
             Button("Cancel", role: .cancel) {}
-        } message: { Text("“\($0.title)” and all its pages are erased now. This cannot be undone.") }
+        } message: {
+            Text("“\($0.title)” and all its pages are erased now. This cannot be undone.")
+                + Text(verbatim: app.server.isConnected ? " " + String(localized: "It is removed from your other devices too.") : "")
+        }
     }
 
     // MARK: Head
@@ -165,7 +168,7 @@ struct NotebookShelfView: View {
             NotebookCoverView(title: String(localized: "My notebook"), cover: .navy, direction: systemDirection).frame(width: 120)
                 .shadow(color: .black.opacity(0.22), radius: 7, y: 5)
             Text("A notebook of your own").font(.folio(24, .semibold)).foregroundStyle(Palette.ink)
-            Text("For a language, a class, or anything that belongs to no book. Write with the Pencil or type. It stays on this device.")
+            Text("For a language, a class, or anything that belongs to no book. Write with the Pencil or type. It stays on your devices.")
                 .font(.folio(16)).foregroundStyle(Palette.muted).multilineTextAlignment(.center).frame(maxWidth: 440)
             addButton
         }
@@ -353,6 +356,7 @@ struct NotebookForm: View {
             .onAppear { isNaming = notebook == nil }
         }
         .tint(Palette.ink)
+        .holdsSync(app)
     }
 
     private func save() {

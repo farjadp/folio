@@ -176,6 +176,7 @@ struct CoverStudio: View {
         }
         .tint(Palette.ink)
         .modifier(PageSheet())
+        .holdsSync(model)
         .interactiveDismissDisabled(work != nil || !art.isEmpty)
         .onAppear { if name.isEmpty { begin() } }
         .onDisappear { work?.cancel() }

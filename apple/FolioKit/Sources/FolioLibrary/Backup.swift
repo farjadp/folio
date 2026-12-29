@@ -2,7 +2,11 @@ import CryptoKit
 import FolioCore
 import Foundation
 
-public enum BackupError: Error, Equatable, Sendable { case notFolio, newerVersion, damaged }
+public enum BackupError: Error, Equatable, Sendable { 
+    case notFolio, newerVersion, damaged
+    /// So many books are only on the reader's server. A backup without them could not be restored.
+    case missingFiles(Int)
+}
 
 /// manifest.json at the root of the .folio zip. Same shape as packages/core/src/backup.ts.
 struct BackupManifest: Codable {

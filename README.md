@@ -20,7 +20,7 @@ Folio is a private iPad-first, offline-first reading app. Read. Think. Write. Re
 10. [Backlog and roadmap](docs/10-ROADMAP.md)
 11. [Decision records](docs/11-DECISIONS.md)
 12. [Complete feature register](docs/12-FEATURE-REGISTER.md)
-13. [Your own sync server](docs/13-ACCOUNT-SYNC.md), optional
+13. [Several devices and your own sync server](docs/13-ACCOUNT-SYNC.md), optional
 14. [Website and one look](docs/14-SITE-AND-LOOK.md)
 
 Start with the feasibility spikes, not the entire backlog. Read [AGENTS.md](AGENTS.md) before editing code. English is used for engineering and agent compatibility; Persian and English are both product requirements. No repository, deployment target or LingOS API was supplied. Stack and contracts are proposals. Implementation status is below.
@@ -31,12 +31,12 @@ Start with the feasibility spikes, not the entire backlog. Read [AGENTS.md](AGEN
 |---|---|---|
 | `packages/core` | Shared data contract: locators, search normalization, backup and export formats | Built, unit tested |
 | `apps/web` | Offline web reader for PDF and EPUB | Built, tested in Chromium only |
-| `apps/site` | Website in Persian and English, with the web reader under `/read/`. Screens for connecting your own sync server are interface only | Built, tested in Chromium only. Not deployed |
+| `apps/site` | Website in Persian and English, with the web reader under `/read/`. Its screens for connecting a sync server are a preview; the real ones are in the reader and the apps | Built, tested in Chromium only. Not deployed |
 | `packages/core/fixtures` | JSON cases that the Swift code must pass too | Ready |
-| `packages/sync` | Sync client for web and extension: connection, queue, merge, files, adding a book | Built, tested on one computer. Used by the web reader |
+| `packages/sync` | Sync client for web and extension: connection, queue, merge, files, adding a book | Built, tested on one computer. Used by the web reader and the extension |
 | `services/sync` | Optional sync server for one owner, in their own free Cloudflare account ([guide](services/sync/README.md)) | Built, tested locally and once on Cloudflare, without book files |
 | `apple/` | One app for iPad and iPhone, for PDF and EPUB: reading, notes, handwriting, statistics, optional AI. macOS comes later | Built. Tested on simulators only |
-| `apps/extension` | Chrome extension: one click sends the open PDF or EPUB to the library ([guide](apps/extension/README.md)) | Built, tested in Chromium against a local server. **Not useful yet:** no app can make the add code or pick up the books |
+| `apps/extension` | Chrome extension: one click sends the open PDF or EPUB to the library ([guide](apps/extension/README.md)) | Built, tested in Chromium against a local server. It needs your own server with R2; the apps make its add code and pick up the books. Not in the Chrome Web Store |
 
 ### See it on your computer
 
@@ -63,6 +63,12 @@ To run it on your own iPad or iPhone: connect it, choose it as the destination, 
 
 ```bash
 swift test --package-path apple/FolioKit   # contract, import and storage tests
+```
+
+The client against the real server, and against the web app's client, on this Mac and without an account:
+
+```bash
+node packages/sync/test/with-host.mjs swift test --package-path apple/FolioKit --filter ClientTests
 ```
 
 The handwriting font is not in the repository; the app works without it. See `apple/App/Hand/README.md`.
@@ -98,8 +104,10 @@ PDF and EPUB reading in both directions, search, bookmarks, highlights, underlin
 
 **On the iPhone** one page is open at a time. Drag to turn, or tap the outer edge. Pinch or tap twice to enlarge: then the finger moves the page first, and turns it when the line has ended. Tap the middle to hide the bars. The margin opens over the page while the phone is upright. The pen asks once before the finger may draw (ADR42).
 
+**Several devices, optional.** In Settings, "Your own server" connects the iPad and iPhone to a small server that you run in your own free Cloudflare account ([how](services/sync/README.md)). Books, notes, notebooks, handwriting, margins, covers and reading places are then the same on all of them. Everything is sealed on the device first; the server cannot read it. Folio is complete without it (ADR56). Tested on simulators with the server on the same Mac, not yet with real devices and Cloudflare.
+
 ### Not supported on the iPad and iPhone yet
-Handwriting on EPUB text itself (ADR46), arrows between the page and the margin, margins in the Markdown and JSON export, links from a notebook to a place in a book, music, sync, encrypted backups. A PDF with a password is refused. Nothing has been tested on a real iPad or iPhone, or with a real Apple Pencil.
+Handwriting on EPUB text itself (ADR46), arrows between the page and the margin, margins in the Markdown and JSON export, links from a notebook to a place in a book, music, sync of collections, statistics and settings, encrypted backups. A PDF with a password is refused. Nothing has been tested on a real iPad or iPhone, or with a real Apple Pencil.
 
 ### Not supported in the web reader
 Ink on EPUB (waits for spike S03), page curl, two PDF pages side by side, sound, dictionary, encrypted backups, password-protected PDFs and any file with DRM. Sync works only in a reader that you build with the address of [your own server](services/sync/README.md); margins, sheets and notebooks from the iPad are kept and passed on, but not shown. Real Apple Pencil, Safari and Firefox have not been tested.

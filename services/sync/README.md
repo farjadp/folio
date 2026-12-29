@@ -20,7 +20,7 @@ The web reader may talk only to the address it was built with, so a hostile book
 FOLIO_SYNC_SERVER=https://folio-sync.YOUR-NAME.workers.dev npm start
 ```
 
-1. **In Folio**, open Settings → Your own server → Set up a new server. Folio shows a *setup value*. Copy it.
+1. **In Folio**, open Settings → Your own server → Set up a new server. Folio shows a *setup value*. Copy it, or send it to your computer.
 2. ☁️ **In Cloudflare**, turn on R2 (Storage & databases → R2). To go without book files, use way B and delete the `r2_buckets` line in `wrangler.jsonc` first.
 3. ☁️ **Deploy**, one of two ways.
 
@@ -44,7 +44,7 @@ FOLIO_SYNC_SERVER=https://folio-sync.YOUR-NAME.workers.dev npm start
    ```
 
    The last command asks for the setup value.
-4. **Back in Folio**, press "Done, connect". (An app that asks for the address wants the one that Cloudflare shows, `https://folio-sync.….workers.dev`.) Folio connects and shows your **connection code**, also as a QR code. Keep it somewhere safe.
+4. **Back in Folio**, press "Done, connect". (An app that asks for the address wants the one that Cloudflare shows, `https://folio-sync.….workers.dev`.) Folio connects and shows your **connection code**, also as a QR code. Keep it somewhere safe: Folio asks for its last five characters, to be sure that you did.
 
 On every other device, enter or scan that one code. That is all.
 

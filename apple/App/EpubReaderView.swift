@@ -158,6 +158,7 @@ struct EpubReaderView: View {
         reader.setBookmarks(app.bookmarks(of: book))
         reader.setSheets(app.sheets(of: book))
         reader.ink.onChange = { [app, book] in app.changeInk(of: book, add: $0, remove: $1) }
+        app.openInk = reader.ink
         reader.ink.onItems = { [app, book] in app.changeItems(of: book, add: $0, remove: $1) }
         reader.ink.picture = { [app] in app.file(of: $0) }
         reader.ink.loadItems(app.items(of: book))

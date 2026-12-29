@@ -136,6 +136,9 @@ final class Preferences {
     /// Minutes a day. 0 means no goal.
     var dailyGoal: Int { didSet { store.set(dailyGoal, forKey: "dailyGoal") } }
 
+    /// The reader has not yet shown that the connection code is kept somewhere. The code itself is only in the Keychain.
+    var codeIsUnsaved: Bool { didSet { store.set(codeIsUnsaved, forKey: "codeIsUnsaved") } }
+
     private init() {
         let store = Self.testName.flatMap(UserDefaults.init(suiteName:)) ?? .standard
         self.store = store
@@ -170,6 +173,7 @@ final class Preferences {
         volume = store.object(forKey: "volume") as? Double ?? 0.4
         keepsStatistics = flag("keepsStatistics", true)
         dailyGoal = store.object(forKey: "dailyGoal") as? Int ?? 0
+        codeIsUnsaved = flag("codeIsUnsaved", false)
         #if DEBUG
         if let wanted = ProcessInfo.processInfo.environment["FOLIO_TEST_AMBIENCE"].flatMap(Ambience.init) { ambience = wanted }
         #endif
